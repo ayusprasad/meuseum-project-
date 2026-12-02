@@ -7,5 +7,4 @@ Pillow>=11,<14
 qrcode[pil]==8.2
 zxing-cpp==3.2.0.post1
 psycopg[binary]>=3.2,<4
-openai>=2.0,<3
 
