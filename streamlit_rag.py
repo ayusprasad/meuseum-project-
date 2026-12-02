@@ -7,6 +7,7 @@ import base64
 import gzip
 import io
 import json
+import logging
 import os
 import re
 import tempfile
@@ -30,6 +31,7 @@ MODEL_REVISION = "3edb918"
 MODEL_FILE = "model_quantized_optimized.onnx"
 TOKENIZER_FILE = "tokenizer.json"
 EXHIBIT_ID_RE = re.compile(r"^(?:CMA|WAM)-\d{1,12}$", re.IGNORECASE)
+LOGGER = logging.getLogger(__name__)
 
 
 def open_passages_csv():
@@ -254,10 +256,13 @@ def answer_question(exhibit_id: str, question: str):
     index = load_index()
     exhibit = index["exhibits"].get(exhibit_id)
     if not exhibit:
+        LOGGER.info("RAG_STAGE=unknown_exhibit")
         return None, []
     rows = [row for row in retrieve(exhibit_id, question, limit=6) if row["similarity"] >= 0.35]
     if not rows:
+        LOGGER.info("RAG_STAGE=no_retrieval_rows")
         return None, []
+    LOGGER.info("RAG_STAGE=retrieved rows=%d top_similarity=%.3f", len(rows), rows[0]["similarity"])
 
     api_key = os.environ.get("LLM_API_KEY", "").strip() or os.environ.get("GROQ_API_KEY", "").strip()
     if not api_key:
@@ -288,6 +293,7 @@ def answer_question(exhibit_id: str, question: str):
     )
     answer = str(generated.get("answer", "")).strip()
     if not answer:
+        LOGGER.info("RAG_STAGE=llm_abstained")
         return None, []
     cited_rows = rows[:4]
 
@@ -309,7 +315,9 @@ def answer_question(exhibit_id: str, question: str):
         "museum_grounding_check", verifier_schema,
     )
     if verification.get("supported") is not True:
+        LOGGER.info("RAG_STAGE=grounding_check_rejected")
         return None, []
+    LOGGER.info("RAG_STAGE=answer_accepted sources=%d", len(cited_rows))
     return answer, cited_rows
 
 
