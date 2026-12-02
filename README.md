@@ -6,17 +6,25 @@ This public-safe deployment is a mobile-first Streamlit app. On Android, open th
 
 1. Sign in to Streamlit Community Cloud with the GitHub account that owns this repository.
 2. Create an app from `ayusprasad/meuseum-project-`, branch `main`, main file `streamlit_app.py`.
-3. Deploy. The first query downloads the pinned quantized E5 ONNX model from Hugging Face; later runs use Streamlit's cache.
+3. In the app settings, add the secrets below, then deploy. The first query downloads the pinned quantized E5 ONNX model from Hugging Face; later runs use Streamlit's cache.
 4. Copy the app URL from Streamlit and paste it in **Get this exhibit's QR code** to download new per-exhibit QR PNGs for public use.
 
-No passwords or machine-specific IPs are in this repo. The app uses the exported 384D vector data from the local pgvector index as a compressed corpus snapshot, so it runs without connecting to the developer PC. At runtime it computes query vectors with multilingual E5 and exact cosine search over only the scanned exhibit's passages. If you later provision a hosted PostgreSQL/pgvector database, you can connect the app with a Streamlit secret; the included snapshot keeps this deployment usable immediately.
+```toml
+LLM_API_KEY = "your Groq API key"
+LLM_BASE_URL = "https://api.groq.com/openai/v1"
+LLM_MODEL = "openai/gpt-oss-20b"
+# Optional: reachable hosted PostgreSQL with pgvector; without this, the bundled pgvector export is searched.
+DATABASE_URL = "postgresql://..."
+```
+
+No passwords or machine-specific IPs are in this repo. At runtime, the app computes a multilingual E5 query embedding, searches only passages for the selected exhibit, sends those retrieved passages to the configured LLM, and runs a second LLM grounding check before showing an answer. Add `DATABASE_URL` to use live hosted PostgreSQL/pgvector; with no database secret, it uses the bundled 384D pgvector export and exact cosine search. The local desktop PostgreSQL server is not reachable from Streamlit Cloud.
 
 ## Hallucination controls
 
-- The model embeds questions only; it does not write factual answers.
-- Responses are exact text from retrieved passages or validated catalogue facts.
-- Every answered response includes a PDF profile page and excerpt.
-- Retrieval is restricted by exhibit ID; if no relevant text is found, the app says so.
+- The language model can only see passages retrieved for the selected exhibit.
+- Generated answers must cite retrieved passage IDs and pass a separate grounding check.
+- Every answered response displays the cited PDF profile page and passage excerpt.
+- Unsupported or unverified answers are withheld.
 
 ## Data and source attribution
 
