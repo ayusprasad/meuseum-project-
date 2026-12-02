@@ -32,6 +32,11 @@ MODEL_FILE = "model_quantized_optimized.onnx"
 TOKENIZER_FILE = "tokenizer.json"
 EXHIBIT_ID_RE = re.compile(r"^(?:CMA|WAM)-\d{1,12}$", re.IGNORECASE)
 LOGGER = logging.getLogger(__name__)
+LAST_RAG_STATUS = "idle"
+
+
+def last_rag_status() -> str:
+    return LAST_RAG_STATUS
 
 
 def open_passages_csv():
@@ -253,15 +258,20 @@ def _chat_json(model: str, system: str, user: str, name: str, schema: dict) -> d
 
 def answer_question(exhibit_id: str, question: str):
     """Retrieve this exhibit's vector evidence, generate with an LLM, and verify grounding."""
+    global LAST_RAG_STATUS
+    LAST_RAG_STATUS = "starting"
     index = load_index()
     exhibit = index["exhibits"].get(exhibit_id)
     if not exhibit:
+        LAST_RAG_STATUS = "unknown_exhibit"
         LOGGER.info("RAG_STAGE=unknown_exhibit")
         return None, []
     rows = [row for row in retrieve(exhibit_id, question, limit=6) if row["similarity"] >= 0.35]
     if not rows:
+        LAST_RAG_STATUS = "no_retrieval_rows"
         LOGGER.info("RAG_STAGE=no_retrieval_rows")
         return None, []
+    LAST_RAG_STATUS = f"retrieved_{len(rows)}_passages"
     LOGGER.info("RAG_STAGE=retrieved rows=%d top_similarity=%.3f", len(rows), rows[0]["similarity"])
 
     api_key = os.environ.get("LLM_API_KEY", "").strip() or os.environ.get("GROQ_API_KEY", "").strip()
@@ -293,6 +303,7 @@ def answer_question(exhibit_id: str, question: str):
     )
     answer = str(generated.get("answer", "")).strip()
     if not answer:
+        LAST_RAG_STATUS = "llm_abstained"
         LOGGER.info("RAG_STAGE=llm_abstained")
         return None, []
     cited_rows = rows[:4]
@@ -315,8 +326,10 @@ def answer_question(exhibit_id: str, question: str):
         "museum_grounding_check", verifier_schema,
     )
     if verification.get("supported") is not True:
+        LAST_RAG_STATUS = "grounding_check_rejected"
         LOGGER.info("RAG_STAGE=grounding_check_rejected")
         return None, []
+    LAST_RAG_STATUS = "accepted"
     LOGGER.info("RAG_STAGE=answer_accepted sources=%d", len(cited_rows))
     return answer, cited_rows
 

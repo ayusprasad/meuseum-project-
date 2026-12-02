@@ -13,7 +13,7 @@ import streamlit as st
 import zxingcpp
 from PIL import Image
 
-from streamlit_rag import answer_question, load_index, parse_exhibit_code, qr_bytes, vector_backend_label
+from streamlit_rag import answer_question, last_rag_status, load_index, parse_exhibit_code, qr_bytes, vector_backend_label
 
 
 ROOT = Path(__file__).resolve().parent
@@ -143,6 +143,8 @@ if st.session_state.chat:
                 with st.container(border=True):
                     st.caption(f"PDF page {source['page']} · {source['section']}")
                     st.text(source["excerpt"])
+            if item.get("rag_status"):
+                st.caption(f"RAG diagnostic: {item['rag_status']}")
 
 question = st.chat_input(f"Ask about {payload.get('title') or 'this exhibit'}…", max_chars=400)
 if question:
@@ -159,7 +161,8 @@ if question:
     else:
         response = "I couldn't find enough support for that question in this exhibit's profile. Try asking about its appearance, history, maker, materials, or date."
         rendered_sources = []
-    st.session_state.chat.append({"role": "assistant", "content": response, "sources": rendered_sources})
+    status = last_rag_status() if not answer else "accepted"
+    st.session_state.chat.append({"role": "assistant", "content": response, "sources": rendered_sources, "rag_status": status if not answer else None})
     st.rerun()
 
 with st.expander("Get this exhibit's QR code"):
