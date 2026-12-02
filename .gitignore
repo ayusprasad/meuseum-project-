@@ -1,0 +1,17 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.streamlit/secrets.toml
+node_modules/
+app/mobile/.env
+app/mobile/node_modules/
+app/mobile/Expo-Go-*.apk
+app/data/pgdata/
+app/data/pdfs/
+app/data/images/
+app/.deps/
+database/museum_guide.backup
+dependencies/pgvector_pg18/installed_extension/
+

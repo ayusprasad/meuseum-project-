@@ -1,0 +1,8 @@
+{
+  "exhibits": 200,
+  "passages": 2370,
+  "embedding_dimensions": 384,
+  "corpus_sha256": "b6a1c57be2a17f798ceca83efb8b6a2bad20a504696d2c7d0a53dc53afcf69f0",
+  "embedding_model": "intfloat/multilingual-e5-small",
+  "embedding_revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3:qint8"
+}
