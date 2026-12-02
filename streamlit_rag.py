@@ -303,7 +303,7 @@ def answer_question(exhibit_id: str, question: str):
             "grounded_museum_answer", answer_schema,
         )
     except Exception as exc:
-        match = re.search(r"HTTP (\\d+)", str(exc))
+        match = re.search(r"HTTP (\d+)", str(exc))
         LAST_RAG_STATUS = f"llm_http_{match.group(1)}" if match else "llm_provider_error"
         LOGGER.info("RAG_STAGE=llm_request_failed status=%s error_type=%s", LAST_RAG_STATUS, type(exc).__name__)
         return None, []
@@ -333,7 +333,7 @@ def answer_question(exhibit_id: str, question: str):
             "museum_grounding_check", verifier_schema,
         )
     except Exception as exc:
-        match = re.search(r"HTTP (\\d+)", str(exc))
+        match = re.search(r"HTTP (\d+)", str(exc))
         LAST_RAG_STATUS = f"llm_http_{match.group(1)}" if match else "llm_provider_error"
         LOGGER.info("RAG_STAGE=grounding_check_failed status=%s error_type=%s", LAST_RAG_STATUS, type(exc).__name__)
         return None, []
