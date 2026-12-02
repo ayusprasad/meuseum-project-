@@ -244,7 +244,20 @@ def _chat_json(model: str, system: str, user: str, name: str, schema: dict) -> d
     except Exception as exc:
         status = getattr(exc, "code", None)
         if status:
-            raise RuntimeError(f"The LLM provider returned HTTP {status}") from exc
+            code = ""
+            try:
+                raw_error = exc.read(2048).decode("utf-8", errors="replace")
+                parsed_error = json.loads(raw_error)
+                error_obj = parsed_error.get("error", {}) if isinstance(parsed_error, dict) else {}
+                candidate = error_obj.get("code") or error_obj.get("type")
+                if isinstance(candidate, str) and re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", candidate):
+                    code = candidate
+                elif status == 403 and "cloudflare" in raw_error.lower() and "1010" in raw_error:
+                    code = "cloudflare_1010"
+            except Exception:
+                pass
+            suffix = f" ({code})" if code else ""
+            raise RuntimeError(f"The LLM provider returned HTTP {status}{suffix}") from exc
         raise RuntimeError("Could not reach the configured LLM provider") from exc
     choices = payload.get("choices") or []
     content = choices[0].get("message", {}).get("content") if choices else None
@@ -303,8 +316,8 @@ def answer_question(exhibit_id: str, question: str):
             "grounded_museum_answer", answer_schema,
         )
     except Exception as exc:
-        match = re.search(r"HTTP (\d+)", str(exc))
-        LAST_RAG_STATUS = f"llm_http_{match.group(1)}" if match else "llm_provider_error"
+        match = re.search(r"HTTP (\d+)(?: \(([A-Za-z0-9_.-]{1,64})\))?", str(exc))
+        LAST_RAG_STATUS = f"llm_http_{match.group(1)}" + (f"_{match.group(2)}" if match.group(2) else "") if match else "llm_provider_error"
         LOGGER.info("RAG_STAGE=llm_request_failed status=%s error_type=%s", LAST_RAG_STATUS, type(exc).__name__)
         return None, []
     answer = str(generated.get("answer", "")).strip()
@@ -333,8 +346,8 @@ def answer_question(exhibit_id: str, question: str):
             "museum_grounding_check", verifier_schema,
         )
     except Exception as exc:
-        match = re.search(r"HTTP (\d+)", str(exc))
-        LAST_RAG_STATUS = f"llm_http_{match.group(1)}" if match else "llm_provider_error"
+        match = re.search(r"HTTP (\d+)(?: \(([A-Za-z0-9_.-]{1,64})\))?", str(exc))
+        LAST_RAG_STATUS = f"llm_http_{match.group(1)}" + (f"_{match.group(2)}" if match.group(2) else "") if match else "llm_provider_error"
         LOGGER.info("RAG_STAGE=grounding_check_failed status=%s error_type=%s", LAST_RAG_STATUS, type(exc).__name__)
         return None, []
     if verification.get("supported") is not True:
