@@ -67,6 +67,8 @@ try {
         if ($Api.HasExited) { break }
     }
     if (-not $ready) { throw 'Local RAG health check failed. Check PostgreSQL, the BGE index and Ollama.' }
+    $Listener = Get-NetTCPConnection -State Listen -LocalPort 8766 -ErrorAction Stop | Select-Object -First 1
+    Set-Content -LiteralPath (Join-Path $PrivateDir 'rag-api.pid') -Value $Listener.OwningProcess -Encoding ASCII
     Write-Host 'Local BGE, PostgreSQL and Ollama checks passed.'
     if ($SshTunnel) {
         Write-Host 'Starting a temporary localhost.run HTTPS tunnel. Its address can rotate.'
@@ -98,7 +100,17 @@ try {
         $null = Read-Host
     }
 } finally {
-    if ($Api -and -not $Api.HasExited) { Stop-Process -Id $Api.Id -ErrorAction SilentlyContinue }
+    $PidFile = Join-Path $PrivateDir 'rag-api.pid'
+    if (Test-Path -LiteralPath $PidFile) {
+        $ApiId = 0
+        if ([int]::TryParse((Get-Content -LiteralPath $PidFile -Raw).Trim(), [ref]$ApiId)) {
+            $Owned = Get-CimInstance Win32_Process -Filter "ProcessId=$ApiId" -ErrorAction SilentlyContinue
+            if ($Owned -and $Owned.Name -eq 'python.exe' -and $Owned.CommandLine -match 'rag_api:app' -and $Owned.CommandLine -match '8766') {
+                Stop-Process -Id $ApiId -ErrorAction SilentlyContinue
+            }
+        }
+        Remove-Item -LiteralPath $PidFile -Force -ErrorAction SilentlyContinue
+    }
     Remove-Item Env:MUSEUM_DATABASE_URL,Env:MUSEUM_RAG_TOKEN,Env:LLM_PROVIDER,Env:LLM_MODEL,Env:LLM_BASE_URL,Env:OLLAMA_HOST,Env:OLLAMA_MODELS,Env:OLLAMA_NO_CLOUD,Env:TUNNEL_TOKEN -ErrorAction SilentlyContinue
     $DbPassword = $null
 }

@@ -24,6 +24,12 @@ Copy the displayed TOML values into Streamlit Cloud → app settings → Secrets
 
 After the tunnel address changes, repeat this step to update MUSEUM_RAG_URL in Streamlit secrets. The public QR codes can keep pointing to the Streamlit app; they do not contain the tunnel address.
 
+After editing the local RAG pipeline, apply the changes without changing the active tunnel address:
+
+    powershell -ExecutionPolicy Bypass -File .\restart_rag_backend.ps1
+
+The restart script checks the replacement before switching the local API and prompts for the PostgreSQL password.
+
 ## Stable deployment
 
 Create a named Cloudflare Tunnel with a DNS hostname, point it to http://127.0.0.1:8766, and protect that hostname with a Cloudflare Access Service Auth policy. Save the tunnel connector token to a private local file and run:
@@ -41,5 +47,6 @@ For a temporary Cloudflare demo, use -QuickTunnel instead. It is not a productio
 - build_bge_index.py: atomic BGE vector indexing.
 - remote_rag.py and streamlit_app.py: server-side HTTPS client and Streamlit UI.
 - run_local.ps1: runs the local Streamlit UI without a tunnel.
+- restart_rag_backend.ps1: applies local RAG code changes without replacing the active tunnel.
 
 The API and local Ollama listen only on 127.0.0.1. The PC, PostgreSQL, Ollama, API and tunnel must remain running to serve the public frontend.
