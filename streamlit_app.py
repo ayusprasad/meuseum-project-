@@ -8,6 +8,7 @@ import json
 import os
 import re
 from pathlib import Path
+from urllib.parse import urlparse
 
 import streamlit as st
 import zxingcpp
@@ -177,6 +178,8 @@ if question:
             if remote_mode:
                 answer, sources, remote_status = remote_rag.answer_question(selected_id, question)
             else:
+                if llm_provider != "ollama" or urlparse(os.environ.get("MUSEUM_DATABASE_URL", "")).hostname not in {"127.0.0.1", "localhost", "::1"}:
+                    raise RuntimeError("Local mode requires the local PostgreSQL and Ollama services.")
                 answer, sources = answer_question(selected_id, question)
         except Exception as exc:
             request_error = str(exc) if remote_mode and isinstance(exc, RuntimeError) else (

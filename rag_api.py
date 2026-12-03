@@ -8,7 +8,8 @@ from urllib.parse import urlparse
 import json
 
 import psycopg
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 import bge_embeddings
@@ -26,6 +27,17 @@ if urlparse(database_url).hostname not in {"127.0.0.1", "localhost", "::1"}:
     raise RuntimeError("A loopback PostgreSQL database URL is required")
 if os.environ.get("LLM_BASE_URL", "").rstrip("/") != "http://127.0.0.1:11435":
     raise RuntimeError("A loopback Ollama endpoint is required")
+
+@app.middleware("http")
+async def limit_request_size(request: Request, call_next):
+    if request.method == "POST":
+        try:
+            size = int(request.headers.get("content-length", ""))
+        except ValueError:
+            return JSONResponse({"detail": "Content-Length required"}, status_code=411)
+        if size < 0 or size > 8192:
+            return JSONResponse({"detail": "Request too large"}, status_code=413)
+    return await call_next(request)
 
 def authenticate(authorization: str | None) -> None:
     expected = "Bearer " + _token
