@@ -50,13 +50,20 @@ try {
         try { $null = Invoke-RestMethod 'http://127.0.0.1:11435/api/tags' -TimeoutSec 2; $ready = $true } catch {}
     }
     if (-not $ready) { throw 'Local Ollama did not start.' }
-    if (Get-NetTCPConnection -State Listen -LocalPort 8766 -ErrorAction SilentlyContinue) {
-        throw 'Port 8766 is already in use. Stop the existing backend first.'
+    $ExistingListener = Get-NetTCPConnection -State Listen -LocalPort 8766 -ErrorAction SilentlyContinue | Select-Object -First 1
+    $OwnsBackend = -not $ExistingListener
+    if ($ExistingListener) {
+        $ExistingProcess = Get-CimInstance Win32_Process -Filter "ProcessId=$($ExistingListener.OwningProcess)"
+        if ($ExistingListener.LocalAddress -ne '127.0.0.1' -or $ExistingProcess.Name -ne 'python.exe' -or $ExistingProcess.CommandLine -notmatch 'rag_api:app') {
+            throw 'Port 8766 is already used by another service.'
+        }
+        Write-Host 'Checking the already running local RAG backend.'
+    } else {
+        Push-Location $Root
+        try {
+            $Api = Start-Process -FilePath $PythonPath -ArgumentList '-m','uvicorn','rag_api:app','--host','127.0.0.1','--port','8766','--no-access-log' -WindowStyle Hidden -PassThru
+        } finally { Pop-Location }
     }
-    Push-Location $Root
-    try {
-        $Api = Start-Process -FilePath $PythonPath -ArgumentList '-m','uvicorn','rag_api:app','--host','127.0.0.1','--port','8766','--no-access-log' -WindowStyle Hidden -PassThru
-    } finally { Pop-Location }
     $ready = $false
     for ($i=0; $i -lt 30 -and -not $ready; $i++) {
         Start-Sleep -Seconds 1
@@ -64,11 +71,13 @@ try {
             $health = Invoke-RestMethod 'http://127.0.0.1:8766/health' -Headers @{Authorization = 'Bearer ' + $env:MUSEUM_RAG_TOKEN} -TimeoutSec 5
             $ready = $health.status -eq 'ready'
         } catch {}
-        if ($Api.HasExited) { break }
+        if ($Api -and $Api.HasExited) { break }
     }
     if (-not $ready) { throw 'Local RAG health check failed. Check PostgreSQL, the BGE index and Ollama.' }
     $Listener = Get-NetTCPConnection -State Listen -LocalPort 8766 -ErrorAction Stop | Select-Object -First 1
-    Set-Content -LiteralPath (Join-Path $PrivateDir 'rag-api.pid') -Value $Listener.OwningProcess -Encoding ASCII
+    if ($OwnsBackend) {
+        Set-Content -LiteralPath (Join-Path $PrivateDir 'rag-api.pid') -Value $Listener.OwningProcess -Encoding ASCII
+    }
     Write-Host 'Local BGE, PostgreSQL and Ollama checks passed.'
     if ($SshTunnel) {
         Write-Host 'Starting a temporary localhost.run HTTPS tunnel. Its address can rotate.'
@@ -101,7 +110,7 @@ try {
     }
 } finally {
     $PidFile = Join-Path $PrivateDir 'rag-api.pid'
-    if (Test-Path -LiteralPath $PidFile) {
+    if ($OwnsBackend -and (Test-Path -LiteralPath $PidFile)) {
         $ApiId = 0
         if ([int]::TryParse((Get-Content -LiteralPath $PidFile -Raw).Trim(), [ref]$ApiId)) {
             $Owned = Get-CimInstance Win32_Process -Filter "ProcessId=$ApiId" -ErrorAction SilentlyContinue
