@@ -14,4 +14,9 @@ app/data/images/
 app/.deps/
 database/museum_guide.backup
 dependencies/pgvector_pg18/installed_extension/
-
+local_llm/models/
+local_llm/installers/
+local_llm/*.log
+local_llm/*.pid
+local_llm/private/
+dependencies/cloudflared/
