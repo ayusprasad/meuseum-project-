@@ -37,6 +37,11 @@ def last_rag_status() -> str:
     return LAST_RAG_STATUS
 
 
+def answer_verification_passes(result: dict) -> bool:
+    """Require the answer verifier to explicitly confirm evidence support."""
+    return isinstance(result, dict) and result.get("supported") is True
+
+
 def open_passages_csv():
     """Open the normal gzip corpus or reassemble base64 parts used for Git hosting."""
     corpus_path = DATA / "museum_passages.csv.gz"
@@ -453,7 +458,7 @@ def answer_question(exhibit_id: str, question: str):
         ),
         "museum_grounding_check", verifier_schema,
     )
-    if verification.get("supported") is not True:
+    if not answer_verification_passes(verification):
         LAST_RAG_STATUS = "grounding_check_rejected"
         LOGGER.info("RAG_STAGE=grounding_check_rejected")
         return None, []

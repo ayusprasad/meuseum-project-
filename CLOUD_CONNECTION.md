@@ -1,52 +1,70 @@
-# Public Streamlit frontend with local corrective RAG
+# Cloudflare connection — Museum QR Guide
 
-The public Streamlit app sends only the selected exhibit ID and question through an authenticated HTTPS connection to the local RAG API. The API embeds with local BGE, searches the exhibit's vectors in PostgreSQL, evaluates and if needed rewrites the query, generates with local Qwen, and checks its answer against the selected passages. The app fails closed when the API is unavailable; it does not switch to a cloud LLM or bundled vectors for chat.
+## Architecture
 
-## Start a temporary demo on this PC
+The public mobile web app is served by Cloudflare Worker `meuseum-project` at `https://meuseum-project.ayush210prasad.workers.dev`. Each QR should encode `https://meuseum-project.ayush210prasad.workers.dev/e/<EXHIBIT_ID>`.
 
-PostgreSQL 18, pgvector, the museum BGE index, the project Python environment, Ollama and qwen3.5:2b must already be installed. In PowerShell:
+The Worker serves static frontend/catalogue assets and proxies same-origin `/api/chat` requests through an HTTPS Cloudflare Quick Tunnel to FastAPI at `http://127.0.0.1:8766`. The PC API authenticates the Worker with a random bearer token and runs the existing local pipeline: BGE question embedding → exhibit-filtered PostgreSQL/pgvector retrieval → relevance evaluation and one corrective rewrite/retrieval attempt → local Ollama Qwen answer → grounding and completeness verification → answer with PDF page sources or refusal. The Worker returns only accepted answers with a page citation. PostgreSQL and Ollama are not exposed through the tunnel.
 
-    cd 'C:\Users\ayush\Desktop\museum project'
-    powershell -ExecutionPolicy Bypass -File .\start_cloud_backend.ps1 -SshTunnel
+## Bind PostgreSQL to localhost
 
-Enter the PostgreSQL password when prompted. The script starts Ollama and a loopback-only authenticated API, checks the BGE index and model, and opens an HTTPS tunnel via localhost.run. Its SSH host key is pinned to the provider's published ED25519 fingerprint. Leave the window open and keep the PC awake.
+PostgreSQL was found listening on `0.0.0.0:5432` and `[::]:5432`, which violates the local-only design. Run the reversible config change from an elevated PowerShell process:
 
-The free tunnel is temporary. The provider terminates HTTPS and can see traffic passing through its service; its random address can rotate, and there is no availability guarantee. The API uses a separate random bearer token. For ongoing use, use a stable named tunnel and an access policy.
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'C:\Users\ayush\Desktop\museum project\scripts\Set-PostgresLoopback.ps1'
+```
 
-## Connect Streamlit Cloud
+The script first makes and hashes a configuration backup, changes `listen_addresses` to `127.0.0.1,::1`, restarts PostgreSQL 18 and verifies the sockets. If verification fails, it restores the backup and restarts the original configuration.
 
-In a second PowerShell window, run:
+## Start the PC API and temporary tunnel
 
-    cd 'C:\Users\ayush\Desktop\museum project'
-    powershell -ExecutionPolicy Bypass -File .\show_cloud_secrets.ps1
+From a regular PowerShell process:
 
-Copy the displayed TOML values into Streamlit Cloud → app settings → Secrets, and save. They include an API bearer token: keep them private and do not paste them into GitHub, chat, screenshots or public files. The token is encrypted for the current Windows user in local_llm/private/rag-token.dpapi.
+```powershell
+cd 'C:\Users\ayush\Desktop\museum project'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\start_cloud_backend.ps1 -RestartApi -QuickTunnel
+```
 
-After the tunnel address changes, repeat this step to update MUSEUM_RAG_URL in Streamlit secrets. The public QR codes can keep pointing to the Streamlit app; they do not contain the tunnel address.
+Enter the PostgreSQL password only in the hidden prompt. This starts/checks Ollama, restarts the verified API listener to load the current code, authenticates the API with the current Windows DPAPI token, and runs cloudflared to `http://127.0.0.1:8766`. Keep this PowerShell window open and the PC awake. The Quick Tunnel hostname changes after a restart; save the current HTTPS hostname for the Worker secret.
 
-After editing the local RAG pipeline, apply the changes without changing the active tunnel address:
+The temporary tunnel is suitable for a demo, not a stable public service. Cloudflare terminates HTTPS and relays traffic to the PC. Anyone who can reach the public Worker can submit chat requests subject to Turnstile and the configured per-IP rate limit. Turnstile, input limits, origin checks and fail-closed responses mitigate abuse; they do not provide guaranteed availability.
 
-    powershell -ExecutionPolicy Bypass -File .\restart_rag_backend.ps1
+## Worker production variables and secrets
 
-The restart script checks the replacement before switching the local API and prompts for the PostgreSQL password.
+In Cloudflare Dashboard → Workers & Pages → `meuseum-project` → Settings → Variables and Secrets, configure the **Production** environment:
 
-## Stable deployment
+| Name | Type | Value |
+| --- | --- | --- |
+| `MUSEUM_RAG_URL` | Secret | Current `https://<random>.trycloudflare.com` URL from the running Quick Tunnel |
+| `MUSEUM_RAG_TOKEN` | Secret | The same API bearer token held in the PC's `local_llm/private/rag-token.dpapi` file |
+| `TURNSTILE_SITE_KEY` | Text | Site key from the Turnstile widget restricted to `meuseum-project.ayush210prasad.workers.dev` |
+| `TURNSTILE_SECRET_KEY` | Secret | Secret key for that widget |
 
-Create a named Cloudflare Tunnel with a DNS hostname, point it to http://127.0.0.1:8766, and protect that hostname with a Cloudflare Access Service Auth policy. Save the tunnel connector token to a private local file and run:
+Never store these values in GitHub, frontend environment variables, logs, chat or screenshots. The Worker sends the API token only to the tunnel backend and sends the Turnstile secret only to Cloudflare Siteverify. If either Turnstile key is configured, the Worker requires both and refuses chats without a valid one-time token for the exact Worker host and `museum_chat` action.
 
-    powershell -ExecutionPolicy Bypass -File .\start_cloud_backend.ps1 -NamedTunnelTokenFile 'C:\path\to\private-token.txt'
+The Worker also applies a 15-request-per-minute-per-IP Cloudflare rate limit. No login is required for museum visitors. The sitekey is public by design; the secret key and API bearer token are not.
 
-Add MUSEUM_RAG_URL, MUSEUM_RAG_TOKEN, CLOUDFLARE_ACCESS_CLIENT_ID and CLOUDFLARE_ACCESS_CLIENT_SECRET to Streamlit secrets. The client sends both the Access service token and the API bearer token. Do not publish PostgreSQL or Ollama directly. This network must allow Cloudflare tunnel egress on port 7844.
+## Worker build and deploy
 
-For a temporary Cloudflare demo, use -QuickTunnel instead. It is not a production service and its URL changes when restarted. The demo backend requires the bearer token even when no Cloudflare Access policy is configured.
+The production Cloudflare Workers Build settings are:
 
-## Where the code lives
+- Production branch: `main`
+- Root directory: `/`
+- Build: `npm install --prefix app/mobile --no-package-lock --no-audit --no-fund && npm run build:web --prefix app/mobile`
+- Deploy: `npx wrangler deploy`
 
-- rag_api.py: authenticated local API; one generation at a time.
-- streamlit_rag.py and bge_embeddings.py: local retrieval, relevance evaluation, corrective search and grounded generation.
-- build_bge_index.py: atomic BGE vector indexing.
-- remote_rag.py and streamlit_app.py: server-side HTTPS client and Streamlit UI.
-- run_local.ps1: runs the local Streamlit UI without a tunnel.
-- restart_rag_backend.ps1: applies local RAG code changes without replacing the active tunnel.
+The build creates the static Expo web app and per-exhibit JSON from the checked-in 200-record catalogue. The Worker source is `app/mobile/worker/index.ts`; root configuration is `wrangler.jsonc`. After pushing the reviewed changes to `main`, wait for the production build to finish and check the public URL. Do not call the Worker ready just because the static page loads: `/api/health` must report ready and a supported exhibit question must return a cited answer through the live tunnel.
 
-The API and local Ollama listen only on 127.0.0.1. The PC, PostgreSQL, Ollama, API and tunnel must remain running to serve the public frontend.
+## Local verification
+
+From `app/mobile`:
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm run build:web
+pnpm run typecheck
+pnpm run test:worker
+pnpm exec wrangler deploy --dry-run --config ..\..\wrangler.jsonc
+```
+
+For all 46 frozen local-RAG questions, follow `tests\eval\README.md`. Ask the owner to run any script that prompts for the PostgreSQL password. Keep the evaluation output separate from live passages and vectors.

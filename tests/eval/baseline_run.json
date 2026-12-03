@@ -1,0 +1,12 @@
+{
+  "cases_sha256": "714ed7d0814391f261623cd237a10dbb673951a98c3d23584261eb8b672cd93f",
+  "dataset_snapshot_sha256": "0051fc0f07aacb399a41b6191be71178efec0288ddd13a04fe45aee76950c43d",
+  "api_mode": "authenticated loopback HTTP, same FastAPI backend used by cloud",
+  "latency_definition": "wall-clock API request time, including retries and waiting; excludes browser and tunnel",
+  "model": "qwen3.5:2b",
+  "embedding": "BAAI/bge-small-en-v1.5",
+  "database": "postgresql/pgvector",
+  "passage_count": 2370,
+  "started_local_time": "2026-12-03 12:38:40 +0530",
+  "python": "3.12.10"
+}

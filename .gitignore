@@ -5,6 +5,10 @@ __pycache__/
 *.py[cod]
 .streamlit/secrets.toml
 node_modules/
+**/.wrangler/
+app/mobile/dist/
+app/mobile/public/data/
+app/mobile/worker-configuration.d.ts
 app/mobile/.env
 app/mobile/node_modules/
 app/mobile/Expo-Go-*.apk

@@ -1,0 +1,9 @@
+.expo/
+node_modules/
+.env
+.env.local
+android/
+ios/
+dist/
+public/data/
+worker-configuration.d.ts

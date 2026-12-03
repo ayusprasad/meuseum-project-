@@ -1,4 +1,5 @@
 param(
+    [switch]$RestartApi,
     [switch]$QuickTunnel,
     [switch]$SshTunnel,
     [string]$NamedTunnelTokenFile = ''
@@ -57,7 +58,24 @@ try {
         if ($ExistingListener.LocalAddress -ne '127.0.0.1' -or $ExistingProcess.Name -ne 'python.exe' -or $ExistingProcess.CommandLine -notmatch 'rag_api:app') {
             throw 'Port 8766 is already used by another service.'
         }
-        Write-Host 'Checking the already running local RAG backend.'
+        if ($RestartApi) {
+            Write-Host 'Restarting the verified loopback RAG API to load the current project code.'
+            Stop-Process -Id $ExistingProcess.ProcessId -ErrorAction Stop
+            $Stopped = $false
+            for ($i=0; $i -lt 15 -and -not $Stopped; $i++) {
+                Start-Sleep -Seconds 1
+                $Stopped = -not (Get-NetTCPConnection -State Listen -LocalPort 8766 -ErrorAction SilentlyContinue)
+            }
+            if (-not $Stopped) { throw 'The existing local RAG API did not stop.' }
+            $ExistingListener = $null
+            $OwnsBackend = $true
+            Push-Location $Root
+            try {
+                $Api = Start-Process -FilePath $PythonPath -ArgumentList '-m','uvicorn','rag_api:app','--host','127.0.0.1','--port','8766','--no-access-log' -WindowStyle Hidden -PassThru
+            } finally { Pop-Location }
+        } else {
+            Write-Host 'Checking the already running local RAG backend.'
+        }
     } else {
         Push-Location $Root
         try {
@@ -96,9 +114,41 @@ try {
             } catch {}
         }
     } elseif ($QuickTunnel) {
-        Write-Host 'Starting a temporary demo tunnel. Save the HTTPS address for Streamlit settings.'
-        Write-Host 'Keep this window open. Restarting changes the address.'
-        & $CloudflaredPath tunnel --no-autoupdate --url http://127.0.0.1:8766
+        Write-Host 'Starting a temporary Cloudflare Quick Tunnel. Save its HTTPS address as the Worker MUSEUM_RAG_URL secret.'
+        Write-Host 'Keep this window open. Restarting changes the address; the public QR URL stays the same.'
+        $TunnelUrlFile = Join-Path $PrivateDir 'tunnel-url.txt'
+        $TunnelUrlCopied = $false
+        $TunnelReady = $false
+        $PreviousTunnelErrorActionPreference = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+        & $CloudflaredPath tunnel --no-autoupdate --url http://127.0.0.1:8766 2>&1 | ForEach-Object {
+            $TunnelLine = [string]$_
+            if ($TunnelLine -match '(?i)(https://[a-z0-9-]+\.trycloudflare\.com)') {
+                $TunnelUrl = $Matches[1]
+                Set-Content -LiteralPath $TunnelUrlFile -Value $TunnelUrl -Encoding ASCII
+                try { Set-Clipboard -Value $TunnelUrl } catch {}
+                if (-not $TunnelUrlCopied) {
+                    Write-Host 'Quick Tunnel address copied privately; checking authenticated backend health.'
+                    $TunnelUrlCopied = $true
+                    for ($attempt = 0; $attempt -lt 8 -and -not $TunnelReady; $attempt++) {
+                        try {
+                            $RemoteHealth = Invoke-RestMethod ($TunnelUrl + '/health') -Headers @{ Authorization = 'Bearer ' + $env:MUSEUM_RAG_TOKEN } -TimeoutSec 5
+                            $TunnelReady = $RemoteHealth.status -eq 'ready'
+                        } catch {}
+                        if (-not $TunnelReady -and $attempt -lt 7) { Start-Sleep -Seconds 3 }
+                    }
+                    if (-not $TunnelReady) { throw 'Quick Tunnel did not pass authenticated health checks. Check outbound port 7844 and keep this output for diagnostics.' }
+                    Write-Host 'Authenticated Quick Tunnel health check passed.'
+                }
+            }
+            $SafeTunnelLine = $TunnelLine -replace '(?i)https://[a-z0-9-]+\.trycloudflare\.com', '<Quick Tunnel URL>'
+            if ($SafeTunnelLine -notmatch '<Quick Tunnel URL>') { Write-Host $SafeTunnelLine }
+        }
+        if ($LASTEXITCODE -ne 0) { throw "cloudflared exited with code $LASTEXITCODE." }
+        } finally {
+            $ErrorActionPreference = $PreviousTunnelErrorActionPreference
+        }
     } elseif ($NamedTunnelTokenFile) {
         $env:TUNNEL_TOKEN = (Get-Content -LiteralPath $NamedTunnelTokenFile -Raw).Trim()
         if (-not $env:TUNNEL_TOKEN) { throw 'Tunnel token file is empty.' }

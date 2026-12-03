@@ -1,0 +1,182 @@
+[
+  {
+    "case_id": "E003",
+    "chunk_id": "CMA-145407:p1:fact-material",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": false,
+    "fact_value_on_pdf_page": true
+  },
+  {
+    "case_id": "E004",
+    "chunk_id": "CMA-153619:p1:fact-material",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": false,
+    "fact_value_on_pdf_page": true
+  },
+  {
+    "case_id": "E005",
+    "chunk_id": "CMA-117824:p1:fact-material",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": false,
+    "fact_value_on_pdf_page": true
+  },
+  {
+    "case_id": "E007",
+    "chunk_id": "CMA-146930:p1:fact-material",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": false,
+    "fact_value_on_pdf_page": true
+  },
+  {
+    "case_id": "E008",
+    "chunk_id": "CMA-146109:p1:fact-material",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": false,
+    "fact_value_on_pdf_page": true
+  },
+  {
+    "case_id": "E009",
+    "chunk_id": "WAM-14483:p1:text-001",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": true
+  },
+  {
+    "case_id": "E009",
+    "chunk_id": "WAM-14483:p1:fact-material",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": false,
+    "fact_value_on_pdf_page": true
+  },
+  {
+    "case_id": "E010",
+    "chunk_id": "WAM-14483:p1:text-001",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": true
+  },
+  {
+    "case_id": "E010",
+    "chunk_id": "WAM-14483:p1:fact-date",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": false,
+    "fact_value_on_pdf_page": true
+  },
+  {
+    "case_id": "E010",
+    "chunk_id": "WAM-14483:p1:fact-maker",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": false,
+    "fact_value_on_pdf_page": true
+  },
+  {
+    "case_id": "E012",
+    "chunk_id": "WAM-76636:p1:fact-date",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": false,
+    "fact_value_on_pdf_page": true
+  },
+  {
+    "case_id": "E013",
+    "chunk_id": "WAM-21710:p1:text-001",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": true
+  },
+  {
+    "case_id": "E013",
+    "chunk_id": "WAM-21710:p1:fact-object_type",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": false,
+    "fact_value_on_pdf_page": true
+  },
+  {
+    "case_id": "E017",
+    "chunk_id": "CMA-142560:p1:text-001",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": true
+  },
+  {
+    "case_id": "E018",
+    "chunk_id": "CMA-147010:p1:text-002",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": true
+  },
+  {
+    "case_id": "E019",
+    "chunk_id": "CMA-145407:p1:text-002",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": true
+  },
+  {
+    "case_id": "E020",
+    "chunk_id": "CMA-130708:p1:text-001",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": true
+  },
+  {
+    "case_id": "E021",
+    "chunk_id": "CMA-146109:p2:text-001",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": true
+  },
+  {
+    "case_id": "E021",
+    "chunk_id": "CMA-146109:p1:text-002",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": true
+  },
+  {
+    "case_id": "E022",
+    "chunk_id": "CMA-101358:p1:text-001",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": true
+  },
+  {
+    "case_id": "E023",
+    "chunk_id": "WAM-14483:p1:text-001",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": true
+  },
+  {
+    "case_id": "E023",
+    "chunk_id": "WAM-14483:p1:fact-date",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": false,
+    "fact_value_on_pdf_page": true
+  },
+  {
+    "case_id": "E023",
+    "chunk_id": "WAM-14483:p1:fact-maker",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": false,
+    "fact_value_on_pdf_page": true
+  },
+  {
+    "case_id": "E024",
+    "chunk_id": "WAM-7782:p1:text-001",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": true
+  },
+  {
+    "case_id": "E025",
+    "chunk_id": "CMA-147010:p2:text-001",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": true
+  },
+  {
+    "case_id": "E026",
+    "chunk_id": "CMA-130708:p2:text-001",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": true
+  },
+  {
+    "case_id": "E026",
+    "chunk_id": "CMA-130708:p1:text-001",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": true
+  },
+  {
+    "case_id": "E027",
+    "chunk_id": "CMA-146109:p2:text-002",
+    "snapshot_match": true,
+    "passage_text_on_pdf_page": true
+  }
+]

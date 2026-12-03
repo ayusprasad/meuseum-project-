@@ -1,48 +1,56 @@
-# Museum QR Guide — Streamlit deployment
+# Museum QR Guide — Cloudflare mobile RAG
 
-This public-safe deployment is a mobile-first Streamlit app. On Android, open the app URL, allow camera access, scan one exhibit QR, and ask questions. The app parses the exhibit ID from each QR (including the older local QR links), scopes retrieval to that exhibit, and cites the profile page and museum catalogue record.
+Visitors scan a QR code that opens `https://meuseum-project.ayush210prasad.workers.dev/e/<EXHIBIT_ID>`. The mobile web app shows the exhibit record and sends questions to a Cloudflare Worker. The Worker forwards requests through a temporary HTTPS Quick Tunnel to the museum PC, where the existing FastAPI pipeline uses BGE-small-en-v1.5, PostgreSQL/pgvector and local Ollama `qwen3.5:2b`. Only accepted answers with PDF page citations are displayed; otherwise the app refuses or reports that the service is unavailable.
 
-## Streamlit Cloud and the local RAG backend
+## Current request path
 
-The public frontend calls an authenticated HTTPS RAG API on the museum computer. That API uses local BGE embeddings, PostgreSQL/pgvector and the local Qwen model. It fails closed when the connection is missing or unavailable. Follow CLOUD_CONNECTION.md to start the backend and tunnel, configure Streamlit secrets and set up a stable named tunnel. Never commit credentials.
+1. The phone opens a stable exhibit-specific QR link on Cloudflare Workers.
+2. The Worker serves the Expo web app and static catalogue record, limits chat requests, verifies Turnstile when its production keys are configured, and forwards only the exhibit ID and question.
+3. The PC's FastAPI service remains on `127.0.0.1:8766`; the Worker authenticates through a server-side bearer token.
+4. The local RAG pipeline embeds the question with pinned BGE (384 dimensions), retrieves only passages for that exhibit from PostgreSQL/pgvector, evaluates relevance and may rewrite/retry once, then drafts and checks an answer using local Ollama Qwen.
+5. Unsupported answers and unavailable services fail closed. No cloud LLM or web search is used for answers.
 
-## Hallucination controls
+The deployed Streamlit app is a separate legacy frontend. It is not the Cloudflare visitor request path. The Expo/native prototype is not an Android APK for this deployment; visitors use the phone camera to open each QR link in the mobile browser.
 
-- The language model can only see passages retrieved for the selected exhibit.
-- Generated answers must cite retrieved passage IDs and pass a separate grounding check.
-- Every answered response displays the cited PDF profile page and passage excerpt.
-- Unsupported or unverified answers are withheld.
+## Start the PC backend
 
-## Data and source attribution
+First bind PostgreSQL to loopback. From an elevated PowerShell window, run:
 
-The RAG passages and vectors are from 200 exhibit profiles (2,370 passages, 378 pages). Artwork preview images link to their museum open-access records. Review the source museums' terms and image credits before republishing or printing QR materials for a public institution. The Cleveland Museum of Art profile image records identify CC0; other providers' terms remain with those records.
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'C:\Users\ayush\Desktop\museum project\scripts\Set-PostgresLoopback.ps1'
+```
 
-## Run the local PostgreSQL + Ollama version
+The script backs up and verifies `postgresql.conf`, changes only `listen_addresses`, restarts PostgreSQL 18, and verifies that port 5432 is bound only to `127.0.0.1` and/or `::1`.
 
-Open PowerShell in this folder and run:
+Then start/restart the local API and Quick Tunnel from a regular PowerShell window:
 
-    powershell -ExecutionPolicy Bypass -File ./run_local.ps1
+```powershell
+cd 'C:\Users\ayush\Desktop\museum project'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\start_cloud_backend.ps1 -RestartApi -QuickTunnel
+```
 
-The launcher prompts for the PostgreSQL password without saving it, checks that museum_guide contains 200 exhibits and 2,370 pgvector passages, starts the local Ollama service if needed, and downloads qwen3.5:2b if it is not installed. The 2B model and 4K context are configured for this laptop's available memory. It then runs Streamlit against the local PostgreSQL database and local model. Ollama stores model files in this project at local_llm/models.
+Enter the PostgreSQL password at the prompt; it is not saved. Keep the window open and the PC awake. A Quick Tunnel URL changes when restarted; the public QR URL does not.
 
-The project already includes a Python environment at app/.venv. If rebuilding it on this PC, create that environment and install requirements.txt before running the launcher. The launcher prints this PC's LAN URL and pre-fills the QR generator with it, so a phone on the same Wi-Fi can open the QR link and chat with the local backend. Ollama stays loopback-only; only Streamlit binds to the LAN. Windows Firewall may need an administrator to allow TCP 8501 on a trusted private network. Camera capture and QR decoding are handled by the Streamlit page; manual exhibit selection is available if camera access is unavailable.
+## QR files
 
-The deployed Streamlit Cloud app remains separate: it cannot reach this PC's localhost PostgreSQL or Ollama service. Use the local launcher when answers must be generated on this PC from its pgvector database.
+The Cloudflare-specific QR set is in `qr_deployment/cloudflare_worker/`: 200 exhibit PNGs plus `manifest.json`. The existing QR folders and PDF label sheets remain unchanged. Regenerate with `python .\scripts\generate_cloudflare_qr.py --dataset .\streamlit_data\exhibits.json --output .\qr_deployment\cloudflare_worker` only when the catalogue changes.
+## Cloudflare setup and checks
 
-## Local corrective RAG path
+The repository root has `wrangler.jsonc`; `app/mobile` contains the Expo frontend and Worker proxy. See [CLOUDFLARE_DEPLOYMENT.md](CLOUDFLARE_DEPLOYMENT.md) for the Workers Build command, production variables/secrets, rate limit, Turnstile, deployment, and live checks. Never put database passwords, API bearer tokens, tunnel URLs or Turnstile secrets in source, GitHub, client-side Expo variables, chat or screenshots.
 
-1. The scanned QR selects one exhibit ID.
-2. The BGE-small-en-v1.5 model embeds the question. PostgreSQL ranks passages for the selected exhibit using cosine distance against BGE vectors in public.museum_bge_embeddings.
-3. Local Ollama evaluates the retrieved passages for relevance. When none are relevant, it rewrites the question and repeats the exhibit-filtered search once. If no relevant passages remain, the app withholds the answer.
-4. Ollama generates a concise JSON answer from the selected passages.
-5. Ollama checks the draft against the same cited passages; unsupported answers are withheld.
+## Data and source records
 
-The database query, model generation, and verification all run on this PC. No external search is used as a fallback.
+The live RAG collection contains 200 exhibit records and 2,370 page-scoped passages from the museum exhibit PDF profiles. The current BGE vectors live in PostgreSQL/pgvector and are checked against the BGE revision and corpus metadata. The E5 export and ingestion modules are separate legacy data paths. Do not modify PDFs, passage text, or vectors without a verified PostgreSQL backup that includes both the BGE passage and embedding tables.
 
-The BGE index is built by build_bge_index.py from the existing PostgreSQL passages in one transaction, with model revision and passage-count checks. The original E5 index remains in museum_passages for the separate legacy backend. Run the builder again after changing the source corpus; the local guide refuses to search if the BGE index is missing or incomplete. The bundled export and original indexing workflow remain E5.
+## Local checks
 
-To run a sample end-to-end check without saving the PostgreSQL password:
+From the repository root:
 
-    powershell -ExecutionPolicy Bypass -File ./verify_local_rag.ps1
+```powershell
+npm install --prefix app/mobile --no-package-lock --no-audit --no-fund
+npm run build:web --prefix app/mobile
+npm run typecheck --prefix app/mobile
+npm run test:worker --prefix app/mobile
+```
 
-The script prompts securely and prints the initial retrieval, RAG status, answer, and cited passages. Pass -Question and -ExhibitId to check another question.
+For the original baseline and the latest comparison run, use `tests\eval\README.md` and `tests\eval_phase2\README.md`. Its API runner uses the Windows-protected bearer token in process memory and never writes it to results. The PostgreSQL retrieval measurement prompts for the database password. Do not send that password in chat.

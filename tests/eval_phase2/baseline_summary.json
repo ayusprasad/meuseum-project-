@@ -1,0 +1,57 @@
+{
+  "case_count": 46,
+  "answerable_count": 27,
+  "unanswerable_count": 19,
+  "initial_top6_annotated_source_hits": 19,
+  "initial_top6_annotated_source_hit_rate": 0.7037,
+  "correct_answer_count": 15,
+  "answerable_accuracy": 0.5556,
+  "correct_refusal_count": 19,
+  "refusal_rate": 1.0,
+  "outcomes": {
+    "incorrect_refusal": 8,
+    "correct_answer": 15,
+    "incorrect_answer": 4,
+    "correct_refusal": 19
+  },
+  "answers_with_supporting_citation": 15,
+  "generated_answer_count": 19,
+  "citation_accuracy": 0.7895,
+  "total_cited_passages": 28,
+  "citations_matching_snapshot": 28,
+  "citations_found_on_pdf_page": 28,
+  "cross_exhibit_citations": 0,
+  "cross_exhibit_initial_results": 0,
+  "median_api_latency_seconds": 33.648,
+  "worst_api_latency_seconds": 131.622,
+  "worst_latency_case_ids": [
+    "E033"
+  ],
+  "failure_causes": {
+    "retrieval_or_relevance": [
+      "E001",
+      "E002",
+      "E006",
+      "E011",
+      "E015",
+      "E016"
+    ],
+    "attribute_mismatch": [
+      "E013"
+    ],
+    "unsupported_inference": [
+      "E014"
+    ],
+    "incomplete_answer": [
+      "E021",
+      "E023"
+    ],
+    "verification_false_negative": [
+      "E024",
+      "E025"
+    ]
+  },
+  "latency_scope": "local loopback API; excludes browser and HTTPS tunnel",
+  "retrieval_metric": "initial top-6 includes the case's explicitly annotated source ID; corrective re-search is not exposed by the API",
+  "citation_metric": "manual review: complete correct answers supported by at least one relevant cited PDF page / all generated answers; page existence alone is reported separately"
+}
