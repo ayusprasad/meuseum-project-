@@ -21,6 +21,7 @@ from .db import mysql as mysql_db
 from .db.sqlite_util import connect_db, with_db_retry
 from .db.catalog import PUBLIC_SQL, ensure_footprint, published
 from .qr.util import decode_image, extract_accession_candidate, extract_artifact_candidate, match, normalize
+from .rag import query
 from .rag.crag import groundedness, plan
 from .rag.context import artifact_prefix, is_broad, select_verified_context, token_count
 from .rag.generate import ProviderError, build_messages, fast_json, request_stats, stream_answer, warm_prefix
@@ -90,6 +91,7 @@ def _load_local_resources(records):
         try:
             from .rag.local_models import LocalModels
             models = LocalModels(config.DATA)
+            query.prepare(models)
             db=connect_db(config.DATA/'museum.db',readonly=True)
             storage.restore_indexes(db,models,config.DATA)
             db.close()
@@ -1330,6 +1332,8 @@ async def chat(body: Chat, request: Request):
         cache_key = None
         off_topic = False
         citations = {}
+        fact_block=''
+        t.update(query={},graph={'used':False,'facts':[],'hops':0},index_version=state['versions'].get(body.artifact_id,0))
         final_scores = None
         qa_logged = False
 
@@ -1432,7 +1436,7 @@ async def chat(body: Chat, request: Request):
             # Client-supplied history is not verified evidence. Keep every query
             # self-contained and every lookup keyed to this published artifact.
             followup = bool(body.history)
-            mentioned_ids = {x.upper() for x in re.findall(r'\b(?:CMA|WAM|UPL)-\d+\b', question, re.I)}
+            mentioned_ids = {x.upper() for x in re.findall(r'\b(?:CMA|WAM|UPL|KN)-\d+\b', question, re.I)}
             foreign_ids = mentioned_ids - {body.artifact_id.upper()}
             lower = question.casefold().replace(r['title'].casefold(), ' ')
             if not foreign_ids:
@@ -1440,9 +1444,39 @@ async def chat(body: Chat, request: Request):
                                if ident != body.artifact_id and len(record['title']) >= 12
                                and record['title'].casefold() in lower}
             details = json.loads(r['details'])
-            exact = None if foreign_ids else record_answer(
-                question, r, details, state['chunks'].get(body.artifact_id, []))
-            if foreign_ids:
+            off_topic=bool(OFF_TOPIC.search(visitor_question) or query.BLOCK.search(visitor_question))
+            facts=[];direct=False;verified=True
+            exact=None
+            if not foreign_ids and not off_topic:
+                began=time.perf_counter()
+                info,facts,direct=query.understand(question,state['graphs'].get(body.artifact_id),r['title'],body.history)
+                t['query']=info
+                if facts:
+                    db=connect_db(config.DATA/'museum.db',readonly=True)
+                    try:verified=kg.verify(db,body.artifact_id,t['index_version'],facts)
+                    finally:db.close()
+                    if verified:
+                        t['graph']=dict(used=True,hops=1,facts=facts)
+                        fact_block='Verified facts:\n'+'\n'.join(f"[page {x['page']}] {x['statement']}" for x in facts)+'\n'
+                info['ms']=round((time.perf_counter()-began)*1000,3)
+                if direct and verified:
+                    exact=(' '.join(f"{x['statement'].rstrip('.')}. (page {x['page']})" for x in facts),facts[0]['page'],fact_block)
+                elif verified:
+                    lookup=info['interpreted_as'] if query.MODE=='query' and info['confidence']>.9 and len(info['relations'])==1 else ''
+                    exact=record_answer(lookup or question,r,details,state['chunks'].get(body.artifact_id,[]))
+            if off_topic or not verified or t['query'].get('clarify'):
+                original_branch='INCORRECT'
+                t['path']='refusal_no_llm'
+                static_integrity()
+                if not verified:
+                    t['integrity']={'passed':False,'checks':[{'name':'graph_evidence','ok':False}]}
+                answer=("Which detail would you like to explore?" if t['query'].get('clarify') else
+                        "I don't know. The museum records available for this object don't cover that question.")
+                yield status(original_branch,[])
+                mark_first()
+                yield event('token',answer)
+                yield event('sources',[])
+            elif foreign_ids:
                 original_branch = 'INCORRECT'
                 t['path'] = 'refusal_no_llm'
                 static_integrity()
@@ -1460,6 +1494,11 @@ async def chat(body: Chat, request: Request):
                 pages = [page]
                 citations[page] = ([evidence.split('Ownership history ',1)[-1]] if evidence else
                                    [str(v) for v in details.values() if v and str(v) in answer][:6])
+                if direct:
+                    pages=sorted({x['page'] for x in facts})
+                    citations={p:[x['value'] for x in facts if x['page']==p] for p in pages}
+                    t['integrity']['checks'].append({'name':'graph_evidence','ok':True})
+                    t['source']='verified graph'
                 yield status(original_branch, pages)
                 mark_first()
                 yield event('token', answer)
@@ -1471,7 +1510,11 @@ async def chat(body: Chat, request: Request):
                     return
                 chunks = [{'page': 1, 'text': r['title'] + '. ' + ' '.join(f'{k}: {v}.' for k, v in details.items()), 'section': 'details'}] + state['chunks'][body.artifact_id]
                 retrieval_started = time.perf_counter()
-                result = await asyncio.to_thread(plan, question, chunks, state['models'], body.artifact_id, trace)
+                retrieval=query.Fusion(state['models'],info,facts) if state['models'] else None
+                result = await asyncio.to_thread(plan, question, chunks, retrieval, body.artifact_id, trace)
+                if facts and all(x['confidence']>=.97 for x in facts) and set(info['relations'])=={x['rel'] for x in facts}:
+                    result['branch']='CORRECT'
+                    result['score']=max(result['score'],config.T_HIGH)
                 retrieval_ms = (time.perf_counter() - retrieval_started) * 1000
                 if await request.is_disconnected():
                     disconnected = True
@@ -1479,15 +1522,21 @@ async def chat(body: Chat, request: Request):
                 original_branch = result['branch']
                 t['initial_crag_label'] = original_branch
                 budget = config.BROAD_CONTEXT_BUDGET if is_broad(question) else config.CONTEXT_BUDGET
-                context, pages, selected = select_verified_context(body.artifact_id, question, result['ranked'], budget, trace, state['spans'])
+                context, pages, selected = select_verified_context(body.artifact_id, question, result['ranked'], max(0,budget-token_count(fact_block)), trace, state['spans'])
+                context=fact_block+context
+                pages=sorted(set(pages)|{x['page'] for x in facts})
+                resolved=visitor_question+(' (Understood as '+info['interpreted_as']+')' if info['interpreted_as'] else '')
                 yield status(original_branch, pages if original_branch != 'INCORRECT' else [], tentative=original_branch != 'CORRECT')
                 off_topic = bool(OFF_TOPIC.search(visitor_question))
                 gate_ok = True
                 answer_prefix = artifact_prefix(r)
                 if configured and not off_topic:
-                    messages = build_messages(visitor_question, context, answer_prefix, [])
+                    messages = build_messages(resolved, context, answer_prefix, [])
                     gate_started = time.perf_counter()
                     t['integrity'] = pre_generation_gate(config.DATA / 'museum.db', body.artifact_id, t['vector_db'], messages[-1]['content'], selected, context=context, roaming=t.get('roaming'))
+                    if facts:
+                        t['integrity']['checks'].append({'name':'graph_evidence','ok':verified})
+                        t['integrity']['passed'] &= verified
                     fits = token_count(messages[0]['content']) + token_count(messages[1]['content']) + 200 <= 2048
                     t['integrity']['checks'].append({'name': 'prompt_fits_model_context', 'ok': fits})
                     t['integrity']['passed'] = t['integrity']['passed'] and fits
@@ -1506,7 +1555,7 @@ async def chat(body: Chat, request: Request):
                     corrective = 'off-topic or very low confidence'
                     answer = "I don't know; the museum records available for this object don't cover that question."
                 else:
-                    cache_key = (body.artifact_id, question.casefold())
+                    cache_key = (body.artifact_id, question.casefold(), t['index_version'])
                     cached = _cache_get(cache_key) if configured and not followup and config.ENABLE_ANSWER_CACHE and not t.get('roaming', {}).get('used') else None
                     if configured and not followup and config.ENABLE_ANSWER_CACHE:
                         state['metrics']['cache_eligible'] += 1
@@ -1572,7 +1621,7 @@ async def chat(body: Chat, request: Request):
                             embedder = getattr(state.get('models'), 'embed', None)
                             while True:
                                 generated_answer = ''
-                                async for token in stream_answer(state['client'], visitor_question, context, record_prefix=answer_prefix, history=[], trace=trace, strict=attempts > 0, temperature=0.0 if attempts else 0.1):
+                                async for token in stream_answer(state['client'], resolved, context, record_prefix=answer_prefix, history=[], trace=trace, strict=attempts > 0, temperature=0.0 if attempts else 0.1):
                                     if await request.is_disconnected():
                                         disconnected = True
                                         return
@@ -1583,7 +1632,7 @@ async def chat(body: Chat, request: Request):
                                 if not t['integrity']['passed']:
                                     raise ResponseIntegrityError('The language model response could not be verified. Please retry.')
                                 answer = generated_answer
-                                final_scores = await score_with_timing(config.DATA / 'museum.db', body.artifact_id, visitor_question, answer, copy.deepcopy(t), artifact_prefix(r), chunks_context(details), t.get('refusal_reason'), support_model, embedder)
+                                final_scores = await score_with_timing(config.DATA / 'museum.db', body.artifact_id, visitor_question, answer, copy.deepcopy(t), fact_block+artifact_prefix(r), chunks_context(details), t.get('refusal_reason'), support_model, embedder)
                                 if attempts == 0 and isinstance(final_scores.get('faithfulness'), (int, float)) and final_scores['faithfulness'] < config.HALLUC_REVIEW:
                                     attempts = 1
                                     continue
@@ -1592,7 +1641,7 @@ async def chat(body: Chat, request: Request):
                                 t['path'] = 'refusal_with_llm'
                                 t['refusal_reason'] = 'unsupported_generated_claims'
                                 answer = "I can't verify that from the available museum evidence. Please try another question."
-                                final_scores = await score_with_timing(config.DATA / 'museum.db', body.artifact_id, answer, answer, copy.deepcopy(t), artifact_prefix(r), chunks_context(details), 'unsupported_generated_claims', support_model, embedder)
+                                final_scores = await score_with_timing(config.DATA / 'museum.db', body.artifact_id, answer, answer, copy.deepcopy(t), fact_block+artifact_prefix(r), chunks_context(details), 'unsupported_generated_claims', support_model, embedder)
                             removed_count = 0
                             if t['path'] in ('corrective_rag_local','corrective_rag_web') and config.UNSUPPORTED_POLICY == 'remove' and final_scores.get('unsupported_count', 0):
                                 filtered = retain_supported_sentences(generated_answer, final_scores)
@@ -1600,13 +1649,13 @@ async def chat(body: Chat, request: Request):
                                 if filtered:
                                     generated_answer = filtered
                                     answer = filtered
-                                    final_scores = await score_with_timing(config.DATA / 'museum.db', body.artifact_id, visitor_question, answer, copy.deepcopy(t), artifact_prefix(r), chunks_context(details), t.get('refusal_reason'), support_model, embedder)
+                                    final_scores = await score_with_timing(config.DATA / 'museum.db', body.artifact_id, visitor_question, answer, copy.deepcopy(t), fact_block+artifact_prefix(r), chunks_context(details), t.get('refusal_reason'), support_model, embedder)
                                     final_scores['filtered_unsupported_count'] = removed_count
                                 else:
                                     t['path'] = 'refusal_with_llm'
                                     t['refusal_reason'] = 'unsupported_generated_claims'
                                     answer = "I can't verify that from the available museum evidence. Please try another question."
-                                    final_scores = await asyncio.to_thread(score_answer, config.DATA / 'museum.db', body.artifact_id, answer, answer, copy.deepcopy(t), artifact_prefix(r), chunks_context(details), 'unsupported_generated_claims', support_model, embedder)
+                                    final_scores = await asyncio.to_thread(score_answer, config.DATA / 'museum.db', body.artifact_id, answer, answer, copy.deepcopy(t), fact_block+artifact_prefix(r), chunks_context(details), 'unsupported_generated_claims', support_model, embedder)
                                     final_scores['filtered_unsupported_count'] = removed_count
                             t['generation']['quality_control'] = {'attempts': attempts + 1, 'strict_retry_used': attempts > 0, 'filtered_unsupported_count': removed_count, 'policy': config.UNSUPPORTED_POLICY}
                             state['llm_state'] = 'warm'
@@ -1704,14 +1753,15 @@ async def chat(body: Chat, request: Request):
         job = None
         if not error and final_scores is None:
             snapshot = copy.deepcopy(t)
-            prefix = artifact_prefix(r)
+            prefix = fact_block+artifact_prefix(r)
             fields = context if t['path'] == 'structured_fast_path' else chunks_context(details)
             reranker = state.get('scoring_relevance')
             job = state['scoring'].submit(body.session_id or t['request_id'], lambda: score_answer(config.DATA / 'museum.db', body.artifact_id, visitor_question, answer, snapshot, prefix, fields, snapshot.get('refusal_reason'), reranker))
         if config.DEBUG_TRACE:
             yield event('trace', {'request_id': t['request_id'], 'branch': original_branch, 'initial_branch': original_branch, 'corrective': corrective, 'llm_calls': stats['llm_calls'], 'usage': stats.get('usage'), 'ollama_timing': stats.get('native_timing'), 'fast_timings': stats.get('fast_timings', []), 'finish_reason': stats.get('finish_reason'), 'retrieval_ms': round(retrieval_ms, 2), 'gate_ms': t.get('gate_ms'), 'status_ms': stats.get('status_ms'), 'ttft_ms': stats.get('ttft_ms'), 'total_ms': round((time.perf_counter() - started) * 1000, 2), 'context_tokens': token_count(context), 'context': context, 'chunks': [{'page': chunk['page'], 'section': chunk.get('section', '')} for _, chunk in (result['ranked'] if result else [])], 'pipeline': trace.pipeline()})
         yield event('done', {'request_id': t['request_id'], 'groundedness': check,
-                             'pipeline': {**trace.pipeline(), 'citations':citations},
+                             'pipeline': {**trace.pipeline(), 'citations':citations,'llm_calls':stats['llm_calls'],
+                                          'graph':t['graph'],'query':t['query'],'index_version':t['index_version']},
                              **({'error': True} if error else {})})
         if error:
             scores = {'status': 'unavailable', 'reason': 'Answer unavailable'}

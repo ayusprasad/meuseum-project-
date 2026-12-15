@@ -112,6 +112,19 @@ class Fusion:
         queries=[question]+self.info['variants'][:4]
         vec=m.embed.encode(['Represent this sentence for searching relevant passages: '+s for s in queries],
                            normalize_embeddings=True,show_progress_bar=False).astype('float32')
+        if self.info['intent']=='unknown' and MODE!='graph' and hasattr(m,'intent_vectors'):
+            similarities=m.intent_vectors@vec[0]
+            top=int(similarities.argmax())
+            relation=list(kg.SCHEMA)[top]
+            self.info['semantic_candidate']=relation
+            self.info['similarity']=round(float(similarities[top]),3)
+            if similarities[top]>.8 and float(similarities[top])-float(sorted(similarities)[-2])>.06:
+                self.info.update(intent=relation,confidence=float(similarities[top]))
+                variant=question[:80]+' '+kg.SCHEMA[relation][2]
+                queries.append(variant)
+                self.info['variants']=[variant]
+                import numpy as np
+                vec=np.vstack([vec,m.embed.encode(['Represent this sentence for searching relevant passages: '+variant],normalize_embeddings=True)])
         index=m.indexes[ident]
         scores,ids=index.search(vec,min(6,index.ntotal))
         refs=['structured:'+ident if c.get('section')=='details' else chunk_reference(ident,c)['id'] for c in chunks]

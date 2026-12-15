@@ -56,3 +56,6 @@ Built the Docker graph seed and verified all 1472 edge spans on 200 records. Gen
 
 ## Knowledge phase 5
 Added deterministic intent routing, graph alias linking, diverse overview selection and weighted retrieval fusion. Kept optional generative expansion off.
+
+## Knowledge phase 6
+Integrated verification and versioned caching, original-question guards, trace fields, graph evidence and interpretation controls. Built and syntax-checked the served modules.

@@ -82,6 +82,11 @@ for (const name of ['index.html', ...assets.map(f => 'assets/' + f)]) {
     cut(',a.useEffect(()=>{if(!n)return;const s=new AbortController,m=window.setTimeout(()=>s.abort(),5e3)', ';function Ee(s,m,T)')
     replace('await Se("/api/chat",', 'artifact_id:n.id,question:s,history:H', 'await museumApi.chat(Se,{')
     edit('input_mode:m?"voice":"text"}),signal:ie.signal});if(!d.ok||!d.body)', 'input_mode:m?"voice":"text"},ie.signal);if(!d.ok||!d.body)')
+    edit('s.role==="assistant"&&e.jsx(nt,{message:s})',
+         's.role==="user"&&interpretation(Q[m+1]?.pipeline?.query,ye),s.role==="assistant"&&e.jsx(nt,{message:s})')
+    edit('className:"check-body",children:[e.jsx("p",{children:"These automatic checks',
+         'className:"check-body",children:[r.pipeline?.graph?.used&&e.jsxs("section",{children:[e.jsx("strong",{children:"Graph facts used"}),...r.pipeline.graph.facts.map((f,j)=>e.jsx("p",{children:f.statement+" · p."+f.page},j))]}),e.jsx("p",{children:"These automatic checks')
+    text+='\nfunction interpretation(q,ask){if(!q?.interpreted_as&&!q?.alternatives?.length)return null;return e.jsxs("div",{className:"interpreted",children:[q.interpreted_as&&e.jsx("small",{children:"Understood as: "+q.interpreted_as}),...q.alternatives.map(v=>e.jsx("button",{type:"button",className:"page-chip",onClick:()=>ask(v),children:v},v))]})}'
     edit('function nt({message:r})','function nt({message:r,artifactId})')
     replace('!i&&((h=t.sources)', ']}),e.jsx(Fe,{urls:n})', '!i&&pageChips(artifactId,r)')
     edit('e.jsx(nt,{message:s})', 'e.jsx(nt,{message:s,artifactId:n.id})')

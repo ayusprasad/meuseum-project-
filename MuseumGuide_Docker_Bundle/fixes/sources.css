@@ -15,3 +15,4 @@
 .record-source h2{font-size:25px;line-height:1.14;margin:7px 0 0}
 .pipeline-result{font-size:14px;line-height:1.6;margin:10px 0;max-width:540px}
 
+.interpreted{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.65rem}.interpreted small{width:100%;font-weight:500}.interpreted .page-chip{background:#fff6e8;color:#17352a;font-size:.78rem;border:1px solid #76533c}
