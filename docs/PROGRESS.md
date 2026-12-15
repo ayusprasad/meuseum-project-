@@ -65,3 +65,11 @@ Built the pinned Docker overlay, backed up both SQLite stores and verified the p
 
 ## Knowledge phase 8
 Measured 40, 70, 55 and 105 correct out of 105 in the four modes. Final regression showed 33 of 33 correct refusals and 60 of 60 integrity passes. Verified live QR and browser tests, 19 targeted tests and crash recovery. Three-session p95 increased by 11.17 ms. See eval_report.md for limits and individual comparisons.
+
+## Knowledge phase 9
+
+The rebuilt local app and preview are healthy. The main service reports 200 ready folders with no errors. The original dataset, supplied images.tar, accounts and named volumes are preserved. The QR migration was copy-only. Both SQLite stores were backed up before activation. All 147 entries in the updated bundle checksum list were verified. The existing bundle supplies the base image and original launchers outside this local integration repository.
+
+The public document block, raw download and document listing were removed. Answer page chips still open scoped text. The story, QR scanner and chat work in the served browser tests. The manager Knowledge panel lists document status and can request a rescan. The Windows bind-mount test confirmed a new QR answer in 3.866 seconds and a DOCX update in 3.093 seconds on the final ingestion test run. Browser camera tests used simulated video. The physical camera, full restore, live MySQL ranking changes, optional model proposals and real-world document diversity need further validation. Human graph verdicts are pending. The original answerable regression cases still have many refusals. The fast-lookup concurrency test missed the zero-slowdown goal.
+
+See [operating instructions](KNOWLEDGE_FOLDERS.md), [graph design](KNOWLEDGE_GRAPH.md), [question handling](QUERY_UNDERSTANDING.md), [the 100-item review](kg_review.html) and [measured results](eval_report.md). Use the root doctor.ps1 and scripts/knowledge.ps1 verify commands to check the live system.

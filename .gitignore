@@ -16,8 +16,11 @@
 !/scripts/
 !/MuseumGuide_Docker_Bundle/backend/
 !/MuseumGuide_Docker_Bundle/docker/
+/MuseumGuide_Docker_Bundle/docker/*
+!/MuseumGuide_Docker_Bundle/docker/knowledge*
 !/MuseumGuide_Docker_Bundle/scripts/
 !/MuseumGuide_Docker_Bundle/.dockerignore
 !/README_WORKSPACE.md
-!/MuseumGuide_Docker_Bundle/*.bat
+!/MuseumGuide_Docker_Bundle/BACKUP.bat
+!/MuseumGuide_Docker_Bundle/RESTORE.bat
 !/MuseumGuide_Docker_Bundle/README_FIRST.txt

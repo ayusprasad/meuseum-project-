@@ -14,11 +14,11 @@ On the HTTP LAN address, mobile browsers can offer device photo capture. Some br
 
 ## Document scope
 
-The published artifact ID determines QR lookup, catalogue fields, indexed text, retrieval, prompt evidence and cached responses. Missing evidence cannot trigger a search of other records or the internet. If an original PDF is absent, the download for an original catalogue entry is a text transcript reconstructed from its indexed pages. It may omit formatting, images and material absent from the index.
+The published artifact ID determines QR lookup, catalogue fields, indexed text, retrieval, prompt evidence and cached responses. Missing evidence cannot trigger a search of other records or the internet. Source PDFs and transcript downloads are disabled. A citation opens a scoped text preview.
 
 ## Verification
 
-From the workspace root run `./doctor.ps1` to check QR decoding, matching, the record and retrieval. The manager dashboard has the same **Check pipeline** action. A warm-up in progress reports `warmed=false` until the prefix is ready. The original collection PDFs live in the sibling `dataset` folder, mounted read-only. Keep that folder with the bundle.
+From the workspace root run `./doctor.ps1` to check QR decoding, matching, the record and retrieval. The manager dashboard has the same **Check pipeline** action. A warm-up in progress reports `warmed=false` until the prefix is ready. The running service watches the read-only `knowledge` mount. The sibling `dataset` folder remains an untouched original copy.
 
 From the project root in PowerShell, run the following command while the main app is healthy.
 
@@ -32,4 +32,4 @@ The script uses an in-memory identity database, reads the published collection a
 
 The original app export contains compiled frontend assets. The reproducible edits are in `build-ui.cjs`, `scan-controller.js`, `museum-api.ts` and `source-panel.js`. The builder uses the TypeScript installation under `github-source/app/mobile/node_modules`. From the project root, use `node MuseumGuide_Docker_Bundle/fixes/build-ui.cjs` to regenerate versioned assets from the original snapshot. Recalculate the bundle checksums for any intentional file changes before running the offline installer. Restart the app service to reload Python changes.
 
-The pre-change Compose files, workspace file and checksum list are in `museum-before-scope` at the project root. To roll back, restore those files to their original locations, then recreate only the app service with its original Compose files. The original runtime image is unchanged.
+The pre-change Compose files, workspace file and checksum list are in `museum-before-scope` at the project root. The original image has no registry support. Do not point the legacy app at a changed knowledge database. Preserve all volumes and use a separate restored snapshot for rollback.
