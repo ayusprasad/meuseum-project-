@@ -73,3 +73,6 @@ The rebuilt local app and preview are healthy. The main service reports 200 read
 The public document block, raw download and document listing were removed. Answer page chips still open scoped text. The story, QR scanner and chat work in the served browser tests. The manager Knowledge panel lists document status and can request a rescan. The Windows bind-mount test confirmed a new QR answer in 3.866 seconds and a DOCX update in 3.093 seconds on the final ingestion test run. Browser camera tests used simulated video. The physical camera, full restore, live MySQL ranking changes, optional model proposals and real-world document diversity need further validation. Human graph verdicts are pending. The original answerable regression cases still have many refusals. The fast-lookup concurrency test missed the zero-slowdown goal.
 
 See [operating instructions](KNOWLEDGE_FOLDERS.md), [graph design](KNOWLEDGE_GRAPH.md), [question handling](QUERY_UNDERSTANDING.md), [the 100-item review](kg_review.html) and [measured results](eval_report.md). Use the root doctor.ps1 and scripts/knowledge.ps1 verify commands to check the live system.
+
+## RAG improvement phase 0
+Audited the mounted runtime and verified both external examples in the PDF. Saved the before-change tag and matching Docker image. Compare frozen test splits only after calibration.
