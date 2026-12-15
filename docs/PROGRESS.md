@@ -62,3 +62,6 @@ Integrated verification and versioned caching, original-question guards, trace f
 
 ## Knowledge phase 7
 Built the pinned Docker overlay, backed up both SQLite stores and verified the preview mount. Added protected archive and restore scripts. The disposable watcher survived SIGKILL and the Manager answer function found the new maker. Backup restore into blank volumes remains untested.
+
+## Knowledge phase 8
+Measured 40, 70, 55 and 105 correct out of 105 in the four modes. Final regression showed 33 of 33 correct refusals and 60 of 60 integrity passes. Verified live QR and browser tests, 19 targeted tests and crash recovery. Three-session p95 increased by 11.17 ms. See eval_report.md for limits and individual comparisons.

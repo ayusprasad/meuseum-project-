@@ -145,7 +145,13 @@ def story(title,record):
     items=record['edges'] if isinstance(record,dict) else record
     values={x['rel']:x['value'] for x in reversed(items) if x['confidence']>=.97}
     first=', '.join(values[k] for k in ('kind','dated_to','created_in') if k in values)
-    second=' · '.join(SCHEMA[k][0]+': '+values[k] for k in ('created_by','made_of') if k in values)
-    summary='\n'.join(s.rstrip('.')+'.' for s in (title+' — '+first if first else '',second) if s)
+    maker=values.get('created_by')
+    material=values.get('made_of')
+    lines=[]
+    if first:lines.append(f'The catalogue lists {title} as {first}.')
+    if maker and material:lines.append(f'The record credits {maker} and identifies the medium as {material}.')
+    elif maker:lines.append(f'The record credits {maker}.')
+    elif material:lines.append(f'The recorded medium is {material}.')
+    summary='\n'.join(lines)
     return summary or title,[SCHEMA[k][2] for k in values][:3]
 

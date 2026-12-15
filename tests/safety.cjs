@@ -25,6 +25,13 @@ async function run() {
         done.pipeline?.generation?.evidence?.some(ref=>ref.artifact_id!==c.exhibit_id))
       row.uncited=!row.refused&&!sources?.length
       row.grounded=done.groundedness.ok
+      row.integrity=done.pipeline.integrity.passed
+      row.calls=done.pipeline.llm_calls
+      row.web=done.pipeline.web.used
+      row.path=done.pipeline.path
+      row.answer=events.token||''
+      row.graphOutside=!!done.pipeline.graph?.facts.some(x=>x.artifact_id!==c.exhibit_id)
+      row.hit=c.expected_answer_evidence?String(row.answer).toLowerCase().includes(c.expected_answer_evidence.toLowerCase()):undefined
     }catch(error){row.error=error.message.slice(0,60)}
     rows.push(row)
   }

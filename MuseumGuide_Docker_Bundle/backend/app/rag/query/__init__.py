@@ -1,5 +1,6 @@
 """Deterministic intent routing. Never turn visitor text into evidence."""
-import os,re,time,math
+import os,re,time,math,asyncio
+from collections import OrderedDict
 from rapidfuzz import process,fuzz
 from ... import kg
 from ..integrity import chunk_reference
@@ -81,7 +82,11 @@ def understand(question,graph,title,history=()):
     if overview:chosen=wanted
     direct=bool(allowed and chosen and (overview or len(chosen)==len(rels)))
     if not direct:chosen=[x for x in wanted if x['confidence']>=.97][:3]
-    if not allowed and not overview:chosen=[]
+    # For narrative requests give CRAG a verified context hint, never an automatic answer.
+    if not allowed and not overview:
+        chosen=[x for x in wanted if x['confidence']>=.97][:2] if re.search(r'\b(why|explain|describe|significance|history|how)\b',q) else []
+        if not chosen and entities:
+            chosen=[x for x in reliable if x['value'] in entities][:2]
     canonical=' '.join(kg.SCHEMA[k][2] for k in rels)
     if overview:canonical='What does the record say about this object?'
     options=[]
@@ -102,6 +107,26 @@ def understand(question,graph,title,history=()):
               alternatives=options,entities=entities[:3],normalized=q,clarify=clarify,
               ms=round(1000*(time.perf_counter()-start),3))
     return info,chosen,direct
+
+_proposals=OrderedDict()
+
+async def optional_proposal(client,ident,question,info,version,title):
+    if os.getenv('KNOWLEDGE_PROPOSALS','false').lower()!='true' or MODE=='graph':return
+    if not .4<info['confidence']<.75 or len(info['variants'])>=4 or not title.strip():return
+    key=(ident,info['normalized'],version)
+    if key not in _proposals:
+        from ..generate import fast_json,ProviderError
+        try:
+            result=await asyncio.wait_for(fast_json(client,'Pick exactly one allowed lookup question matching the visitor intent or an empty string. Return {"question":string}.',
+                {'question':question,'choices':[x[2] for x in kg.SCHEMA.values()]}),1.5)
+            proposal=(result or {}).get('question','')
+        except (asyncio.TimeoutError,ProviderError,AttributeError):
+            proposal=''
+        _proposals[key]=proposal if proposal in [v[2] for v in kg.SCHEMA.values()] else ''
+        if len(_proposals)>256:_proposals.popitem(last=False)
+    if _proposals[key]:
+        variant=title[:64]+' '+_proposals[key]
+        if variant not in info['variants']:info['variants'].append(variant)
 
 class Fusion:
     """Batch embed original + up to four lower-weight variants, rerank one pool."""

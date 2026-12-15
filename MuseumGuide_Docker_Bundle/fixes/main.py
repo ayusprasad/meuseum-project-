@@ -724,7 +724,7 @@ def catalogue_payload(r, warmed=False):
     return ArtifactPayload(
         id=ident, artifact_id=ident, artifact_no=str(details.get('Accession number') or ident),
         name=r['title'], details=details, summary=summary, two_line_summary=short,
-        suggested_questions=[], image_url=f'/media/images/{ident}.webp',
+        suggested_questions=json.loads(r.get('questions') or '[]') if ident in state.get('graphs',{}) else [], image_url=f'/media/images/{ident}.webp',
         qr_url=f'/media/qrs/{ident}.png?v=2', confidence=r.get('confidence'),
         source=r.get('source', 'original'), uploaded_at=r.get('uploaded_at'),
         warmed=warmed)
@@ -1510,9 +1510,10 @@ async def chat(body: Chat, request: Request):
                     return
                 chunks = [{'page': 1, 'text': r['title'] + '. ' + ' '.join(f'{k}: {v}.' for k, v in details.items()), 'section': 'details'}] + state['chunks'][body.artifact_id]
                 retrieval_started = time.perf_counter()
+                if configured:await query.optional_proposal(state['client'],body.artifact_id,question,info,t['index_version'],r['title'])
                 retrieval=query.Fusion(state['models'],info,facts) if state['models'] else None
                 result = await asyncio.to_thread(plan, question, chunks, retrieval, body.artifact_id, trace)
-                if facts and all(x['confidence']>=.97 for x in facts) and set(info['relations'])=={x['rel'] for x in facts}:
+                if facts and info['confidence']>=.95 and all(x['confidence']>=.97 for x in facts) and set(info['relations'])=={x['rel'] for x in facts}:
                     result['branch']='CORRECT'
                     result['score']=max(result['score'],config.T_HIGH)
                 retrieval_ms = (time.perf_counter() - retrieval_started) * 1000
@@ -1535,6 +1536,9 @@ async def chat(body: Chat, request: Request):
                     gate_started = time.perf_counter()
                     t['integrity'] = pre_generation_gate(config.DATA / 'museum.db', body.artifact_id, t['vector_db'], messages[-1]['content'], selected, context=context, roaming=t.get('roaming'))
                     if facts:
+                        db=connect_db(config.DATA/'museum.db',readonly=True)
+                        try:verified=kg.verify(db,body.artifact_id,t['index_version'],facts)
+                        finally:db.close()
                         t['integrity']['checks'].append({'name':'graph_evidence','ok':verified})
                         t['integrity']['passed'] &= verified
                     fits = token_count(messages[0]['content']) + token_count(messages[1]['content']) + 200 <= 2048

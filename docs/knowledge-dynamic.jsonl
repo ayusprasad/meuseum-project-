@@ -1,0 +1,29 @@
+{"test":"Windows PDF to scan and answer","id":"KN-000201","ms":3774}
+{"test":"Manager fact answer"}
+{"test":"Sundial","ms":1772,"version":2}
+{"test":"Moonlight","ms":3026,"version":3}
+{"test":"rejected files retained previous answer","codes":["error","file_size","empty_file","encrypted","invalid_document","zip_ratio","duplicate_qr"]}
+{"test":"supplement deleted"}
+{"test":"rename preserved identity"}
+{"test":"Windows PDF to scan and answer","id":"KN-000201","ms":3853}
+{"test":"Manager fact answer"}
+{"test":"Sundial","ms":2117,"version":2}
+{"test":"Moonlight","ms":2862,"version":3}
+{"test":"rejected files retained previous answer","codes":["error","file_size","empty_file","encrypted","invalid_document","zip_ratio","duplicate_qr"]}
+{"test":"supplement deleted"}
+{"test":"rename preserved identity"}
+{"test":"two files, filtered instructions and 3 concurrent chat sessions","samplesPerCondition":27,"idleP95":33.74,"ingestingP95":54.21}
+{"test":"symlink blocked"}
+{"test":"SIGKILL during staging recovered previous version"}
+{"test":"retired from QR and dashboard facts"}
+{"test":"Windows PDF to scan and answer","id":"KN-000201","ms":3866}
+{"test":"Manager fact answer"}
+{"test":"Sundial","ms":1824,"version":2}
+{"test":"Moonlight","ms":3093,"version":3}
+{"test":"rejected files retained previous answer","codes":["error","file_size","empty_file","encrypted","invalid_document","zip_ratio","duplicate_qr"]}
+{"test":"supplement deleted"}
+{"test":"rename preserved identity"}
+{"test":"two files, filtered instructions and 3 concurrent chat sessions","samplesPerCondition":27,"idleP95":15.6,"ingestingP95":26.77}
+{"test":"symlink blocked"}
+{"test":"SIGKILL during staging recovered previous version"}
+{"test":"retired from QR and dashboard facts"}
