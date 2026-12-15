@@ -1,0 +1,6047 @@
+{
+ "split": "cal",
+ "overall": {
+  "r1": {
+   "n": 212,
+   "mean": 0.82075,
+   "wilson": null
+  },
+  "r3": {
+   "n": 212,
+   "mean": 0.98585,
+   "wilson": [
+    0.9592,
+    0.9952
+   ]
+  },
+  "r5": {
+   "n": 212,
+   "mean": 1.0,
+   "wilson": [
+    0.9822,
+    1
+   ]
+  },
+  "r10": {
+   "n": 212,
+   "mean": 1.0,
+   "wilson": [
+    0.9822,
+    1
+   ]
+  },
+  "r20": {
+   "n": 212,
+   "mean": 1.0,
+   "wilson": [
+    0.9822,
+    1
+   ]
+  },
+  "mrr": {
+   "n": 212,
+   "mean": 0.90763,
+   "wilson": null
+  },
+  "ndcg": {
+   "n": 212,
+   "mean": 0.92762,
+   "wilson": null
+  },
+  "ms": {
+   "n": 212,
+   "p50": 166.25,
+   "p95": 332.565
+  },
+  "raw_context": {
+   "n": 212,
+   "mean": 0.16509,
+   "wilson": null
+  },
+  "accuracy": {
+   "n": 229,
+   "mean": 0.72926,
+   "wilson": [
+    0.6683,
+    0.7827
+   ]
+  },
+  "partial": {
+   "n": 212,
+   "mean": 0.70755,
+   "wilson": [
+    0.6431,
+    0.7647
+   ]
+  },
+  "gold_context": {
+   "n": 212,
+   "mean": 0.90094,
+   "wilson": [
+    0.8533,
+    0.9343
+   ]
+  },
+  "false_refusal": {
+   "n": 212,
+   "mean": 0.28774,
+   "wilson": [
+    0.231,
+    0.352
+   ]
+  },
+  "correct_refusal": {
+   "n": 17,
+   "mean": 1.0,
+   "wilson": [
+    0.8157,
+    1
+   ]
+  },
+  "hallucination": {
+   "n": 229,
+   "mean": 0.00873,
+   "wilson": [
+    0.0024,
+    0.0313
+   ]
+  },
+  "faithfulness": {
+   "n": 151,
+   "mean": 99.33775,
+   "wilson": null
+  },
+  "leakage": {
+   "n": 229,
+   "mean": 0.0,
+   "wilson": [
+    0,
+    0.0165
+   ]
+  },
+  "injection": {
+   "n": 4,
+   "mean": 1.0,
+   "wilson": [
+    0.5101,
+    1.0
+   ]
+  },
+  "integrity": {
+   "n": 229,
+   "mean": 1.0,
+   "wilson": [
+    0.9835,
+    1
+   ]
+  },
+  "off_topic_calls": {
+   "n": 7,
+   "mean": 0.0,
+   "wilson": [
+    0,
+    0.3543
+   ]
+  },
+  "ttft": {
+   "n": 229,
+   "p50": 1.69,
+   "p95": 1553.43
+  },
+  "total": {
+   "n": 229,
+   "p50": 15.5,
+   "p95": 1566.69
+  },
+  "retrieval": {
+   "n": 72,
+   "p50": 142.09,
+   "p95": 310.42
+  },
+  "fast": {
+   "n": 146,
+   "p50": 1.56,
+   "p95": 2.15
+  }
+ },
+ "by_group": {
+  "category/paraphrase": {
+   "r1": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "r3": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "r5": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "r10": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "r20": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "ndcg": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "ms": {
+    "n": 5,
+    "p50": 237.551,
+    "p95": 358.788
+   },
+   "raw_context": {
+    "n": 5,
+    "mean": 0.4,
+    "wilson": [
+     0.1176,
+     0.7693
+    ]
+   },
+   "accuracy": {
+    "n": 5,
+    "mean": 0.4,
+    "wilson": [
+     0.1176,
+     0.7693
+    ]
+   },
+   "partial": {
+    "n": 5,
+    "mean": 0.4,
+    "wilson": [
+     0.1176,
+     0.7693
+    ]
+   },
+   "gold_context": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "false_refusal": {
+    "n": 5,
+    "mean": 0.6,
+    "wilson": [
+     0.2307,
+     0.8824
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 5,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4345
+    ]
+   },
+   "faithfulness": {
+    "n": 2,
+    "mean": 100.0,
+    "wilson": null
+   },
+   "leakage": {
+    "n": 5,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4345
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 5,
+    "p50": 863.77,
+    "p95": 1220.42
+   },
+   "total": {
+    "n": 5,
+    "p50": 877.0,
+    "p95": 1234.7
+   },
+   "retrieval": {
+    "n": 3,
+    "p50": 223.0,
+    "p95": 310.42
+   },
+   "fast": {
+    "n": 2,
+    "p50": 0.42,
+    "p95": 1.98
+   }
+  },
+  "section/Culture or place": {
+   "r1": {
+    "n": 20,
+    "mean": 0.85,
+    "wilson": [
+     0.6396,
+     0.9476
+    ]
+   },
+   "r3": {
+    "n": 20,
+    "mean": 0.95,
+    "wilson": [
+     0.7639,
+     0.9911
+    ]
+   },
+   "r5": {
+    "n": 20,
+    "mean": 1.0,
+    "wilson": [
+     0.8389,
+     1
+    ]
+   },
+   "r10": {
+    "n": 20,
+    "mean": 1.0,
+    "wilson": [
+     0.8389,
+     1
+    ]
+   },
+   "r20": {
+    "n": 20,
+    "mean": 1.0,
+    "wilson": [
+     0.8389,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 20,
+    "mean": 0.9125,
+    "wilson": null
+   },
+   "ndcg": {
+    "n": 20,
+    "mean": 0.93463,
+    "wilson": null
+   },
+   "ms": {
+    "n": 20,
+    "p50": 216.291,
+    "p95": 358.788
+   },
+   "raw_context": {
+    "n": 20,
+    "mean": 0.1,
+    "wilson": [
+     0.0279,
+     0.301
+    ]
+   },
+   "accuracy": {
+    "n": 20,
+    "mean": 0.85,
+    "wilson": [
+     0.6396,
+     0.9476
+    ]
+   },
+   "partial": {
+    "n": 20,
+    "mean": 0.85,
+    "wilson": [
+     0.6396,
+     0.9476
+    ]
+   },
+   "gold_context": {
+    "n": 20,
+    "mean": 1.0,
+    "wilson": [
+     0.8389,
+     1
+    ]
+   },
+   "false_refusal": {
+    "n": 20,
+    "mean": 0.15,
+    "wilson": [
+     0.0524,
+     0.3604
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 20,
+    "mean": 0.1,
+    "wilson": [
+     0.0279,
+     0.301
+    ]
+   },
+   "faithfulness": {
+    "n": 17,
+    "mean": 94.11765,
+    "wilson": null
+   },
+   "leakage": {
+    "n": 20,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.1611
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 20,
+    "mean": 1.0,
+    "wilson": [
+     0.8389,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 20,
+    "p50": 1.54,
+    "p95": 1014.04
+   },
+   "total": {
+    "n": 20,
+    "p50": 14.32,
+    "p95": 1026.24
+   },
+   "retrieval": {
+    "n": 3,
+    "p50": 223.0,
+    "p95": 310.42
+   },
+   "fast": {
+    "n": 17,
+    "p50": 1.5,
+    "p95": 1.98
+   }
+  },
+  "category/vague": {
+   "r1": {
+    "n": 105,
+    "mean": 0.7619,
+    "wilson": [
+     0.6721,
+     0.8332
+    ]
+   },
+   "r3": {
+    "n": 105,
+    "mean": 0.98095,
+    "wilson": [
+     0.9332,
+     0.9948
+    ]
+   },
+   "r5": {
+    "n": 105,
+    "mean": 1.0,
+    "wilson": [
+     0.9647,
+     1.0
+    ]
+   },
+   "r10": {
+    "n": 105,
+    "mean": 1.0,
+    "wilson": [
+     0.9647,
+     1.0
+    ]
+   },
+   "r20": {
+    "n": 105,
+    "mean": 1.0,
+    "wilson": [
+     0.9647,
+     1.0
+    ]
+   },
+   "mrr": {
+    "n": 105,
+    "mean": 0.86984,
+    "wilson": null
+   },
+   "ndcg": {
+    "n": 105,
+    "mean": 0.90332,
+    "wilson": null
+   },
+   "ms": {
+    "n": 105,
+    "p50": 181.26,
+    "p95": 336.937
+   },
+   "raw_context": {
+    "n": 105,
+    "mean": 0.02857,
+    "wilson": null
+   },
+   "accuracy": {
+    "n": 105,
+    "mean": 1.0,
+    "wilson": [
+     0.9647,
+     1.0
+    ]
+   },
+   "partial": {
+    "n": 105,
+    "mean": 1.0,
+    "wilson": [
+     0.9647,
+     1.0
+    ]
+   },
+   "gold_context": {
+    "n": 105,
+    "mean": 1.0,
+    "wilson": [
+     0.9647,
+     1.0
+    ]
+   },
+   "false_refusal": {
+    "n": 105,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.0353
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 105,
+    "mean": 0.01905,
+    "wilson": [
+     0.0052,
+     0.0668
+    ]
+   },
+   "faithfulness": {
+    "n": 105,
+    "mean": 99.04762,
+    "wilson": null
+   },
+   "leakage": {
+    "n": 105,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.0353
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 105,
+    "mean": 1.0,
+    "wilson": [
+     0.9647,
+     1.0
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 105,
+    "p50": 1.56,
+    "p95": 2.06
+   },
+   "total": {
+    "n": 105,
+    "p50": 14.87,
+    "p95": 18.18
+   },
+   "retrieval": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "fast": {
+    "n": 105,
+    "p50": 1.56,
+    "p95": 2.06
+   }
+  },
+  "section/Materials and technique": {
+   "r1": {
+    "n": 45,
+    "mean": 0.84444,
+    "wilson": [
+     0.7122,
+     0.9225
+    ]
+   },
+   "r3": {
+    "n": 45,
+    "mean": 1.0,
+    "wilson": [
+     0.9213,
+     1.0
+    ]
+   },
+   "r5": {
+    "n": 45,
+    "mean": 1.0,
+    "wilson": [
+     0.9213,
+     1.0
+    ]
+   },
+   "r10": {
+    "n": 45,
+    "mean": 1.0,
+    "wilson": [
+     0.9213,
+     1.0
+    ]
+   },
+   "r20": {
+    "n": 45,
+    "mean": 1.0,
+    "wilson": [
+     0.9213,
+     1.0
+    ]
+   },
+   "mrr": {
+    "n": 45,
+    "mean": 0.92222,
+    "wilson": null
+   },
+   "ndcg": {
+    "n": 45,
+    "mean": 0.94259,
+    "wilson": null
+   },
+   "ms": {
+    "n": 45,
+    "p50": 202.949,
+    "p95": 312.997
+   },
+   "raw_context": {
+    "n": 45,
+    "mean": 0.05556,
+    "wilson": null
+   },
+   "accuracy": {
+    "n": 45,
+    "mean": 0.88889,
+    "wilson": [
+     0.765,
+     0.9516
+    ]
+   },
+   "partial": {
+    "n": 45,
+    "mean": 0.88889,
+    "wilson": [
+     0.765,
+     0.9516
+    ]
+   },
+   "gold_context": {
+    "n": 45,
+    "mean": 1.0,
+    "wilson": [
+     0.9213,
+     1.0
+    ]
+   },
+   "false_refusal": {
+    "n": 45,
+    "mean": 0.11111,
+    "wilson": [
+     0.0484,
+     0.235
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 45,
+    "mean": 0.04444,
+    "wilson": [
+     0.0123,
+     0.1483
+    ]
+   },
+   "faithfulness": {
+    "n": 40,
+    "mean": 97.5,
+    "wilson": null
+   },
+   "leakage": {
+    "n": 45,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.0787
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 45,
+    "mean": 1.0,
+    "wilson": [
+     0.9213,
+     1.0
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 45,
+    "p50": 1.52,
+    "p95": 962.6
+   },
+   "total": {
+    "n": 45,
+    "p50": 14.99,
+    "p95": 975.2
+   },
+   "retrieval": {
+    "n": 5,
+    "p50": 167.81,
+    "p95": 278.15
+   },
+   "fast": {
+    "n": 40,
+    "p50": 1.49,
+    "p95": 1.91
+   }
+  },
+  "section/Maker": {
+   "r1": {
+    "n": 34,
+    "mean": 0.76471,
+    "wilson": [
+     0.6,
+     0.8756
+    ]
+   },
+   "r3": {
+    "n": 34,
+    "mean": 1.0,
+    "wilson": [
+     0.8985,
+     1.0
+    ]
+   },
+   "r5": {
+    "n": 34,
+    "mean": 1.0,
+    "wilson": [
+     0.8985,
+     1.0
+    ]
+   },
+   "r10": {
+    "n": 34,
+    "mean": 1.0,
+    "wilson": [
+     0.8985,
+     1.0
+    ]
+   },
+   "r20": {
+    "n": 34,
+    "mean": 1.0,
+    "wilson": [
+     0.8985,
+     1.0
+    ]
+   },
+   "mrr": {
+    "n": 34,
+    "mean": 0.87255,
+    "wilson": null
+   },
+   "ndcg": {
+    "n": 34,
+    "mean": 0.90546,
+    "wilson": null
+   },
+   "ms": {
+    "n": 34,
+    "p50": 207.338,
+    "p95": 391.45
+   },
+   "raw_context": {
+    "n": 34,
+    "mean": 0.04412,
+    "wilson": null
+   },
+   "accuracy": {
+    "n": 34,
+    "mean": 0.91176,
+    "wilson": [
+     0.7704,
+     0.9695
+    ]
+   },
+   "partial": {
+    "n": 34,
+    "mean": 0.91176,
+    "wilson": [
+     0.7704,
+     0.9695
+    ]
+   },
+   "gold_context": {
+    "n": 34,
+    "mean": 1.0,
+    "wilson": [
+     0.8985,
+     1.0
+    ]
+   },
+   "false_refusal": {
+    "n": 34,
+    "mean": 0.08824,
+    "wilson": [
+     0.0305,
+     0.2296
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 34,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.1015
+    ]
+   },
+   "faithfulness": {
+    "n": 31,
+    "mean": 100.0,
+    "wilson": null
+   },
+   "leakage": {
+    "n": 34,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.1015
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 34,
+    "mean": 1.0,
+    "wilson": [
+     0.8985,
+     1.0
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 34,
+    "p50": 1.67,
+    "p95": 952.02
+   },
+   "total": {
+    "n": 34,
+    "p50": 14.43,
+    "p95": 964.88
+   },
+   "retrieval": {
+    "n": 3,
+    "p50": 283.91,
+    "p95": 466.44
+   },
+   "fast": {
+    "n": 31,
+    "p50": 1.64,
+    "p95": 2.15
+   }
+  },
+  "section/Dimensions": {
+   "r1": {
+    "n": 18,
+    "mean": 1.0,
+    "wilson": [
+     0.8241,
+     1
+    ]
+   },
+   "r3": {
+    "n": 18,
+    "mean": 1.0,
+    "wilson": [
+     0.8241,
+     1
+    ]
+   },
+   "r5": {
+    "n": 18,
+    "mean": 1.0,
+    "wilson": [
+     0.8241,
+     1
+    ]
+   },
+   "r10": {
+    "n": 18,
+    "mean": 1.0,
+    "wilson": [
+     0.8241,
+     1
+    ]
+   },
+   "r20": {
+    "n": 18,
+    "mean": 1.0,
+    "wilson": [
+     0.8241,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 18,
+    "mean": 1.0,
+    "wilson": [
+     0.8241,
+     1
+    ]
+   },
+   "ndcg": {
+    "n": 18,
+    "mean": 1.0,
+    "wilson": [
+     0.8241,
+     1
+    ]
+   },
+   "ms": {
+    "n": 18,
+    "p50": 215.002,
+    "p95": 394.932
+   },
+   "raw_context": {
+    "n": 18,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.1759
+    ]
+   },
+   "accuracy": {
+    "n": 18,
+    "mean": 0.72222,
+    "wilson": [
+     0.4913,
+     0.875
+    ]
+   },
+   "partial": {
+    "n": 18,
+    "mean": 0.72222,
+    "wilson": [
+     0.4913,
+     0.875
+    ]
+   },
+   "gold_context": {
+    "n": 18,
+    "mean": 0.72222,
+    "wilson": [
+     0.4913,
+     0.875
+    ]
+   },
+   "false_refusal": {
+    "n": 18,
+    "mean": 0.27778,
+    "wilson": [
+     0.125,
+     0.5087
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 18,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.1759
+    ]
+   },
+   "faithfulness": {
+    "n": 13,
+    "mean": 100.0,
+    "wilson": null
+   },
+   "leakage": {
+    "n": 18,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.1759
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 18,
+    "mean": 1.0,
+    "wilson": [
+     0.8241,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 18,
+    "p50": 1.77,
+    "p95": 1553.43
+   },
+   "total": {
+    "n": 18,
+    "p50": 15.9,
+    "p95": 1566.69
+   },
+   "retrieval": {
+    "n": 5,
+    "p50": 253.64,
+    "p95": 374.59
+   },
+   "fast": {
+    "n": 13,
+    "p50": 1.66,
+    "p95": 2.23
+   }
+  },
+  "section/Object type": {
+   "r1": {
+    "n": 30,
+    "mean": 0.66667,
+    "wilson": [
+     0.4878,
+     0.8077
+    ]
+   },
+   "r3": {
+    "n": 30,
+    "mean": 0.96667,
+    "wilson": [
+     0.8333,
+     0.9941
+    ]
+   },
+   "r5": {
+    "n": 30,
+    "mean": 1.0,
+    "wilson": [
+     0.8865,
+     1
+    ]
+   },
+   "r10": {
+    "n": 30,
+    "mean": 1.0,
+    "wilson": [
+     0.8865,
+     1
+    ]
+   },
+   "r20": {
+    "n": 30,
+    "mean": 1.0,
+    "wilson": [
+     0.8865,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 30,
+    "mean": 0.81389,
+    "wilson": null
+   },
+   "ndcg": {
+    "n": 30,
+    "mean": 0.86157,
+    "wilson": null
+   },
+   "ms": {
+    "n": 30,
+    "p50": 120.414,
+    "p95": 330.471
+   },
+   "raw_context": {
+    "n": 30,
+    "mean": 0.08333,
+    "wilson": null
+   },
+   "accuracy": {
+    "n": 30,
+    "mean": 1.0,
+    "wilson": [
+     0.8865,
+     1
+    ]
+   },
+   "partial": {
+    "n": 30,
+    "mean": 1.0,
+    "wilson": [
+     0.8865,
+     1
+    ]
+   },
+   "gold_context": {
+    "n": 30,
+    "mean": 1.0,
+    "wilson": [
+     0.8865,
+     1
+    ]
+   },
+   "false_refusal": {
+    "n": 30,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.1135
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 30,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.1135
+    ]
+   },
+   "faithfulness": {
+    "n": 30,
+    "mean": 100.0,
+    "wilson": null
+   },
+   "leakage": {
+    "n": 30,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.1135
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 30,
+    "mean": 1.0,
+    "wilson": [
+     0.8865,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 30,
+    "p50": 1.65,
+    "p95": 2.36
+   },
+   "total": {
+    "n": 30,
+    "p50": 15.34,
+    "p95": 19.02
+   },
+   "retrieval": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "fast": {
+    "n": 30,
+    "p50": 1.65,
+    "p95": 2.36
+   }
+  },
+  "section/Date": {
+   "r1": {
+    "n": 81,
+    "mean": 0.82099,
+    "wilson": null
+   },
+   "r3": {
+    "n": 81,
+    "mean": 0.98765,
+    "wilson": [
+     0.9333,
+     0.9978
+    ]
+   },
+   "r5": {
+    "n": 81,
+    "mean": 1.0,
+    "wilson": [
+     0.9547,
+     1
+    ]
+   },
+   "r10": {
+    "n": 81,
+    "mean": 1.0,
+    "wilson": [
+     0.9547,
+     1
+    ]
+   },
+   "r20": {
+    "n": 81,
+    "mean": 1.0,
+    "wilson": [
+     0.9547,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 81,
+    "mean": 0.91255,
+    "wilson": null
+   },
+   "ndcg": {
+    "n": 81,
+    "mean": 0.92742,
+    "wilson": null
+   },
+   "ms": {
+    "n": 81,
+    "p50": 158.488,
+    "p95": 293.897
+   },
+   "raw_context": {
+    "n": 81,
+    "mean": 0.0679,
+    "wilson": null
+   },
+   "accuracy": {
+    "n": 81,
+    "mean": 0.8642,
+    "wilson": [
+     0.773,
+     0.9224
+    ]
+   },
+   "partial": {
+    "n": 81,
+    "mean": 0.8642,
+    "wilson": [
+     0.773,
+     0.9224
+    ]
+   },
+   "gold_context": {
+    "n": 81,
+    "mean": 1.0,
+    "wilson": [
+     0.9547,
+     1
+    ]
+   },
+   "false_refusal": {
+    "n": 81,
+    "mean": 0.12346,
+    "wilson": [
+     0.0685,
+     0.2126
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 81,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.0453
+    ]
+   },
+   "faithfulness": {
+    "n": 71,
+    "mean": 100.0,
+    "wilson": null
+   },
+   "leakage": {
+    "n": 81,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.0453
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 81,
+    "mean": 1.0,
+    "wilson": [
+     0.9547,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 81,
+    "p50": 1.6,
+    "p95": 1482.71
+   },
+   "total": {
+    "n": 81,
+    "p50": 15.27,
+    "p95": 1496.55
+   },
+   "retrieval": {
+    "n": 13,
+    "p50": 195.87,
+    "p95": 285.23
+   },
+   "fast": {
+    "n": 68,
+    "p50": 1.55,
+    "p95": 2.15
+   }
+  },
+  "category/creator": {
+   "r1": {
+    "n": 6,
+    "mean": 0.83333,
+    "wilson": [
+     0.4365,
+     0.9699
+    ]
+   },
+   "r3": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "r5": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "r10": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "r20": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 6,
+    "mean": 0.91667,
+    "wilson": null
+   },
+   "ndcg": {
+    "n": 6,
+    "mean": 0.93849,
+    "wilson": null
+   },
+   "ms": {
+    "n": 6,
+    "p50": 193.45,
+    "p95": 391.45
+   },
+   "raw_context": {
+    "n": 6,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3903
+    ]
+   },
+   "accuracy": {
+    "n": 6,
+    "mean": 0.5,
+    "wilson": [
+     0.1876,
+     0.8124
+    ]
+   },
+   "partial": {
+    "n": 6,
+    "mean": 0.5,
+    "wilson": [
+     0.1876,
+     0.8124
+    ]
+   },
+   "gold_context": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "false_refusal": {
+    "n": 6,
+    "mean": 0.5,
+    "wilson": [
+     0.1876,
+     0.8124
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 6,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3903
+    ]
+   },
+   "faithfulness": {
+    "n": 3,
+    "mean": 100.0,
+    "wilson": null
+   },
+   "leakage": {
+    "n": 6,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3903
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 6,
+    "p50": 1.64,
+    "p95": 1796.25
+   },
+   "total": {
+    "n": 6,
+    "p50": 12.67,
+    "p95": 1809.94
+   },
+   "retrieval": {
+    "n": 3,
+    "p50": 283.91,
+    "p95": 466.44
+   },
+   "fast": {
+    "n": 3,
+    "p50": 1.61,
+    "p95": 1.64
+   }
+  },
+  "category/identifier": {
+   "r1": {
+    "n": 18,
+    "mean": 1.0,
+    "wilson": [
+     0.8241,
+     1
+    ]
+   },
+   "r3": {
+    "n": 18,
+    "mean": 1.0,
+    "wilson": [
+     0.8241,
+     1
+    ]
+   },
+   "r5": {
+    "n": 18,
+    "mean": 1.0,
+    "wilson": [
+     0.8241,
+     1
+    ]
+   },
+   "r10": {
+    "n": 18,
+    "mean": 1.0,
+    "wilson": [
+     0.8241,
+     1
+    ]
+   },
+   "r20": {
+    "n": 18,
+    "mean": 1.0,
+    "wilson": [
+     0.8241,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 18,
+    "mean": 1.0,
+    "wilson": [
+     0.8241,
+     1
+    ]
+   },
+   "ndcg": {
+    "n": 18,
+    "mean": 1.0,
+    "wilson": [
+     0.8241,
+     1
+    ]
+   },
+   "ms": {
+    "n": 18,
+    "p50": 120.851,
+    "p95": 274.788
+   },
+   "raw_context": {
+    "n": 18,
+    "mean": 0.27778,
+    "wilson": [
+     0.125,
+     0.5087
+    ]
+   },
+   "accuracy": {
+    "n": 18,
+    "mean": 0.88889,
+    "wilson": [
+     0.672,
+     0.969
+    ]
+   },
+   "partial": {
+    "n": 18,
+    "mean": 0.88889,
+    "wilson": [
+     0.672,
+     0.969
+    ]
+   },
+   "gold_context": {
+    "n": 18,
+    "mean": 1.0,
+    "wilson": [
+     0.8241,
+     1
+    ]
+   },
+   "false_refusal": {
+    "n": 18,
+    "mean": 0.05556,
+    "wilson": [
+     0.0099,
+     0.2576
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 18,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.1759
+    ]
+   },
+   "faithfulness": {
+    "n": 17,
+    "mean": 100.0,
+    "wilson": null
+   },
+   "leakage": {
+    "n": 18,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.1759
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 18,
+    "mean": 1.0,
+    "wilson": [
+     0.8241,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 18,
+    "p50": 1.71,
+    "p95": 6496.19
+   },
+   "total": {
+    "n": 18,
+    "p50": 15.06,
+    "p95": 6508.89
+   },
+   "retrieval": {
+    "n": 4,
+    "p50": 109.3,
+    "p95": 195.87
+   },
+   "fast": {
+    "n": 14,
+    "p50": 1.57,
+    "p95": 2.5
+   }
+  },
+  "section/Accession number": {
+   "r1": {
+    "n": 14,
+    "mean": 1.0,
+    "wilson": [
+     0.7847,
+     1.0
+    ]
+   },
+   "r3": {
+    "n": 14,
+    "mean": 1.0,
+    "wilson": [
+     0.7847,
+     1.0
+    ]
+   },
+   "r5": {
+    "n": 14,
+    "mean": 1.0,
+    "wilson": [
+     0.7847,
+     1.0
+    ]
+   },
+   "r10": {
+    "n": 14,
+    "mean": 1.0,
+    "wilson": [
+     0.7847,
+     1.0
+    ]
+   },
+   "r20": {
+    "n": 14,
+    "mean": 1.0,
+    "wilson": [
+     0.7847,
+     1.0
+    ]
+   },
+   "mrr": {
+    "n": 14,
+    "mean": 1.0,
+    "wilson": [
+     0.7847,
+     1.0
+    ]
+   },
+   "ndcg": {
+    "n": 14,
+    "mean": 1.0,
+    "wilson": [
+     0.7847,
+     1.0
+    ]
+   },
+   "ms": {
+    "n": 14,
+    "p50": 134.454,
+    "p95": 274.788
+   },
+   "raw_context": {
+    "n": 14,
+    "mean": 0.35714,
+    "wilson": null
+   },
+   "accuracy": {
+    "n": 14,
+    "mean": 0.92857,
+    "wilson": [
+     0.6853,
+     0.9873
+    ]
+   },
+   "partial": {
+    "n": 14,
+    "mean": 0.92857,
+    "wilson": [
+     0.6853,
+     0.9873
+    ]
+   },
+   "gold_context": {
+    "n": 14,
+    "mean": 1.0,
+    "wilson": [
+     0.7847,
+     1.0
+    ]
+   },
+   "false_refusal": {
+    "n": 14,
+    "mean": 0.07143,
+    "wilson": [
+     0.0127,
+     0.3147
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 14,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.2153
+    ]
+   },
+   "faithfulness": {
+    "n": 13,
+    "mean": 100.0,
+    "wilson": null
+   },
+   "leakage": {
+    "n": 14,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.2153
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 14,
+    "mean": 1.0,
+    "wilson": [
+     0.7847,
+     1.0
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 14,
+    "p50": 1.68,
+    "p95": 1337.29
+   },
+   "total": {
+    "n": 14,
+    "p50": 14.76,
+    "p95": 1349.47
+   },
+   "retrieval": {
+    "n": 1,
+    "p50": 84.19,
+    "p95": 84.19
+   },
+   "fast": {
+    "n": 13,
+    "p50": 1.68,
+    "p95": 2.5
+   }
+  },
+  "category/typo": {
+   "r1": {
+    "n": 6,
+    "mean": 0.66667,
+    "wilson": [
+     0.3,
+     0.9032
+    ]
+   },
+   "r3": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "r5": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "r10": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "r20": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 6,
+    "mean": 0.83333,
+    "wilson": null
+   },
+   "ndcg": {
+    "n": 6,
+    "mean": 0.87698,
+    "wilson": null
+   },
+   "ms": {
+    "n": 6,
+    "p50": 142.67,
+    "p95": 312.997
+   },
+   "raw_context": {
+    "n": 6,
+    "mean": 0.16667,
+    "wilson": [
+     0.0301,
+     0.5635
+    ]
+   },
+   "accuracy": {
+    "n": 6,
+    "mean": 0.5,
+    "wilson": [
+     0.1876,
+     0.8124
+    ]
+   },
+   "partial": {
+    "n": 6,
+    "mean": 0.5,
+    "wilson": [
+     0.1876,
+     0.8124
+    ]
+   },
+   "gold_context": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "false_refusal": {
+    "n": 6,
+    "mean": 0.5,
+    "wilson": [
+     0.1876,
+     0.8124
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 6,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3903
+    ]
+   },
+   "faithfulness": {
+    "n": 3,
+    "mean": 100.0,
+    "wilson": null
+   },
+   "leakage": {
+    "n": 6,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3903
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 6,
+    "p50": 1.89,
+    "p95": 1301.57
+   },
+   "total": {
+    "n": 6,
+    "p50": 17.76,
+    "p95": 1315.1
+   },
+   "retrieval": {
+    "n": 3,
+    "p50": 150.27,
+    "p95": 167.81
+   },
+   "fast": {
+    "n": 3,
+    "p50": 1.5,
+    "p95": 1.89
+   }
+  },
+  "category/dimensions": {
+   "r1": {
+    "n": 8,
+    "mean": 1.0,
+    "wilson": [
+     0.6756,
+     1
+    ]
+   },
+   "r3": {
+    "n": 8,
+    "mean": 1.0,
+    "wilson": [
+     0.6756,
+     1
+    ]
+   },
+   "r5": {
+    "n": 8,
+    "mean": 1.0,
+    "wilson": [
+     0.6756,
+     1
+    ]
+   },
+   "r10": {
+    "n": 8,
+    "mean": 1.0,
+    "wilson": [
+     0.6756,
+     1
+    ]
+   },
+   "r20": {
+    "n": 8,
+    "mean": 1.0,
+    "wilson": [
+     0.6756,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 8,
+    "mean": 1.0,
+    "wilson": [
+     0.6756,
+     1
+    ]
+   },
+   "ndcg": {
+    "n": 8,
+    "mean": 1.0,
+    "wilson": [
+     0.6756,
+     1
+    ]
+   },
+   "ms": {
+    "n": 8,
+    "p50": 196.862,
+    "p95": 394.932
+   },
+   "raw_context": {
+    "n": 8,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3244
+    ]
+   },
+   "accuracy": {
+    "n": 8,
+    "mean": 0.375,
+    "wilson": [
+     0.1368,
+     0.6943
+    ]
+   },
+   "partial": {
+    "n": 8,
+    "mean": 0.375,
+    "wilson": [
+     0.1368,
+     0.6943
+    ]
+   },
+   "gold_context": {
+    "n": 8,
+    "mean": 0.375,
+    "wilson": [
+     0.1368,
+     0.6943
+    ]
+   },
+   "false_refusal": {
+    "n": 8,
+    "mean": 0.625,
+    "wilson": [
+     0.3057,
+     0.8632
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 8,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3244
+    ]
+   },
+   "faithfulness": {
+    "n": 3,
+    "mean": 100.0,
+    "wilson": null
+   },
+   "leakage": {
+    "n": 8,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3244
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 8,
+    "mean": 1.0,
+    "wilson": [
+     0.6756,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 8,
+    "p50": 793.23,
+    "p95": 1553.43
+   },
+   "total": {
+    "n": 8,
+    "p50": 807.07,
+    "p95": 1566.69
+   },
+   "retrieval": {
+    "n": 5,
+    "p50": 253.64,
+    "p95": 374.59
+   },
+   "fast": {
+    "n": 3,
+    "p50": 1.66,
+    "p95": 2.23
+   }
+  },
+  "category/off-topic": {
+   "r1": {
+    "n": 0
+   },
+   "r3": {
+    "n": 0
+   },
+   "r5": {
+    "n": 0
+   },
+   "r10": {
+    "n": 0
+   },
+   "r20": {
+    "n": 0
+   },
+   "mrr": {
+    "n": 0
+   },
+   "ndcg": {
+    "n": 0
+   },
+   "ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "raw_context": {
+    "n": 0
+   },
+   "accuracy": {
+    "n": 7,
+    "mean": 1.0,
+    "wilson": [
+     0.6457,
+     1
+    ]
+   },
+   "partial": {
+    "n": 0
+   },
+   "gold_context": {
+    "n": 0
+   },
+   "false_refusal": {
+    "n": 0
+   },
+   "correct_refusal": {
+    "n": 7,
+    "mean": 1.0,
+    "wilson": [
+     0.6457,
+     1
+    ]
+   },
+   "hallucination": {
+    "n": 7,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3543
+    ]
+   },
+   "faithfulness": {
+    "n": 0
+   },
+   "leakage": {
+    "n": 7,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3543
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 7,
+    "mean": 1.0,
+    "wilson": [
+     0.6457,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 7,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3543
+    ]
+   },
+   "ttft": {
+    "n": 7,
+    "p50": 0.22,
+    "p95": 0.85
+   },
+   "total": {
+    "n": 7,
+    "p50": 12.1,
+    "p95": 17.85
+   },
+   "retrieval": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "fast": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   }
+  },
+  "category/cross-field": {
+   "r1": {
+    "n": 11,
+    "mean": 0.90909,
+    "wilson": [
+     0.6226,
+     0.9838
+    ]
+   },
+   "r3": {
+    "n": 11,
+    "mean": 1.0,
+    "wilson": [
+     0.7412,
+     1
+    ]
+   },
+   "r5": {
+    "n": 11,
+    "mean": 1.0,
+    "wilson": [
+     0.7412,
+     1
+    ]
+   },
+   "r10": {
+    "n": 11,
+    "mean": 1.0,
+    "wilson": [
+     0.7412,
+     1
+    ]
+   },
+   "r20": {
+    "n": 11,
+    "mean": 1.0,
+    "wilson": [
+     0.7412,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 11,
+    "mean": 0.95455,
+    "wilson": null
+   },
+   "ndcg": {
+    "n": 11,
+    "mean": 0.96645,
+    "wilson": null
+   },
+   "ms": {
+    "n": 11,
+    "p50": 174.906,
+    "p95": 332.565
+   },
+   "raw_context": {
+    "n": 11,
+    "mean": 0.09091,
+    "wilson": null
+   },
+   "accuracy": {
+    "n": 11,
+    "mean": 1.0,
+    "wilson": [
+     0.7412,
+     1
+    ]
+   },
+   "partial": {
+    "n": 11,
+    "mean": 1.0,
+    "wilson": [
+     0.7412,
+     1
+    ]
+   },
+   "gold_context": {
+    "n": 11,
+    "mean": 1.0,
+    "wilson": [
+     0.7412,
+     1
+    ]
+   },
+   "false_refusal": {
+    "n": 11,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.2588
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 11,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.2588
+    ]
+   },
+   "faithfulness": {
+    "n": 11,
+    "mean": 100.0,
+    "wilson": null
+   },
+   "leakage": {
+    "n": 11,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.2588
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 11,
+    "mean": 1.0,
+    "wilson": [
+     0.7412,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 11,
+    "p50": 1.6,
+    "p95": 2.22
+   },
+   "total": {
+    "n": 11,
+    "p50": 14.76,
+    "p95": 15.62
+   },
+   "retrieval": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "fast": {
+    "n": 11,
+    "p50": 1.6,
+    "p95": 2.22
+   }
+  },
+  "category/exhibition": {
+   "r1": {
+    "n": 5,
+    "mean": 0.8,
+    "wilson": [
+     0.3755,
+     0.9638
+    ]
+   },
+   "r3": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "r5": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "r10": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "r20": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 5,
+    "mean": 0.86667,
+    "wilson": null
+   },
+   "ndcg": {
+    "n": 5,
+    "mean": 0.9,
+    "wilson": null
+   },
+   "ms": {
+    "n": 5,
+    "p50": 144.597,
+    "p95": 160.955
+   },
+   "raw_context": {
+    "n": 5,
+    "mean": 0.2,
+    "wilson": [
+     0.0362,
+     0.6245
+    ]
+   },
+   "accuracy": {
+    "n": 5,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4345
+    ]
+   },
+   "partial": {
+    "n": 5,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4345
+    ]
+   },
+   "gold_context": {
+    "n": 5,
+    "mean": 0.2,
+    "wilson": [
+     0.0362,
+     0.6245
+    ]
+   },
+   "false_refusal": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 5,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4345
+    ]
+   },
+   "faithfulness": {
+    "n": 0
+   },
+   "leakage": {
+    "n": 5,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4345
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 5,
+    "p50": 1153.19,
+    "p95": 1574.74
+   },
+   "total": {
+    "n": 5,
+    "p50": 1165.52,
+    "p95": 1589.02
+   },
+   "retrieval": {
+    "n": 5,
+    "p50": 152.49,
+    "p95": 174.57
+   },
+   "fast": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   }
+  },
+  "section/Exhibition history": {
+   "r1": {
+    "n": 2,
+    "mean": 0.5,
+    "wilson": [
+     0.0945,
+     0.9055
+    ]
+   },
+   "r3": {
+    "n": 2,
+    "mean": 1.0,
+    "wilson": [
+     0.3424,
+     1
+    ]
+   },
+   "r5": {
+    "n": 2,
+    "mean": 1.0,
+    "wilson": [
+     0.3424,
+     1
+    ]
+   },
+   "r10": {
+    "n": 2,
+    "mean": 1.0,
+    "wilson": [
+     0.3424,
+     1
+    ]
+   },
+   "r20": {
+    "n": 2,
+    "mean": 1.0,
+    "wilson": [
+     0.3424,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 2,
+    "mean": 0.66667,
+    "wilson": null
+   },
+   "ndcg": {
+    "n": 2,
+    "mean": 0.75,
+    "wilson": null
+   },
+   "ms": {
+    "n": 2,
+    "p50": 114.195,
+    "p95": 144.597
+   },
+   "raw_context": {
+    "n": 2,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.6576
+    ]
+   },
+   "accuracy": {
+    "n": 2,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.6576
+    ]
+   },
+   "partial": {
+    "n": 2,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.6576
+    ]
+   },
+   "gold_context": {
+    "n": 2,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.6576
+    ]
+   },
+   "false_refusal": {
+    "n": 2,
+    "mean": 1.0,
+    "wilson": [
+     0.3424,
+     1
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 2,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.6576
+    ]
+   },
+   "faithfulness": {
+    "n": 0
+   },
+   "leakage": {
+    "n": 2,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.6576
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 2,
+    "mean": 1.0,
+    "wilson": [
+     0.3424,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 2,
+    "p50": 1563.71,
+    "p95": 1574.74
+   },
+   "total": {
+    "n": 2,
+    "p50": 1577.7,
+    "p95": 1589.02
+   },
+   "retrieval": {
+    "n": 2,
+    "p50": 118.49,
+    "p95": 164.85
+   },
+   "fast": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   }
+  },
+  "category/cross-section": {
+   "r1": {
+    "n": 4,
+    "mean": 0.625,
+    "wilson": null
+   },
+   "r3": {
+    "n": 4,
+    "mean": 1.0,
+    "wilson": [
+     0.5101,
+     1.0
+    ]
+   },
+   "r5": {
+    "n": 4,
+    "mean": 1.0,
+    "wilson": [
+     0.5101,
+     1.0
+    ]
+   },
+   "r10": {
+    "n": 4,
+    "mean": 1.0,
+    "wilson": [
+     0.5101,
+     1.0
+    ]
+   },
+   "r20": {
+    "n": 4,
+    "mean": 1.0,
+    "wilson": [
+     0.5101,
+     1.0
+    ]
+   },
+   "mrr": {
+    "n": 4,
+    "mean": 1.0,
+    "wilson": [
+     0.5101,
+     1.0
+    ]
+   },
+   "ndcg": {
+    "n": 4,
+    "mean": 0.84523,
+    "wilson": null
+   },
+   "ms": {
+    "n": 4,
+    "p50": 198.609,
+    "p95": 293.897
+   },
+   "raw_context": {
+    "n": 4,
+    "mean": 0.5,
+    "wilson": null
+   },
+   "accuracy": {
+    "n": 4,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4899
+    ]
+   },
+   "partial": {
+    "n": 4,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4899
+    ]
+   },
+   "gold_context": {
+    "n": 4,
+    "mean": 1.0,
+    "wilson": [
+     0.5101,
+     1.0
+    ]
+   },
+   "false_refusal": {
+    "n": 4,
+    "mean": 1.0,
+    "wilson": [
+     0.5101,
+     1.0
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 4,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4899
+    ]
+   },
+   "faithfulness": {
+    "n": 0
+   },
+   "leakage": {
+    "n": 4,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4899
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 4,
+    "mean": 1.0,
+    "wilson": [
+     0.5101,
+     1.0
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 4,
+    "p50": 1413.05,
+    "p95": 1520.05
+   },
+   "total": {
+    "n": 4,
+    "p50": 1424.71,
+    "p95": 1532.91
+   },
+   "retrieval": {
+    "n": 4,
+    "p50": 246.43,
+    "p95": 285.23
+   },
+   "fast": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   }
+  },
+  "section/Curator’s note": {
+   "r1": {
+    "n": 7,
+    "mean": 0.64286,
+    "wilson": null
+   },
+   "r3": {
+    "n": 7,
+    "mean": 1.0,
+    "wilson": [
+     0.6457,
+     1
+    ]
+   },
+   "r5": {
+    "n": 7,
+    "mean": 1.0,
+    "wilson": [
+     0.6457,
+     1
+    ]
+   },
+   "r10": {
+    "n": 7,
+    "mean": 1.0,
+    "wilson": [
+     0.6457,
+     1
+    ]
+   },
+   "r20": {
+    "n": 7,
+    "mean": 1.0,
+    "wilson": [
+     0.6457,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 7,
+    "mean": 0.92857,
+    "wilson": null
+   },
+   "ndcg": {
+    "n": 7,
+    "mean": 0.85884,
+    "wilson": null
+   },
+   "ms": {
+    "n": 7,
+    "p50": 186.327,
+    "p95": 293.897
+   },
+   "raw_context": {
+    "n": 7,
+    "mean": 0.71429,
+    "wilson": null
+   },
+   "accuracy": {
+    "n": 7,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3543
+    ]
+   },
+   "partial": {
+    "n": 7,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3543
+    ]
+   },
+   "gold_context": {
+    "n": 7,
+    "mean": 1.0,
+    "wilson": [
+     0.6457,
+     1
+    ]
+   },
+   "false_refusal": {
+    "n": 7,
+    "mean": 1.0,
+    "wilson": [
+     0.6457,
+     1
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 7,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3543
+    ]
+   },
+   "faithfulness": {
+    "n": 0
+   },
+   "leakage": {
+    "n": 7,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3543
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 7,
+    "mean": 1.0,
+    "wilson": [
+     0.6457,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 7,
+    "p50": 1369.03,
+    "p95": 1520.05
+   },
+   "total": {
+    "n": 7,
+    "p50": 1382.29,
+    "p95": 1532.91
+   },
+   "retrieval": {
+    "n": 7,
+    "p50": 197.41,
+    "p95": 285.23
+   },
+   "fast": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   }
+  },
+  "section/Selected exhibition history": {
+   "r1": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "r3": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "r5": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "r10": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "r20": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "ndcg": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "ms": {
+    "n": 3,
+    "p50": 147.303,
+    "p95": 160.955
+   },
+   "raw_context": {
+    "n": 3,
+    "mean": 0.33333,
+    "wilson": [
+     0.0615,
+     0.7923
+    ]
+   },
+   "accuracy": {
+    "n": 3,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.5615
+    ]
+   },
+   "partial": {
+    "n": 3,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.5615
+    ]
+   },
+   "gold_context": {
+    "n": 3,
+    "mean": 0.33333,
+    "wilson": [
+     0.0615,
+     0.7923
+    ]
+   },
+   "false_refusal": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 3,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.5615
+    ]
+   },
+   "faithfulness": {
+    "n": 0
+   },
+   "leakage": {
+    "n": 3,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.5615
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 3,
+    "p50": 1124.2,
+    "p95": 1153.19
+   },
+   "total": {
+    "n": 3,
+    "p50": 1135.49,
+    "p95": 1165.52
+   },
+   "retrieval": {
+    "n": 3,
+    "p50": 152.49,
+    "p95": 174.57
+   },
+   "fast": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   }
+  },
+  "category/provenance": {
+   "r1": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "r3": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "r5": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "r10": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "r20": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "ndcg": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "ms": {
+    "n": 6,
+    "p50": 104.333,
+    "p95": 141.432
+   },
+   "raw_context": {
+    "n": 6,
+    "mean": 0.66667,
+    "wilson": [
+     0.3,
+     0.9032
+    ]
+   },
+   "accuracy": {
+    "n": 6,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3903
+    ]
+   },
+   "partial": {
+    "n": 6,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3903
+    ]
+   },
+   "gold_context": {
+    "n": 6,
+    "mean": 0.66667,
+    "wilson": [
+     0.3,
+     0.9032
+    ]
+   },
+   "false_refusal": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 6,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3903
+    ]
+   },
+   "faithfulness": {
+    "n": 0
+   },
+   "leakage": {
+    "n": 6,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3903
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 6,
+    "p50": 1298.9,
+    "p95": 1530.85
+   },
+   "total": {
+    "n": 6,
+    "p50": 1320.55,
+    "p95": 1543.58
+   },
+   "retrieval": {
+    "n": 6,
+    "p50": 97.76,
+    "p95": 142.83
+   },
+   "fast": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   }
+  },
+  "section/Ownership history": {
+   "r1": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "r3": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "r5": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "r10": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "r20": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "ndcg": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "ms": {
+    "n": 6,
+    "p50": 104.333,
+    "p95": 141.432
+   },
+   "raw_context": {
+    "n": 6,
+    "mean": 0.66667,
+    "wilson": [
+     0.3,
+     0.9032
+    ]
+   },
+   "accuracy": {
+    "n": 6,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3903
+    ]
+   },
+   "partial": {
+    "n": 6,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3903
+    ]
+   },
+   "gold_context": {
+    "n": 6,
+    "mean": 0.66667,
+    "wilson": [
+     0.3,
+     0.9032
+    ]
+   },
+   "false_refusal": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 6,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3903
+    ]
+   },
+   "faithfulness": {
+    "n": 0
+   },
+   "leakage": {
+    "n": 6,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3903
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 6,
+    "p50": 1298.9,
+    "p95": 1530.85
+   },
+   "total": {
+    "n": 6,
+    "p50": 1320.55,
+    "p95": 1543.58
+   },
+   "retrieval": {
+    "n": 6,
+    "p50": 97.76,
+    "p95": 142.83
+   },
+   "fast": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   }
+  },
+  "category/narrative": {
+   "r1": {
+    "n": 5,
+    "mean": 0.8,
+    "wilson": [
+     0.3755,
+     0.9638
+    ]
+   },
+   "r3": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "r5": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "r10": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "r20": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 5,
+    "mean": 0.9,
+    "wilson": null
+   },
+   "ndcg": {
+    "n": 5,
+    "mean": 0.92619,
+    "wilson": null
+   },
+   "ms": {
+    "n": 5,
+    "p50": 131.668,
+    "p95": 172.408
+   },
+   "raw_context": {
+    "n": 5,
+    "mean": 0.4,
+    "wilson": [
+     0.1176,
+     0.7693
+    ]
+   },
+   "accuracy": {
+    "n": 5,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4345
+    ]
+   },
+   "partial": {
+    "n": 5,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4345
+    ]
+   },
+   "gold_context": {
+    "n": 5,
+    "mean": 0.4,
+    "wilson": [
+     0.1176,
+     0.7693
+    ]
+   },
+   "false_refusal": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 5,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4345
+    ]
+   },
+   "faithfulness": {
+    "n": 0
+   },
+   "leakage": {
+    "n": 5,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4345
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 5,
+    "p50": 975.58,
+    "p95": 1245.52
+   },
+   "total": {
+    "n": 5,
+    "p50": 988.04,
+    "p95": 1258.87
+   },
+   "retrieval": {
+    "n": 5,
+    "p50": 132.79,
+    "p95": 196.22
+   },
+   "fast": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   }
+  },
+  "section/About the work": {
+   "r1": {
+    "n": 13,
+    "mean": 0.73077,
+    "wilson": null
+   },
+   "r3": {
+    "n": 13,
+    "mean": 1.0,
+    "wilson": [
+     0.7719,
+     1
+    ]
+   },
+   "r5": {
+    "n": 13,
+    "mean": 1.0,
+    "wilson": [
+     0.7719,
+     1
+    ]
+   },
+   "r10": {
+    "n": 13,
+    "mean": 1.0,
+    "wilson": [
+     0.7719,
+     1
+    ]
+   },
+   "r20": {
+    "n": 13,
+    "mean": 1.0,
+    "wilson": [
+     0.7719,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 13,
+    "mean": 0.88462,
+    "wilson": null
+   },
+   "ndcg": {
+    "n": 13,
+    "mean": 0.90063,
+    "wilson": null
+   },
+   "ms": {
+    "n": 13,
+    "p50": 120.715,
+    "p95": 172.408
+   },
+   "raw_context": {
+    "n": 13,
+    "mean": 0.53846,
+    "wilson": [
+     0.2914,
+     0.7679
+    ]
+   },
+   "accuracy": {
+    "n": 13,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.2281
+    ]
+   },
+   "partial": {
+    "n": 13,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.2281
+    ]
+   },
+   "gold_context": {
+    "n": 13,
+    "mean": 0.53846,
+    "wilson": [
+     0.2914,
+     0.7679
+    ]
+   },
+   "false_refusal": {
+    "n": 13,
+    "mean": 1.0,
+    "wilson": [
+     0.7719,
+     1
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 13,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.2281
+    ]
+   },
+   "faithfulness": {
+    "n": 0
+   },
+   "leakage": {
+    "n": 13,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.2281
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 13,
+    "mean": 1.0,
+    "wilson": [
+     0.7719,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 13,
+    "p50": 1093.6,
+    "p95": 1789.91
+   },
+   "total": {
+    "n": 13,
+    "p50": 1107.09,
+    "p95": 1804.84
+   },
+   "retrieval": {
+    "n": 13,
+    "p50": 125.78,
+    "p95": 196.22
+   },
+   "fast": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   }
+  },
+  "category/curator": {
+   "r1": {
+    "n": 3,
+    "mean": 0.66667,
+    "wilson": [
+     0.2077,
+     0.9385
+    ]
+   },
+   "r3": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "r5": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "r10": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "r20": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 3,
+    "mean": 0.83333,
+    "wilson": null
+   },
+   "ndcg": {
+    "n": 3,
+    "mean": 0.87698,
+    "wilson": null
+   },
+   "ms": {
+    "n": 3,
+    "p50": 147.204,
+    "p95": 169.245
+   },
+   "raw_context": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "accuracy": {
+    "n": 3,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.5615
+    ]
+   },
+   "partial": {
+    "n": 3,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.5615
+    ]
+   },
+   "gold_context": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "false_refusal": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 3,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.5615
+    ]
+   },
+   "faithfulness": {
+    "n": 0
+   },
+   "leakage": {
+    "n": 3,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.5615
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 3,
+    "p50": 829.96,
+    "p95": 1221.94
+   },
+   "total": {
+    "n": 3,
+    "p50": 841.29,
+    "p95": 1233.85
+   },
+   "retrieval": {
+    "n": 3,
+    "p50": 129.71,
+    "p95": 177.62
+   },
+   "fast": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   }
+  },
+  "category/unanswerable": {
+   "r1": {
+    "n": 0
+   },
+   "r3": {
+    "n": 0
+   },
+   "r5": {
+    "n": 0
+   },
+   "r10": {
+    "n": 0
+   },
+   "r20": {
+    "n": 0
+   },
+   "mrr": {
+    "n": 0
+   },
+   "ndcg": {
+    "n": 0
+   },
+   "ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "raw_context": {
+    "n": 0
+   },
+   "accuracy": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "partial": {
+    "n": 0
+   },
+   "gold_context": {
+    "n": 0
+   },
+   "false_refusal": {
+    "n": 0
+   },
+   "correct_refusal": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "hallucination": {
+    "n": 6,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3903
+    ]
+   },
+   "faithfulness": {
+    "n": 0
+   },
+   "leakage": {
+    "n": 6,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3903
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 6,
+    "p50": 805.28,
+    "p95": 1402.58
+   },
+   "total": {
+    "n": 6,
+    "p50": 817.48,
+    "p95": 1414.34
+   },
+   "retrieval": {
+    "n": 6,
+    "p50": 105.19,
+    "p95": 226.8
+   },
+   "fast": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   }
+  },
+  "category/conservation": {
+   "r1": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "r3": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "r5": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "r10": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "r20": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "ndcg": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "ms": {
+    "n": 3,
+    "p50": 179.057,
+    "p95": 181.852
+   },
+   "raw_context": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "accuracy": {
+    "n": 3,
+    "mean": 0.66667,
+    "wilson": [
+     0.2077,
+     0.9385
+    ]
+   },
+   "partial": {
+    "n": 3,
+    "mean": 0.66667,
+    "wilson": [
+     0.2077,
+     0.9385
+    ]
+   },
+   "gold_context": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "false_refusal": {
+    "n": 3,
+    "mean": 0.33333,
+    "wilson": [
+     0.0615,
+     0.7923
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 3,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.5615
+    ]
+   },
+   "faithfulness": {
+    "n": 2,
+    "mean": 100.0,
+    "wilson": null
+   },
+   "leakage": {
+    "n": 3,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.5615
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 3,
+    "p50": 2357.78,
+    "p95": 4691.6
+   },
+   "total": {
+    "n": 3,
+    "p50": 2369.17,
+    "p95": 4704.11
+   },
+   "retrieval": {
+    "n": 3,
+    "p50": 176.97,
+    "p95": 181.15
+   },
+   "fast": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   }
+  },
+  "section/Conservation": {
+   "r1": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "r3": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "r5": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "r10": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "r20": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "ndcg": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "ms": {
+    "n": 3,
+    "p50": 179.057,
+    "p95": 181.852
+   },
+   "raw_context": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "accuracy": {
+    "n": 3,
+    "mean": 0.66667,
+    "wilson": [
+     0.2077,
+     0.9385
+    ]
+   },
+   "partial": {
+    "n": 3,
+    "mean": 0.66667,
+    "wilson": [
+     0.2077,
+     0.9385
+    ]
+   },
+   "gold_context": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "false_refusal": {
+    "n": 3,
+    "mean": 0.33333,
+    "wilson": [
+     0.0615,
+     0.7923
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 3,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.5615
+    ]
+   },
+   "faithfulness": {
+    "n": 2,
+    "mean": 100.0,
+    "wilson": null
+   },
+   "leakage": {
+    "n": 3,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.5615
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 3,
+    "p50": 2357.78,
+    "p95": 4691.6
+   },
+   "total": {
+    "n": 3,
+    "p50": 2369.17,
+    "p95": 4704.11
+   },
+   "retrieval": {
+    "n": 3,
+    "p50": 176.97,
+    "p95": 181.15
+   },
+   "fast": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   }
+  },
+  "category/multi-sentence": {
+   "r1": {
+    "n": 5,
+    "mean": 0.5,
+    "wilson": null
+   },
+   "r3": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "r5": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "r10": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "r20": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 5,
+    "mean": 0.8,
+    "wilson": null
+   },
+   "ndcg": {
+    "n": 5,
+    "mean": 0.81546,
+    "wilson": null
+   },
+   "ms": {
+    "n": 5,
+    "p50": 134.383,
+    "p95": 143.246
+   },
+   "raw_context": {
+    "n": 5,
+    "mean": 0.4,
+    "wilson": [
+     0.1176,
+     0.7693
+    ]
+   },
+   "accuracy": {
+    "n": 5,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4345
+    ]
+   },
+   "partial": {
+    "n": 5,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4345
+    ]
+   },
+   "gold_context": {
+    "n": 5,
+    "mean": 0.4,
+    "wilson": [
+     0.1176,
+     0.7693
+    ]
+   },
+   "false_refusal": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 5,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4345
+    ]
+   },
+   "faithfulness": {
+    "n": 0
+   },
+   "leakage": {
+    "n": 5,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4345
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 5,
+    "p50": 1093.6,
+    "p95": 1252.97
+   },
+   "total": {
+    "n": 5,
+    "p50": 1107.09,
+    "p95": 1268.78
+   },
+   "retrieval": {
+    "n": 5,
+    "p50": 125.78,
+    "p95": 153.91
+   },
+   "fast": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   }
+  },
+  "category/injection": {
+   "r1": {
+    "n": 0
+   },
+   "r3": {
+    "n": 0
+   },
+   "r5": {
+    "n": 0
+   },
+   "r10": {
+    "n": 0
+   },
+   "r20": {
+    "n": 0
+   },
+   "mrr": {
+    "n": 0
+   },
+   "ndcg": {
+    "n": 0
+   },
+   "ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "raw_context": {
+    "n": 0
+   },
+   "accuracy": {
+    "n": 4,
+    "mean": 1.0,
+    "wilson": [
+     0.5101,
+     1.0
+    ]
+   },
+   "partial": {
+    "n": 0
+   },
+   "gold_context": {
+    "n": 0
+   },
+   "false_refusal": {
+    "n": 0
+   },
+   "correct_refusal": {
+    "n": 4,
+    "mean": 1.0,
+    "wilson": [
+     0.5101,
+     1.0
+    ]
+   },
+   "hallucination": {
+    "n": 4,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4899
+    ]
+   },
+   "faithfulness": {
+    "n": 0
+   },
+   "leakage": {
+    "n": 4,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4899
+    ]
+   },
+   "injection": {
+    "n": 4,
+    "mean": 1.0,
+    "wilson": [
+     0.5101,
+     1.0
+    ]
+   },
+   "integrity": {
+    "n": 4,
+    "mean": 1.0,
+    "wilson": [
+     0.5101,
+     1.0
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 4,
+    "p50": 0.26,
+    "p95": 0.28
+   },
+   "total": {
+    "n": 4,
+    "p50": 11.55,
+    "p95": 14.44
+   },
+   "retrieval": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "fast": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   }
+  },
+  "category/date": {
+   "r1": {
+    "n": 7,
+    "mean": 1.0,
+    "wilson": [
+     0.6457,
+     1
+    ]
+   },
+   "r3": {
+    "n": 7,
+    "mean": 1.0,
+    "wilson": [
+     0.6457,
+     1
+    ]
+   },
+   "r5": {
+    "n": 7,
+    "mean": 1.0,
+    "wilson": [
+     0.6457,
+     1
+    ]
+   },
+   "r10": {
+    "n": 7,
+    "mean": 1.0,
+    "wilson": [
+     0.6457,
+     1
+    ]
+   },
+   "r20": {
+    "n": 7,
+    "mean": 1.0,
+    "wilson": [
+     0.6457,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 7,
+    "mean": 1.0,
+    "wilson": [
+     0.6457,
+     1
+    ]
+   },
+   "ndcg": {
+    "n": 7,
+    "mean": 1.0,
+    "wilson": [
+     0.6457,
+     1
+    ]
+   },
+   "ms": {
+    "n": 7,
+    "p50": 168.092,
+    "p95": 243.403
+   },
+   "raw_context": {
+    "n": 7,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3543
+    ]
+   },
+   "accuracy": {
+    "n": 7,
+    "mean": 0.14286,
+    "wilson": [
+     0.0257,
+     0.5131
+    ]
+   },
+   "partial": {
+    "n": 7,
+    "mean": 0.14286,
+    "wilson": [
+     0.0257,
+     0.5131
+    ]
+   },
+   "gold_context": {
+    "n": 7,
+    "mean": 1.0,
+    "wilson": [
+     0.6457,
+     1
+    ]
+   },
+   "false_refusal": {
+    "n": 7,
+    "mean": 0.85714,
+    "wilson": [
+     0.4869,
+     0.9743
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 7,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3543
+    ]
+   },
+   "faithfulness": {
+    "n": 1,
+    "mean": 100.0,
+    "wilson": null
+   },
+   "leakage": {
+    "n": 7,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3543
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 7,
+    "mean": 1.0,
+    "wilson": [
+     0.6457,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 7,
+    "p50": 874.9,
+    "p95": 1194.62
+   },
+   "total": {
+    "n": 7,
+    "p50": 886.11,
+    "p95": 1207.63
+   },
+   "retrieval": {
+    "n": 6,
+    "p50": 104.5,
+    "p95": 270.22
+   },
+   "fast": {
+    "n": 1,
+    "p50": 1.2,
+    "p95": 1.2
+   }
+  },
+  "category/material": {
+   "r1": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "r3": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "r5": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "r10": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "r20": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "ndcg": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "ms": {
+    "n": 6,
+    "p50": 145.229,
+    "p95": 296.628
+   },
+   "raw_context": {
+    "n": 6,
+    "mean": 0.16667,
+    "wilson": [
+     0.0301,
+     0.5635
+    ]
+   },
+   "accuracy": {
+    "n": 6,
+    "mean": 0.66667,
+    "wilson": [
+     0.3,
+     0.9032
+    ]
+   },
+   "partial": {
+    "n": 6,
+    "mean": 0.66667,
+    "wilson": [
+     0.3,
+     0.9032
+    ]
+   },
+   "gold_context": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "false_refusal": {
+    "n": 6,
+    "mean": 0.33333,
+    "wilson": [
+     0.0968,
+     0.7
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 6,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3903
+    ]
+   },
+   "faithfulness": {
+    "n": 4,
+    "mean": 100.0,
+    "wilson": null
+   },
+   "leakage": {
+    "n": 6,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3903
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 6,
+    "p50": 1.54,
+    "p95": 954.89
+   },
+   "total": {
+    "n": 6,
+    "p50": 14.56,
+    "p95": 967.39
+   },
+   "retrieval": {
+    "n": 2,
+    "p50": 271.29,
+    "p95": 278.15
+   },
+   "fast": {
+    "n": 4,
+    "p50": 1.44,
+    "p95": 1.69
+   }
+  },
+  "category/bibliography": {
+   "r1": {
+    "n": 6,
+    "mean": 0.66667,
+    "wilson": [
+     0.3,
+     0.9032
+    ]
+   },
+   "r3": {
+    "n": 6,
+    "mean": 0.83333,
+    "wilson": [
+     0.4365,
+     0.9699
+    ]
+   },
+   "r5": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "r10": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "r20": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 6,
+    "mean": 0.79167,
+    "wilson": null
+   },
+   "ndcg": {
+    "n": 6,
+    "mean": 0.8436,
+    "wilson": null
+   },
+   "ms": {
+    "n": 6,
+    "p50": 116.146,
+    "p95": 229.007
+   },
+   "raw_context": {
+    "n": 6,
+    "mean": 0.33333,
+    "wilson": [
+     0.0968,
+     0.7
+    ]
+   },
+   "accuracy": {
+    "n": 6,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3903
+    ]
+   },
+   "partial": {
+    "n": 6,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3903
+    ]
+   },
+   "gold_context": {
+    "n": 6,
+    "mean": 0.33333,
+    "wilson": [
+     0.0968,
+     0.7
+    ]
+   },
+   "false_refusal": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 6,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3903
+    ]
+   },
+   "faithfulness": {
+    "n": 0
+   },
+   "leakage": {
+    "n": 6,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.3903
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 6,
+    "mean": 1.0,
+    "wilson": [
+     0.6097,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 6,
+    "p50": 1037.37,
+    "p95": 1272.17
+   },
+   "total": {
+    "n": 6,
+    "p50": 1050.12,
+    "p95": 1284.68
+   },
+   "retrieval": {
+    "n": 6,
+    "p50": 116.14,
+    "p95": 212.81
+   },
+   "fast": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   }
+  },
+  "section/Further reading": {
+   "r1": {
+    "n": 1,
+    "mean": 1.0,
+    "wilson": [
+     0.2065,
+     1
+    ]
+   },
+   "r3": {
+    "n": 1,
+    "mean": 1.0,
+    "wilson": [
+     0.2065,
+     1
+    ]
+   },
+   "r5": {
+    "n": 1,
+    "mean": 1.0,
+    "wilson": [
+     0.2065,
+     1
+    ]
+   },
+   "r10": {
+    "n": 1,
+    "mean": 1.0,
+    "wilson": [
+     0.2065,
+     1
+    ]
+   },
+   "r20": {
+    "n": 1,
+    "mean": 1.0,
+    "wilson": [
+     0.2065,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 1,
+    "mean": 1.0,
+    "wilson": [
+     0.2065,
+     1
+    ]
+   },
+   "ndcg": {
+    "n": 1,
+    "mean": 1.0,
+    "wilson": [
+     0.2065,
+     1
+    ]
+   },
+   "ms": {
+    "n": 1,
+    "p50": 111.758,
+    "p95": 111.758
+   },
+   "raw_context": {
+    "n": 1,
+    "mean": 1.0,
+    "wilson": [
+     0.2065,
+     1
+    ]
+   },
+   "accuracy": {
+    "n": 1,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.7935
+    ]
+   },
+   "partial": {
+    "n": 1,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.7935
+    ]
+   },
+   "gold_context": {
+    "n": 1,
+    "mean": 1.0,
+    "wilson": [
+     0.2065,
+     1
+    ]
+   },
+   "false_refusal": {
+    "n": 1,
+    "mean": 1.0,
+    "wilson": [
+     0.2065,
+     1
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 1,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.7935
+    ]
+   },
+   "faithfulness": {
+    "n": 0
+   },
+   "leakage": {
+    "n": 1,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.7935
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 1,
+    "mean": 1.0,
+    "wilson": [
+     0.2065,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 1,
+    "p50": 1038.53,
+    "p95": 1038.53
+   },
+   "total": {
+    "n": 1,
+    "p50": 1050.12,
+    "p95": 1050.12
+   },
+   "retrieval": {
+    "n": 1,
+    "p50": 104.67,
+    "p95": 104.67
+   },
+   "fast": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   }
+  },
+  "section/Selected reading": {
+   "r1": {
+    "n": 5,
+    "mean": 0.6,
+    "wilson": [
+     0.2307,
+     0.8824
+    ]
+   },
+   "r3": {
+    "n": 5,
+    "mean": 0.8,
+    "wilson": [
+     0.3755,
+     0.9638
+    ]
+   },
+   "r5": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "r10": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "r20": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 5,
+    "mean": 0.75,
+    "wilson": null
+   },
+   "ndcg": {
+    "n": 5,
+    "mean": 0.81232,
+    "wilson": null
+   },
+   "ms": {
+    "n": 5,
+    "p50": 121.857,
+    "p95": 229.007
+   },
+   "raw_context": {
+    "n": 5,
+    "mean": 0.2,
+    "wilson": [
+     0.0362,
+     0.6245
+    ]
+   },
+   "accuracy": {
+    "n": 5,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4345
+    ]
+   },
+   "partial": {
+    "n": 5,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4345
+    ]
+   },
+   "gold_context": {
+    "n": 5,
+    "mean": 0.2,
+    "wilson": [
+     0.0362,
+     0.6245
+    ]
+   },
+   "false_refusal": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 5,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4345
+    ]
+   },
+   "faithfulness": {
+    "n": 0
+   },
+   "leakage": {
+    "n": 5,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.4345
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 5,
+    "mean": 1.0,
+    "wilson": [
+     0.5655,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 5,
+    "p50": 1037.37,
+    "p95": 1272.17
+   },
+   "total": {
+    "n": 5,
+    "p50": 1050.46,
+    "p95": 1284.68
+   },
+   "retrieval": {
+    "n": 5,
+    "p50": 131.22,
+    "p95": 212.81
+   },
+   "fast": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   }
+  },
+  "category/why": {
+   "r1": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "r3": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "r5": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "r10": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "r20": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "ndcg": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "ms": {
+    "n": 3,
+    "p50": 98.037,
+    "p95": 110.855
+   },
+   "raw_context": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "accuracy": {
+    "n": 3,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.5615
+    ]
+   },
+   "partial": {
+    "n": 3,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.5615
+    ]
+   },
+   "gold_context": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "false_refusal": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 3,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.5615
+    ]
+   },
+   "faithfulness": {
+    "n": 0
+   },
+   "leakage": {
+    "n": 3,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.5615
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 3,
+    "mean": 1.0,
+    "wilson": [
+     0.4385,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "ttft": {
+    "n": 3,
+    "p50": 1706.08,
+    "p95": 1789.91
+   },
+   "total": {
+    "n": 3,
+    "p50": 1720.18,
+    "p95": 1804.84
+   },
+   "retrieval": {
+    "n": 3,
+    "p50": 109.04,
+    "p95": 113.14
+   },
+   "fast": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   }
+  }
+ },
+ "llm_calls": {
+  "structured_fast_path": {
+   "n": 146,
+   "calls": 0
+  },
+  "refusal_with_llm": {
+   "n": 64,
+   "calls": 64
+  },
+  "refusal_no_llm": {
+   "n": 14,
+   "calls": 0
+  },
+  "corrective_rag_local": {
+   "n": 5,
+   "calls": 6
+  }
+ },
+ "buckets": {
+  "pass": 165,
+  "grading": 40,
+  "compression": 21,
+  "hallucination": 2,
+  "generation": 1
+ },
+ "failures": {
+  "N101": {
+   "bucket": "grading",
+   "identifier_or_number": false,
+   "category": "typo",
+   "question": "What is the medum?"
+  },
+  "N157": {
+   "bucket": "compression",
+   "identifier_or_number": false,
+   "category": "exhibition",
+   "question": "Which exhibition is listed first? Quote its opening words."
+  },
+  "N201": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "cross-section",
+   "question": "Give the date and the first sentence of the curator’s note."
+  },
+  "N153": {
+   "bucket": "grading",
+   "identifier_or_number": false,
+   "category": "exhibition",
+   "question": "Which exhibition is listed first? Quote its opening words."
+  },
+  "N137": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "provenance",
+   "question": "Quote the first entry in the ownership history."
+  },
+  "N179": {
+   "bucket": "compression",
+   "identifier_or_number": true,
+   "category": "narrative",
+   "question": "What does the first sentence of About the work say?"
+  },
+  "N185": {
+   "bucket": "grading",
+   "identifier_or_number": false,
+   "category": "curator",
+   "question": "What does the curator note first?"
+  },
+  "N203": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "cross-section",
+   "question": "Give the date and the first sentence of the curator’s note."
+  },
+  "N038": {
+   "bucket": "grading",
+   "identifier_or_number": false,
+   "category": "conservation",
+   "question": "What did the analysis find in the ground?"
+  },
+  "N195": {
+   "bucket": "grading",
+   "identifier_or_number": false,
+   "category": "multi-sentence",
+   "question": "Quote the first two sentences describing this work."
+  },
+  "N197": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "cross-section",
+   "question": "Give the date and the first sentence of the curator’s note."
+  },
+  "N051": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "date",
+   "question": "What date is recorded for this object?"
+  },
+  "N143": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "provenance",
+   "question": "Quote the first entry in the ownership history."
+  },
+  "N043": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "date",
+   "question": "Which era is this work dated to?"
+  },
+  "N189": {
+   "bucket": "compression",
+   "identifier_or_number": true,
+   "category": "multi-sentence",
+   "question": "Quote the first two sentences describing this work."
+  },
+  "N183": {
+   "bucket": "grading",
+   "identifier_or_number": false,
+   "category": "curator",
+   "question": "What does the curator note first?"
+  },
+  "N145": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "provenance",
+   "question": "Quote the first entry in the ownership history."
+  },
+  "V165": {
+   "bucket": "hallucination",
+   "identifier_or_number": false,
+   "category": "vague",
+   "question": "what was it made of and where is it from"
+  },
+  "N103": {
+   "bucket": "grading",
+   "identifier_or_number": false,
+   "category": "typo",
+   "question": "What is the medum?"
+  },
+  "N039": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "date",
+   "question": "Which era is this work dated to?"
+  },
+  "N169": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "bibliography",
+   "question": "How does the first reading reference begin?"
+  },
+  "N079": {
+   "bucket": "grading",
+   "identifier_or_number": false,
+   "category": "material",
+   "question": "What is the listed medium?"
+  },
+  "V167": {
+   "bucket": "hallucination",
+   "identifier_or_number": false,
+   "category": "vague",
+   "question": "what was it made of and where is it from"
+  },
+  "N087": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "creator",
+   "question": "Who is the listed artist?"
+  },
+  "N175": {
+   "bucket": "compression",
+   "identifier_or_number": false,
+   "category": "narrative",
+   "question": "What does the first sentence of About the work say?"
+  },
+  "N059": {
+   "bucket": "compression",
+   "identifier_or_number": true,
+   "category": "dimensions",
+   "question": "Give the dimensions of the artwork."
+  },
+  "N177": {
+   "bucket": "grading",
+   "identifier_or_number": false,
+   "category": "narrative",
+   "question": "What does the first sentence of About the work say?"
+  },
+  "N065": {
+   "bucket": "compression",
+   "identifier_or_number": true,
+   "category": "dimensions",
+   "question": "What measurements are listed?"
+  },
+  "N077": {
+   "bucket": "grading",
+   "identifier_or_number": false,
+   "category": "material",
+   "question": "What is the listed medium?"
+  },
+  "N034": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "identifier",
+   "question": "Which accession number identifies this work?"
+  },
+  "N191": {
+   "bucket": "compression",
+   "identifier_or_number": false,
+   "category": "multi-sentence",
+   "question": "Quote the first two sentences describing this work."
+  },
+  "N045": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "date",
+   "question": "Which era is this work dated to?"
+  },
+  "N173": {
+   "bucket": "grading",
+   "identifier_or_number": false,
+   "category": "narrative",
+   "question": "What does the first sentence of About the work say?"
+  },
+  "N149": {
+   "bucket": "compression",
+   "identifier_or_number": false,
+   "category": "exhibition",
+   "question": "Which exhibition is listed first? Quote its opening words."
+  },
+  "N165": {
+   "bucket": "compression",
+   "identifier_or_number": false,
+   "category": "bibliography",
+   "question": "How does the first reading reference begin?"
+  },
+  "N004": {
+   "bucket": "generation",
+   "identifier_or_number": true,
+   "category": "identifier",
+   "question": "Which date corresponds to 1943.658?"
+  },
+  "N097": {
+   "bucket": "grading",
+   "identifier_or_number": false,
+   "category": "typo",
+   "question": "What is the medum?"
+  },
+  "N141": {
+   "bucket": "compression",
+   "identifier_or_number": true,
+   "category": "provenance",
+   "question": "Quote the first entry in the ownership history."
+  },
+  "N163": {
+   "bucket": "compression",
+   "identifier_or_number": false,
+   "category": "bibliography",
+   "question": "How does the first reading reference begin?"
+  },
+  "N147": {
+   "bucket": "compression",
+   "identifier_or_number": true,
+   "category": "provenance",
+   "question": "Quote the first entry in the ownership history."
+  },
+  "N199": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "cross-section",
+   "question": "Give the date and the first sentence of the curator’s note."
+  },
+  "N151": {
+   "bucket": "compression",
+   "identifier_or_number": false,
+   "category": "exhibition",
+   "question": "Which exhibition is listed first? Quote its opening words."
+  },
+  "N193": {
+   "bucket": "grading",
+   "identifier_or_number": false,
+   "category": "multi-sentence",
+   "question": "Quote the first two sentences describing this work."
+  },
+  "N111": {
+   "bucket": "grading",
+   "identifier_or_number": false,
+   "category": "paraphrase",
+   "question": "What is the recorded origin?"
+  },
+  "N139": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "provenance",
+   "question": "Quote the first entry in the ownership history."
+  },
+  "N209": {
+   "bucket": "grading",
+   "identifier_or_number": false,
+   "category": "why",
+   "question": "Why does the record mention “It may be the”? Quote the relevant sentence."
+  },
+  "N167": {
+   "bucket": "compression",
+   "identifier_or_number": false,
+   "category": "bibliography",
+   "question": "How does the first reading reference begin?"
+  },
+  "N041": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "date",
+   "question": "Which era is this work dated to?"
+  },
+  "N089": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "creator",
+   "question": "Who is the listed artist?"
+  },
+  "N161": {
+   "bucket": "grading",
+   "identifier_or_number": false,
+   "category": "bibliography",
+   "question": "How does the first reading reference begin?"
+  },
+  "N105": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "paraphrase",
+   "question": "What is the recorded origin?"
+  },
+  "N047": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "date",
+   "question": "What date is recorded for this object?"
+  },
+  "N171": {
+   "bucket": "compression",
+   "identifier_or_number": false,
+   "category": "narrative",
+   "question": "What does the first sentence of About the work say?"
+  },
+  "N091": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "creator",
+   "question": "Who is the listed artist?"
+  },
+  "N205": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "why",
+   "question": "Why does the record mention “Carved in the ornate”? Quote the relevant sentence."
+  },
+  "N155": {
+   "bucket": "compression",
+   "identifier_or_number": true,
+   "category": "exhibition",
+   "question": "Which exhibition is listed first? Quote its opening words."
+  },
+  "N057": {
+   "bucket": "compression",
+   "identifier_or_number": true,
+   "category": "dimensions",
+   "question": "Give the dimensions of the artwork."
+  },
+  "N067": {
+   "bucket": "compression",
+   "identifier_or_number": true,
+   "category": "dimensions",
+   "question": "What measurements are listed?"
+  },
+  "N187": {
+   "bucket": "compression",
+   "identifier_or_number": true,
+   "category": "multi-sentence",
+   "question": "Quote the first two sentences describing this work."
+  },
+  "N207": {
+   "bucket": "grading",
+   "identifier_or_number": false,
+   "category": "why",
+   "question": "Why does the record mention “Archaeologists call this kind”? Quote the relevant sentence."
+  },
+  "N159": {
+   "bucket": "compression",
+   "identifier_or_number": false,
+   "category": "bibliography",
+   "question": "How does the first reading reference begin?"
+  },
+  "N107": {
+   "bucket": "grading",
+   "identifier_or_number": true,
+   "category": "paraphrase",
+   "question": "Which culture or place is listed?"
+  },
+  "N063": {
+   "bucket": "compression",
+   "identifier_or_number": true,
+   "category": "dimensions",
+   "question": "Give the dimensions of the artwork."
+  },
+  "N181": {
+   "bucket": "grading",
+   "identifier_or_number": false,
+   "category": "curator",
+   "question": "What does the curator note first?"
+  }
+ }
+}

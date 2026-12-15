@@ -76,3 +76,6 @@ See [operating instructions](KNOWLEDGE_FOLDERS.md), [graph design](KNOWLEDGE_GRA
 
 ## RAG improvement phase 0
 Audited the mounted runtime and verified both external examples in the PDF. Saved the before-change tag and matching Docker image. Compare frozen test splits only after calibration.
+
+## RAG improvement phase 1
+Froze 248 new cases, 210 prior cases and 100 confirmation cases using normalized PDF offsets. Ran real-model calibration (229) and offline retrieval (212). The baseline JSON currently covers calibration only. Test and confirmation will be compared once at the end.
