@@ -53,3 +53,6 @@ Implemented the coalesced watcher, staged vector publication, parser limits, man
 
 ## Knowledge phase 4
 Built the Docker graph seed and verified all 1472 edge spans on 200 records. Generated the 100-row review workbook as HTML. Semantic verdicts are pending.
+
+## Knowledge phase 5
+Added deterministic intent routing, graph alias linking, diverse overview selection and weighted retrieval fusion. Kept optional generative expansion off.
