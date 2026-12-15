@@ -79,3 +79,6 @@ Audited the mounted runtime and verified both external examples in the PDF. Save
 
 ## RAG improvement phase 1
 Froze 248 new cases, 210 prior cases and 100 confirmation cases using normalized PDF offsets. Ran real-model calibration (229) and offline retrieval (212). The baseline JSON currently covers calibration only. Test and confirmation will be compared once at the end.
+
+## RAG improvement phase 2
+Assigned 64 calibration issues before modifying runtime code. Forty involved grading, 21 compression, one generation and two scorer flags. Oracle parents produced three complete answers in eight attempts.
