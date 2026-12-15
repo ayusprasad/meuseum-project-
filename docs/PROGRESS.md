@@ -11,3 +11,30 @@ Removed the URL-triggered camera start, restored visible errors and permission h
 ## Phase 3
 
 Added a typed scan response, same-origin TypeScript client, server pre-warm scheduling, cached source text, original PDF viewing, and per-answer page links. The catalogue PDF directory is mounted read-only. All 200 PDF filenames matched database records and each first page contained the associated identifier. The first preview PDF request returned 403 because the GET route was missing from the read policy. The scoped permission fix returned the Nathaniel Hurd PDF with HTTP 200. Diagnostics and doctor passed on port 8000. Only coarse timings are exposed. The manager panel is additive. No generation or scoring configuration changed.
+
+## Phase 4
+
+The deployed build is `7f9093f6bd`. The HTML and 15 versioned files [match disk](after.json). The local Compose application containers were recreated without rebuilding the offline image or touching database volumes. The original security headers are unchanged. The original GitHub visitor checkout is separate and was left untouched.
+
+The [idle](idle.png), [live scan](scanning.png), [denial](error.png) and [source](source.png) screenshots were inspected. Playwright ran against the real port 8000 app. The camera video was generated from the served Nathaniel Hurd QR. Edge Chromium passed click-only start including #scan, double click, constraints fallback, unknown QR, late unmount, Stop, track cleanup, policy denial, permission denial, missing camera, busy camera, security and generic errors, upload, paste and drop. One scan request supplied the card with no second artifact or warm request. Both field and narrative answers opened page 1 with marked evidence. The second page opened from the card. The original PDF response was byte-identical to the dataset file. Page bounds, schema, headers and all diagnostics passed.
+
+Brave 159 in a clean browser context passed fake camera streaming, one request on click, track cleanup, automatic health retry and a transient 503 followed by successful chat. A manager UI fixture used the live diagnostics endpoint. No real manager credentials were used. The app retries before the stream starts. An interrupted stream requires an explicit retry to avoid duplicate partial answers.
+
+### Safety and scope
+
+The workspace had 46 frozen questions, no supplied 60-question subset. The preview stack on port 8001 ran the same 46 plus 14 other-artifact questions once [before](safety-before.json) and once [after](safety-after.json). These are automated response checks, not a manual accuracy or retrieval benchmark.
+
+| Check | Before | After |
+|---|---:|---:|
+| Negative cases refused | 33/33 | 33/33 |
+| Answerable cases answered | 6/27 | 6/27 |
+| Cross-record or web sources | 0 | 0 |
+| Unsupported claims flagged by scorer | 0 | 0 |
+| Uncited responses or transport errors | 0 | 0 |
+| Responses failing surface grounding | 1 | 0 |
+
+The low answer rate remains a limitation. No tuning was performed. Targeted RAG verification and security contract tests passed 19/19 in an offline container. The bundle checks passed for both temporary staff roles and all 200 QR and document mappings. All 103 installer checksums passed. No full VAPT scan was run.
+
+### Reproduction
+
+Use PowerShell 7 from the workspace root. Run `./doctor.ps1`, `./tests/targeted.ps1` or `./tests/served.ps1 -WithBrave` for the individual checks. The browser checks use Node with Playwright, installed Edge and a local Brave executable. Screenshots are retained when already present. The app can log test scans and questions like ordinary visits. `node tests/safety.cjs repeat` writes a separate report against the preview stack. Physical webcam and LED, saved Brave settings, phone camera, torch, multi-camera hardware, HTTPS and WAF are unverified.

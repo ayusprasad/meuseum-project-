@@ -1,0 +1,21 @@
+{
+  "version": "7f9093f6bd",
+  "assets": {
+    "index.html": "120eb369bb0942331bfa0f1a09d0187d6314b520e7c6d590d407d58225aeeaa8",
+    "assets/AddDocumentPage-DtmRF5lu-7f9093f6bd.js": "386756b4af80f272fabaa67278aac373d568c66c8a2e19609e8f6ecd74828dd4",
+    "assets/ArtifactPage-De-wCNpd-7f9093f6bd.js": "2a6d381c68fd4d7599d3b0aeaa87670d98b09df3f411cdc172803fec1b8747d4",
+    "assets/CollectionPage-Q3322rAx-7f9093f6bd.js": "811bd0e42d1ed1599cdd95037e2662ac5d5c437d3d3b239e7d3016e44767076b",
+    "assets/CuratorPage-DcHC-MRI-7f9093f6bd.js": "68e49d2bff957902a95c2f0cc40f132c55894c1be992334330a899e2b5b52b42",
+    "assets/DesignGallery-CM0U-RnN-7f9093f6bd.js": "04fdc97e230dd2f3b443da9cabb01fff71394c3f0849f1bd8633d616711a49ce",
+    "assets/index-EerCaxE5-7f9093f6bd.js": "5c4d87c1c09b641ce010a529db11a65d17392f9fda1fadf0d69804ff2c9a27c4",
+    "assets/jsQR-T29J025B-7f9093f6bd.js": "f688294b6dfcefbf2e22d2ae44a5e0d5613122ea393a0f63b89088617c2c7eb7",
+    "assets/LoginPage-CqiVYV6V-7f9093f6bd.js": "8b293007d587f23cefa0414e3c9e89b584580fa3c734c5a5e271e08c22242a8c",
+    "assets/ManagerPage-HABhMtCD-7f9093f6bd.js": "e85541bb5cb2f82070b9c22eb7ed916d2233d660e49806934be81bfc11bab80a",
+    "assets/museum-api-7f9093f6bd.js": "f7eaa027cd65e1848313210fc5f1f97546a0e72684e1d16b03a0107aac443483",
+    "assets/qr-worker-7f9093f6bd.js": "ac1b1095355e28c4c81ef3fa332a17d7bf67d3ad24cadce7aa26f422ef6c215d",
+    "assets/ReportPage-BY_UTXfh-7f9093f6bd.js": "424465fba4007082ba76b51f494aee8cf819daf969cc890ebba4714069396dd2",
+    "assets/ScanPage-DTBGuWTa-7f9093f6bd.js": "83f6225a380a558bc8b63caaaa91d65d1f9d8c65087e118c054e85cf6649b4a7",
+    "assets/sources-7f9093f6bd.css": "008cc81657180a1c2eacc815a20c1f5007bf5eeda6a9316e5935c9118abdc96a",
+    "assets/ui-ibWB7J4--7f9093f6bd.js": "76443139a5cbf9c460e4cd5a4690b7a0a0b921a8dea2d84f483d0b52559bfbf9"
+  }
+}
