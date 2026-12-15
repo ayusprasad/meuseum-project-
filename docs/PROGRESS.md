@@ -38,3 +38,6 @@ The low answer rate remains a limitation. No tuning was performed. Targeted RAG 
 ### Reproduction
 
 Use PowerShell 7 from the workspace root. Run `./doctor.ps1`, `./tests/targeted.ps1` or `./tests/served.ps1 -WithBrave` for the individual checks. The browser checks use Node with Playwright, installed Edge and a local Brave executable. Screenshots are retained when already present. The app can log test scans and questions like ordinary visits. `node tests/safety.cjs repeat` writes a separate report against the preview stack. Physical webcam and LED, saved Brave settings, phone camera, torch, multi-camera hardware, HTTPS and WAF are unverified.
+
+## Knowledge phase 0
+Audited counts, sampled PDFs and froze a seeded 210-case suite. Baseline started on the original preview server. See knowledge_audit.md.
