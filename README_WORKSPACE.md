@@ -12,6 +12,32 @@ Open `MuseumGuide.code-workspace` in VS Code. Its Explorer shows every project f
 
 The app now uses `museum-guide-knowledge:local`, built from the supplied local base image with `docker/knowledge.Dockerfile`. The original archive is unchanged. First build needs internet for free pinned packages. Normal operation runs locally. The host source mount is read-only inside Docker. SQLite, the QR registry, graph and indexes stay on the application volume. Keep the source folder with your backup.
 
+## RAG pipeline
+
+**Release status** — [Local preview](http://127.0.0.1:8001) runs the v2 candidate. The running [LAN service](http://10.240.13.95:8000) was left on the baseline. The LAN Compose override defaults the four switches below to false on re-creation. The raw unsupported count and relative median latency missed the release criteria, even though all flagged values matched source text. The table describes the base Compose and preview defaults.
+
+See the [measured changes](docs/rag_improvement_report.md), [20 comparisons](docs/rag_before_after.html) and [pre-change audit](docs/rag_gap_analysis.md). Each QR resolves to one artifact. The app checks the stored version and evidence before using field answers or bounded section excerpts. Other questions use the existing expansion, local BGE and BM25 retrieval, reciprocal rank fusion, MiniLM reranking and CRAG. The Ollama model remains `museum-guide:1.5b`. The source lives in [query](MuseumGuide_Docker_Bundle/backend/app/rag/query), [knowledge](MuseumGuide_Docker_Bundle/backend/app/knowledge) and the [API](MuseumGuide_Docker_Bundle/fixes/main.py).
+
+|Compose environment variable|Default|Effect when enabled|
+|---|---|---|
+|`RAG_FIELD_ALIASES`|true|Match more field phrases, including date questions with the current object's exact accession. Requires the existing query and graph routes.|
+|`RAG_SECTION_QUOTES`|true|Quote verified opening lines or a short matching dated exhibition entry.|
+|`RAG_SECTION_PRIOR`|true|Add 0.10 for an evidence or heading match when ordering results. CRAG grades original probabilities.|
+|`RAG_SEED_V2`|true|Activate the rebuilt offline index on unchanged catalogue records.|
+
+For rollback, put the desired setting in `MuseumGuide_Docker_Bundle/.env.docker`, for example `RAG_SEED_V2=false`. Set all four to false for the former retrieval behavior. Recreate just the app using the same Compose project and files as the running instance. For the current LAN stack, run these commands from the VS Code workspace root.
+
+```powershell
+Push-Location MuseumGuide_Docker_Bundle
+docker compose --env-file .env.docker -p museum_guide -f compose.yaml -f compose.lan.yaml up -d --wait --no-deps --pull never --no-build app
+Pop-Location
+./doctor.ps1
+```
+
+To opt into v2 on the LAN, explicitly set all four to true after reviewing the release criteria. Removing overrides restores each stack's own defaults. Switching back selects the original vectors and increments the version to invalidate cached answers. The previous index remains on disk. Changes to files managed by the watcher retain their own index. The base image archive is unchanged. The local Git and Docker references are `rag-baseline`, `rag-v2`, `museum-guide-rag-baseline:local` and `museum-guide-rag-v2:local`. Use the flags for live rollback since the Compose project mounts source files.
+
+The [offline build](MuseumGuide_Docker_Bundle/docker/knowledge.Dockerfile) uses the watcher's staging implementation on existing catalogue parents. The PDF parser, chunker, models and revisions are unchanged. Use `./scripts/knowledge.ps1 rebuild` for an explicit full watcher reindex after changing indexing rules. When changing model or chunk formats in future, update the pinned revisions, rebuild the seed and migrate edited records before serving. There is no automatic format migration for a future model.
+
 ## Where the files are
 
 | Folder | Contents | What runs from it |

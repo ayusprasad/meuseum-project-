@@ -1,0 +1,65 @@
+[
+ {
+  "split": "cal",
+  "arm": "base",
+  "id": "V165",
+  "artifact": "CMA-146930",
+  "sha256": "f667909d32c4ffe7d0f63f2048932c3c2e3395155a0377ef351bceb808d8cbfb",
+  "answer": "Materials and technique: Wood, metal, leather, and organic materials. (page 1) Culture or place: Africa, West Africa, Côte d'Ivoire or Liberia, Dan-style maker. (page 1)",
+  "exact_with_labels_and_pages": true
+ },
+ {
+  "split": "cal",
+  "arm": "base",
+  "id": "V167",
+  "artifact": "CMA-146109",
+  "sha256": "a239f2e70621569afc2d5839627209ae5b67230aad13d25b456eb36fbb3acff3",
+  "answer": "Materials and technique: Wood, paint, and colorant. (page 1) Culture or place: Africa, West Africa, Côte d'Ivoire, possibly Yaure-style carver. (page 1)",
+  "exact_with_labels_and_pages": true
+ },
+ {
+  "split": "cal",
+  "arm": "v2",
+  "id": "V165",
+  "artifact": "CMA-146930",
+  "sha256": "f667909d32c4ffe7d0f63f2048932c3c2e3395155a0377ef351bceb808d8cbfb",
+  "answer": "Materials and technique: Wood, metal, leather, and organic materials. (page 1) Culture or place: Africa, West Africa, Côte d'Ivoire or Liberia, Dan-style maker. (page 1)",
+  "exact_with_labels_and_pages": true
+ },
+ {
+  "split": "cal",
+  "arm": "v2",
+  "id": "V167",
+  "artifact": "CMA-146109",
+  "sha256": "a239f2e70621569afc2d5839627209ae5b67230aad13d25b456eb36fbb3acff3",
+  "answer": "Materials and technique: Wood, paint, and colorant. (page 1) Culture or place: Africa, West Africa, Côte d'Ivoire, possibly Yaure-style carver. (page 1)",
+  "exact_with_labels_and_pages": true
+ },
+ {
+  "split": "test",
+  "arm": "base",
+  "id": "V198",
+  "artifact": "CMA-147842",
+  "sha256": "497f3e168419a1f66f1b621b38f59d078ef1ae3675f4d5b06cee92ca87a58844",
+  "answer": "Date: early to mid-1900s. (page 1) Culture or place: Africa, West Africa, Côte d’Ivoire, Baule-style carver. (page 1)",
+  "exact_with_labels_and_pages": true
+ },
+ {
+  "split": "test",
+  "arm": "v2",
+  "id": "V198",
+  "artifact": "CMA-147842",
+  "sha256": "497f3e168419a1f66f1b621b38f59d078ef1ae3675f4d5b06cee92ca87a58844",
+  "answer": "Date: early to mid-1900s. (page 1) Culture or place: Africa, West Africa, Côte d’Ivoire, Baule-style carver. (page 1)",
+  "exact_with_labels_and_pages": true
+ },
+ {
+  "split": "test",
+  "arm": "v2",
+  "id": "N196",
+  "artifact": "CMA-135299",
+  "sha256": "2031697e356e70a045d258e550530a8e31d748ab7846cfb69545c460f38f0b16",
+  "answer": "Date: 1890. (page 1) Adeline Ravoux, at age 13, was not pleased with her portrait and did not think the image resembled her. (page 1)",
+  "exact_with_labels_and_pages": true
+ }
+]

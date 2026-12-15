@@ -1,0 +1,11 @@
+services:
+  app:
+    environment:
+      # Keep the LAN deployment on the prior settings until v2 meets the release criteria.
+      RAG_FIELD_ALIASES: ${RAG_FIELD_ALIASES:-false}
+      RAG_SECTION_QUOTES: ${RAG_SECTION_QUOTES:-false}
+      RAG_SECTION_PRIOR: ${RAG_SECTION_PRIOR:-false}
+      RAG_SEED_V2: ${RAG_SEED_V2:-false}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://${MUSEUM_LAN_IP:-10.240.13.95}:${HOST_PORT:-8000}}
+    ports:
+      - '${MUSEUM_LAN_IP:-10.240.13.95}:${HOST_PORT:-8000}:8000'

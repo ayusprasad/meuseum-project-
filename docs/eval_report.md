@@ -1,5 +1,9 @@
 # Museum Guide evaluation
 
+The [RAG v2 evaluation](rag_improvement_report.md) reports the subsequent paired comparison, safety checks and index rollback. [Review the retrieved evidence](rag_before_after.html). The results below preserve the earlier graph and query expansion study.
+
+## Earlier study
+
 Live local Docker preview, CPU and the existing model stack. The public web path was disabled. Each mode used the same 105 held-out questions. Seed 7321. The 105 calibration cases had the same templates with different objects. This tests known phrasings across objects. It does not estimate accuracy on unseen phrasings. All 30 held-out compound questions combine two relations for one object. No cross-object traversal was tested.
 
 ## Ablation

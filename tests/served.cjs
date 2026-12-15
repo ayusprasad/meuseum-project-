@@ -2,7 +2,7 @@ const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const path=require('node:path')
-const base='http://127.0.0.1:8000',id='CMA-94979'
+const base=process.env.QR_PREVIEW==='1'?'http://127.0.0.1:8001':'http://127.0.0.1:8000',id='CMA-94979'
 const picture=async(p,name)=>{if(!fs.existsSync('docs/'+name+'.png'))await p.screenshot({path:'docs/'+name+'.png'})}
 const btn=(p,name)=>p.getByRole('button',{name,exact:true})
 const calls=p=>p.evaluate(()=>window.probe.calls)

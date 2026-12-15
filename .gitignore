@@ -6,6 +6,7 @@
 !/MuseumGuide_Docker_Bundle/
 /MuseumGuide_Docker_Bundle/*
 !/MuseumGuide_Docker_Bundle/compose.yaml
+!/MuseumGuide_Docker_Bundle/compose.lan.yaml
 !/MuseumGuide_Docker_Bundle/SHA256SUMS.txt
 !/MuseumGuide_Docker_Bundle/fixes/
 **/.env*

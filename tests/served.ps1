@@ -1,10 +1,12 @@
-param([switch]$WithBrave, [switch]$FixtureOnly)
+param([switch]$WithBrave, [switch]$FixtureOnly, [switch]$Preview)
 $ErrorActionPreference = 'Stop'
 if (-not $env:NODE_PATH) {
     $env:NODE_PATH = Join-Path (Split-Path (Split-Path (Get-Command node).Source)) 'node_modules'
 }
 $env:QR_TEST = Join-Path $env:TEMP 'museum-camera-proof'
 [IO.Directory]::CreateDirectory($env:QR_TEST) | Out-Null
+$env:QR_PREVIEW=if($Preview){'1'}else{'0'}
+$service=if($Preview){'museum_guide_local-app-1'}else{'museum_guide-app-1'}
 $encoded = @'
 import base64, io, urllib.request
 from PIL import Image
@@ -15,7 +17,7 @@ if qr.width > 440:
 im = Image.new('L',(640,480),255)
 im.paste(qr,((640-qr.width)//2,(480-qr.height)//2))
 print(base64.b64encode(im.tobytes()).decode())
-'@ | docker exec -i museum_guide-app-1 python -B -
+'@ | docker exec -i $service python -B -
 if ($LASTEXITCODE) {throw 'QR fixture unavailable'}
 $video = [IO.File]::Create((Join-Path $env:QR_TEST 'hurd.y4m'))
 try {

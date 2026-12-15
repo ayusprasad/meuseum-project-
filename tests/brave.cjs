@@ -1,6 +1,6 @@
 const path=require('node:path'),{chromium}=require('playwright'),assert=require('node:assert/strict')
 ;(async()=>{
-const base='http://127.0.0.1:8000'
+const base=process.env.QR_PREVIEW==='1'?'http://127.0.0.1:8001':'http://127.0.0.1:8000'
 const browser=await chromium.launch({headless:true,executablePath:path.join(process.env.LOCALAPPDATA,'BraveSoftware/Brave-Browser/Application/brave.exe'),args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-video-capture='+path.join(process.env.QR_TEST,'hurd.y4m')]})
 try{
 const p=await browser.newPage()

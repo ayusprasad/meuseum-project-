@@ -24,3 +24,7 @@ On eight preselected failing calibration examples across eight topics, the origi
 1. Test a conservative extension of the verified field path. Test a scoped extractive response for explicit section quotes using adjacent parent evidence. Do not lower global cutoffs to let arbitrary prose through.
 2. Compare soft ranking priors and lexical/fusion choices on the cached development features. Reranking depth is bounded by the tiny per-object collections. No candidate misses justify replacing BGE or downloading a larger reranker. Do not re-chunk every document without evidence of a boundary problem.
 3. Sample the original layout and test the real model with short prompt alternatives. Treat threshold relaxations as candidate-admission estimates until a response has actually been generated. Use paired measurements on calibration only. Defer held-out failure assignment until the one frozen comparison.
+
+## Addendum after the freeze
+
+The [held-out baseline ledger](rag/baseline-test.json) classified 64 failed or flagged cases. Grading accounted for 40 (62.5%), missing evidence after compression for 21 (32.8%), generation for two (3.1%) and an unsupported flag for one (1.6%). The [final ledger](rag/final-test.json) has three grading issues, one compression issue and two flags. On confirmation the 32 grading and 19 compression issues fell to two and three. The [report](rag_improvement_report.md) shows transitions, numeric subgroups and PDF verification of the flags. These results were recorded after selection.

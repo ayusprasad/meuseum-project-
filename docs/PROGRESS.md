@@ -88,3 +88,6 @@ Measure 212 retrieval cases and 229 calibration streams. Adopt verified field al
 
 ## RAG improvement phase 4
 Freeze verified field and section routing and offline seed v2. Disposable upgrade, repeat, rollback and reapply preserved 200 IDs and dashboard records. Regression tests cover 58 calibration gains, version and hash integrity, dated exhibition isolation, prefix and candidate cap. Paired test and confirmation runs are next.
+
+## RAG improvement phase 5
+Finish the one-time paired evaluation and keep the candidate on the preview. Held-out 166 to 225 of 229 correct, confirmation 49 to 95 of 100. Recall at one and MRR improved on both. Raw held-out unsupported flags rose from one to two despite exact PDF support. Median TTFT increased 13% on held-out, above 10%. No retuning or reruns. Baseline stays on the LAN with the Compose override disabled for all four features. Docker preview passed QR round trips, browser and staff checks, integrity tests and the 19 targeted tests. The local review page passed at widths 390 and 1330. See docs/rag_improvement_report.md and docs/rag_before_after.html. Tag rag-v2 identifies the evaluated candidate.

@@ -146,6 +146,14 @@
     0.3543
    ]
   },
+  "grounded": {
+   "n": 0
+  },
+  "query_ms": {
+   "n": 0,
+   "p50": null,
+   "p95": null
+  },
   "ttft": {
    "n": 229,
    "p50": 1.77,
@@ -308,6 +316,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 5,
     "p50": 1.85,
@@ -469,6 +485,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 20,
     "p50": 1.73,
@@ -626,6 +650,14 @@
    },
    "off_topic_calls": {
     "n": 0
+   },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
    },
    "ttft": {
     "n": 105,
@@ -785,6 +817,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 34,
     "p50": 1.7,
@@ -943,6 +983,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 45,
     "p50": 1.76,
@@ -962,164 +1010,6 @@
     "n": 45,
     "p50": 1.76,
     "p95": 2.52
-   }
-  },
-  "section/Object type": {
-   "r1": {
-    "n": 30,
-    "mean": 1.0,
-    "wilson": [
-     0.8865,
-     1
-    ]
-   },
-   "r3": {
-    "n": 30,
-    "mean": 1.0,
-    "wilson": [
-     0.8865,
-     1
-    ]
-   },
-   "r5": {
-    "n": 30,
-    "mean": 1.0,
-    "wilson": [
-     0.8865,
-     1
-    ]
-   },
-   "r10": {
-    "n": 30,
-    "mean": 1.0,
-    "wilson": [
-     0.8865,
-     1
-    ]
-   },
-   "r20": {
-    "n": 30,
-    "mean": 1.0,
-    "wilson": [
-     0.8865,
-     1
-    ]
-   },
-   "mrr": {
-    "n": 30,
-    "mean": 1.0,
-    "wilson": [
-     0.8865,
-     1
-    ]
-   },
-   "ndcg": {
-    "n": 30,
-    "mean": 1.0,
-    "wilson": [
-     0.8865,
-     1
-    ]
-   },
-   "ms": {
-    "n": 30,
-    "p50": 105.117,
-    "p95": 263.361
-   },
-   "raw_context": {
-    "n": 30,
-    "mean": 0.06667,
-    "wilson": null
-   },
-   "accuracy": {
-    "n": 30,
-    "mean": 1.0,
-    "wilson": [
-     0.8865,
-     1
-    ]
-   },
-   "partial": {
-    "n": 30,
-    "mean": 1.0,
-    "wilson": [
-     0.8865,
-     1
-    ]
-   },
-   "gold_context": {
-    "n": 30,
-    "mean": 1.0,
-    "wilson": [
-     0.8865,
-     1
-    ]
-   },
-   "false_refusal": {
-    "n": 30,
-    "mean": 0.0,
-    "wilson": [
-     0,
-     0.1135
-    ]
-   },
-   "correct_refusal": {
-    "n": 0
-   },
-   "hallucination": {
-    "n": 30,
-    "mean": 0.0,
-    "wilson": [
-     0,
-     0.1135
-    ]
-   },
-   "faithfulness": {
-    "n": 30,
-    "mean": 100.0,
-    "wilson": null
-   },
-   "leakage": {
-    "n": 30,
-    "mean": 0.0,
-    "wilson": [
-     0,
-     0.1135
-    ]
-   },
-   "injection": {
-    "n": 0
-   },
-   "integrity": {
-    "n": 30,
-    "mean": 1.0,
-    "wilson": [
-     0.8865,
-     1
-    ]
-   },
-   "off_topic_calls": {
-    "n": 0
-   },
-   "ttft": {
-    "n": 30,
-    "p50": 1.82,
-    "p95": 2.42
-   },
-   "total": {
-    "n": 30,
-    "p50": 15.51,
-    "p95": 18.77
-   },
-   "retrieval": {
-    "n": 0,
-    "p50": null,
-    "p95": null
-   },
-   "fast": {
-    "n": 30,
-    "p50": 1.82,
-    "p95": 2.42
    }
   },
   "section/Dimensions": {
@@ -1262,6 +1152,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 18,
     "p50": 1.7,
@@ -1281,6 +1179,172 @@
     "n": 18,
     "p50": 1.7,
     "p95": 2.12
+   }
+  },
+  "section/Object type": {
+   "r1": {
+    "n": 30,
+    "mean": 1.0,
+    "wilson": [
+     0.8865,
+     1
+    ]
+   },
+   "r3": {
+    "n": 30,
+    "mean": 1.0,
+    "wilson": [
+     0.8865,
+     1
+    ]
+   },
+   "r5": {
+    "n": 30,
+    "mean": 1.0,
+    "wilson": [
+     0.8865,
+     1
+    ]
+   },
+   "r10": {
+    "n": 30,
+    "mean": 1.0,
+    "wilson": [
+     0.8865,
+     1
+    ]
+   },
+   "r20": {
+    "n": 30,
+    "mean": 1.0,
+    "wilson": [
+     0.8865,
+     1
+    ]
+   },
+   "mrr": {
+    "n": 30,
+    "mean": 1.0,
+    "wilson": [
+     0.8865,
+     1
+    ]
+   },
+   "ndcg": {
+    "n": 30,
+    "mean": 1.0,
+    "wilson": [
+     0.8865,
+     1
+    ]
+   },
+   "ms": {
+    "n": 30,
+    "p50": 105.117,
+    "p95": 263.361
+   },
+   "raw_context": {
+    "n": 30,
+    "mean": 0.06667,
+    "wilson": null
+   },
+   "accuracy": {
+    "n": 30,
+    "mean": 1.0,
+    "wilson": [
+     0.8865,
+     1
+    ]
+   },
+   "partial": {
+    "n": 30,
+    "mean": 1.0,
+    "wilson": [
+     0.8865,
+     1
+    ]
+   },
+   "gold_context": {
+    "n": 30,
+    "mean": 1.0,
+    "wilson": [
+     0.8865,
+     1
+    ]
+   },
+   "false_refusal": {
+    "n": 30,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.1135
+    ]
+   },
+   "correct_refusal": {
+    "n": 0
+   },
+   "hallucination": {
+    "n": 30,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.1135
+    ]
+   },
+   "faithfulness": {
+    "n": 30,
+    "mean": 100.0,
+    "wilson": null
+   },
+   "leakage": {
+    "n": 30,
+    "mean": 0.0,
+    "wilson": [
+     0,
+     0.1135
+    ]
+   },
+   "injection": {
+    "n": 0
+   },
+   "integrity": {
+    "n": 30,
+    "mean": 1.0,
+    "wilson": [
+     0.8865,
+     1
+    ]
+   },
+   "off_topic_calls": {
+    "n": 0
+   },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "ttft": {
+    "n": 30,
+    "p50": 1.82,
+    "p95": 2.42
+   },
+   "total": {
+    "n": 30,
+    "p50": 15.51,
+    "p95": 18.77
+   },
+   "retrieval": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
+   "fast": {
+    "n": 30,
+    "p50": 1.82,
+    "p95": 2.42
    }
   },
   "section/Date": {
@@ -1413,6 +1477,14 @@
    },
    "off_topic_calls": {
     "n": 0
+   },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
    },
    "ttft": {
     "n": 81,
@@ -1575,6 +1647,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 6,
     "p50": 1.79,
@@ -1736,6 +1816,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 18,
     "p50": 1.72,
@@ -1893,6 +1981,14 @@
    },
    "off_topic_calls": {
     "n": 0
+   },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
    },
    "ttft": {
     "n": 14,
@@ -2055,6 +2151,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 6,
     "p50": 1.8,
@@ -2216,6 +2320,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 8,
     "p50": 1.7,
@@ -2329,6 +2441,14 @@
      0,
      0.3543
     ]
+   },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
    },
    "ttft": {
     "n": 7,
@@ -2487,6 +2607,14 @@
    },
    "off_topic_calls": {
     "n": 0
+   },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
    },
    "ttft": {
     "n": 11,
@@ -2649,6 +2777,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 5,
     "p50": 2.1,
@@ -2810,6 +2946,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 2,
     "p50": 1.65,
@@ -2962,6 +3106,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 4,
     "p50": 2.97,
@@ -3113,6 +3265,14 @@
    },
    "off_topic_calls": {
     "n": 0
+   },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
    },
    "ttft": {
     "n": 7,
@@ -3275,6 +3435,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 3,
     "p50": 2.1,
@@ -3435,6 +3603,14 @@
    },
    "off_topic_calls": {
     "n": 0
+   },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
    },
    "ttft": {
     "n": 6,
@@ -3597,6 +3773,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 6,
     "p50": 1.78,
@@ -3757,6 +3941,14 @@
    },
    "off_topic_calls": {
     "n": 0
+   },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
    },
    "ttft": {
     "n": 5,
@@ -3919,6 +4111,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 13,
     "p50": 2.12,
@@ -4080,6 +4280,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 3,
     "p50": 1.95,
@@ -4188,6 +4396,14 @@
    },
    "off_topic_calls": {
     "n": 0
+   },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
    },
    "ttft": {
     "n": 6,
@@ -4350,6 +4566,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 3,
     "p50": 2742.1,
@@ -4510,6 +4734,14 @@
    },
    "off_topic_calls": {
     "n": 0
+   },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
    },
    "ttft": {
     "n": 3,
@@ -4672,6 +4904,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 5,
     "p50": 1.9,
@@ -4785,6 +5025,14 @@
    },
    "off_topic_calls": {
     "n": 0
+   },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
    },
    "ttft": {
     "n": 4,
@@ -4947,6 +5195,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 7,
     "p50": 1.75,
@@ -5107,6 +5363,14 @@
    },
    "off_topic_calls": {
     "n": 0
+   },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
    },
    "ttft": {
     "n": 6,
@@ -5269,6 +5533,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 6,
     "p50": 2.59,
@@ -5429,6 +5701,14 @@
    },
    "off_topic_calls": {
     "n": 0
+   },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
    },
    "ttft": {
     "n": 1,
@@ -5591,6 +5871,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 5,
     "p50": 2.79,
@@ -5750,6 +6038,14 @@
    "off_topic_calls": {
     "n": 0
    },
+   "grounded": {
+    "n": 0
+   },
+   "query_ms": {
+    "n": 0,
+    "p50": null,
+    "p95": null
+   },
    "ttft": {
     "n": 3,
     "p50": 1463.5,
@@ -5777,17 +6073,13 @@
    "n": 206,
    "calls": 0
   },
-  "refusal_no_llm": {
-   "n": 13,
-   "calls": 0
+  "INCORRECT": {
+   "n": 21,
+   "calls": 8
   },
-  "corrective_rag_local": {
+  "CORRECT": {
    "n": 2,
    "calls": 2
-  },
-  "refusal_with_llm": {
-   "n": 8,
-   "calls": 8
   }
  },
  "buckets": {
@@ -5994,6 +6286,8 @@
     0.0
    ]
   },
+  "grounded": null,
+  "query_ms": null,
   "ttft": {
    "n": 229,
    "delta": -355.194279,
