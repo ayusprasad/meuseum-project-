@@ -44,3 +44,6 @@ Audited counts, sampled PDFs and froze a seeded 210-case suite. Baseline started
 
 ## Knowledge phase 1
 Removed the public document block, download links, PDF route and file fields. Kept the story, chat and scoped page dialog. Reviewed mobile and desktop captures.
+
+## Knowledge phase 2
+Copied and SHA-verified all 200 PDFs after a dry run. Added stable QR registry schema and section attribution rules.

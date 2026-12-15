@@ -1,0 +1,1202 @@
+[
+  {
+    "original": "dataset/CMA-101358_Shah_Jahan.pdf",
+    "path": "shah-jahan/CMA-101358_Shah_Jahan.pdf",
+    "sha256": "8f18f8371bac6b8ea673e635de810b52d08395885e3170e177f7b8f057ba8ec3",
+    "artifact": "CMA-101358"
+  },
+  {
+    "original": "dataset/CMA-102578_Portrait_of_Dora_Wheeler.pdf",
+    "path": "portrait-of-dora-wheeler/CMA-102578_Portrait_of_Dora_Wheeler.pdf",
+    "sha256": "06c71f6c4fb1b246b4a2d7d3cb6b60e566a8950be1965ad8cb7eab32ccc044fe",
+    "artifact": "CMA-102578"
+  },
+  {
+    "original": "dataset/CMA-103669_Long_necked_Bottle_with_Incised_Floral_Design.pdf",
+    "path": "long-necked-bottle-with-incised-floral-design/CMA-103669_Long_necked_Bottle_with_Incised_Floral_Design.pdf",
+    "sha256": "6a35387d9d7a360144d3a13bb1e990143dc2fb24f78046b6120deb446cd8e17b",
+    "artifact": "CMA-103669"
+  },
+  {
+    "original": "dataset/CMA-105967_Statue_of_an_Athlete.pdf",
+    "path": "statue-of-an-athlete/CMA-105967_Statue_of_an_Athlete.pdf",
+    "sha256": "85b1f728a77c6f0208e276a5e660f2121f3d02ecfb2daf0d75633394285a6828",
+    "artifact": "CMA-105967"
+  },
+  {
+    "original": "dataset/CMA-105998_Idealized_Head.pdf",
+    "path": "idealized-head/CMA-105998_Idealized_Head.pdf",
+    "sha256": "db47d0ffd5583b22a80c6611f153100f1b6a8a6e0649905abae340785bee7005",
+    "artifact": "CMA-105998"
+  },
+  {
+    "original": "dataset/CMA-106841_Table_Fountain.pdf",
+    "path": "table-fountain/CMA-106841_Table_Fountain.pdf",
+    "sha256": "11bc67d16ac32fe8874580984c09c5382a01383d2b415850746660e09cd7148e",
+    "artifact": "CMA-106841"
+  },
+  {
+    "original": "dataset/CMA-108314_Relief_Portrait_Head_of_the_Emperor_Balbinus.pdf",
+    "path": "relief-portrait-head-of-the-emperor-balbinus/CMA-108314_Relief_Portrait_Head_of_the_Emperor_Balbinus.pdf",
+    "sha256": "dbf3c589593c21aeafc8f0ac6292e52c18bd536fb61e872f3ee10e64d4c375bf",
+    "artifact": "CMA-108314"
+  },
+  {
+    "original": "dataset/CMA-108536_Fragmentary_Red_Figure_Kylix_Drinking_Cup_Warrior_Sacrificing_Ram.pdf",
+    "path": "fragmentary-red-figure-kylix-drinking-cup-warrior-sacrificing-ram/CMA-108536_Fragmentary_Red_Figure_Kylix_Drinking_Cup_Warrior_Sacrificing_Ram.pdf",
+    "sha256": "4b4dd512eb6c072d9a7082cbe9bc4fbf476aa7488d637f50bfcb1c74ea7c3ab0",
+    "artifact": "CMA-108536"
+  },
+  {
+    "original": "dataset/CMA-108857_Royal_Carpet_with_Silk_and_Metal_Thread.pdf",
+    "path": "royal-carpet-with-silk-and-metal-thread/CMA-108857_Royal_Carpet_with_Silk_and_Metal_Thread.pdf",
+    "sha256": "c7493146c5615e5f6356fabea17fd2a558d939006f4dfccb620c7fca6f58da32",
+    "artifact": "CMA-108857"
+  },
+  {
+    "original": "dataset/CMA-109291_Black_Figure_Amphora_Type_B_Storage_Vessel_Battling_Warriors_A_Di.pdf",
+    "path": "black-figure-amphora-type-b-storage-vessel-battling-warriors-a-dionysos-and-saty/CMA-109291_Black_Figure_Amphora_Type_B_Storage_Vessel_Battling_Warriors_A_Di.pdf",
+    "sha256": "96732f4f5e8699953002bb14e1238bc5b89afe20b631e3bd0baf93d66d90fe63",
+    "artifact": "CMA-109291"
+  },
+  {
+    "original": "dataset/CMA-109541_Wine_Ewer_with_Incised_Bamboo_Shoot_Design.pdf",
+    "path": "wine-ewer-with-incised-bamboo-shoot-design/CMA-109541_Wine_Ewer_with_Incised_Bamboo_Shoot_Design.pdf",
+    "sha256": "1ad3560764202b9b426f018269b82d831d5df514f46ccd43c82de9a0d84a1719",
+    "artifact": "CMA-109541"
+  },
+  {
+    "original": "dataset/CMA-110059_Red_Figure_Lekythos_Oil_Vessel_Warrior_Cutting_Hair.pdf",
+    "path": "red-figure-lekythos-oil-vessel-warrior-cutting-hair/CMA-110059_Red_Figure_Lekythos_Oil_Vessel_Warrior_Cutting_Hair.pdf",
+    "sha256": "7068143abadbd1e8cc001090da307078bb8445666a90397c84de22775eaaa302",
+    "artifact": "CMA-110059"
+  },
+  {
+    "original": "dataset/CMA-110180_The_Race_Track_Death_on_a_Pale_Horse.pdf",
+    "path": "the-race-track-death-on-a-pale-horse/CMA-110180_The_Race_Track_Death_on_a_Pale_Horse.pdf",
+    "sha256": "714c3fb2929109931f190cea6260e32a289e0ece3fa9d4b16ed29fe352e2ae84",
+    "artifact": "CMA-110180"
+  },
+  {
+    "original": "dataset/CMA-110232_Sarcophagus.pdf",
+    "path": "sarcophagus/CMA-110232_Sarcophagus.pdf",
+    "sha256": "1596c45cd82e0e28c5e821d9f51dc6d14941b1f13dc81dfce3a2915e52a831df",
+    "artifact": "CMA-110232"
+  },
+  {
+    "original": "dataset/CMA-111499_Black_Figure_Trefoil_Oinochoe_Wine_Jug_Europa_on_Bull.pdf",
+    "path": "black-figure-trefoil-oinochoe-wine-jug-europa-on-bull/CMA-111499_Black_Figure_Trefoil_Oinochoe_Wine_Jug_Europa_on_Bull.pdf",
+    "sha256": "72f604e7d89a261a27d5eb9371ca0677ac3c0eb0a083c8ff3a7884caa90717da",
+    "artifact": "CMA-111499"
+  },
+  {
+    "original": "dataset/CMA-111789_The_Autumn_Hunt.pdf",
+    "path": "the-autumn-hunt/CMA-111789_The_Autumn_Hunt.pdf",
+    "sha256": "6feb7b0c03d994f1366199c1dd810be9f8c6d78276a5b552f8663910eeeec920",
+    "artifact": "CMA-111789"
+  },
+  {
+    "original": "dataset/CMA-111811_Nataraja_Shiva_as_the_Lord_of_Dance.pdf",
+    "path": "nataraja-shiva-as-the-lord-of-dance/CMA-111811_Nataraja_Shiva_as_the_Lord_of_Dance.pdf",
+    "sha256": "119b03d981f42b109a368518bdc8f9b9b0d03eef054bba14d3a53a9a3bd7be9e",
+    "artifact": "CMA-111811"
+  },
+  {
+    "original": "dataset/CMA-112858_Shri_Raga_from_a_Ragamala.pdf",
+    "path": "shri-raga-from-a-ragamala/CMA-112858_Shri_Raga_from_a_Ragamala.pdf",
+    "sha256": "27c616fab1d98cde1582c45468807940ab508ed2ffbe64d447eaf976790b14d3",
+    "artifact": "CMA-112858"
+  },
+  {
+    "original": "dataset/CMA-114974_Buddha_Calling_on_Earth_to_Witness.pdf",
+    "path": "buddha-calling-on-earth-to-witness/CMA-114974_Buddha_Calling_on_Earth_to_Witness.pdf",
+    "sha256": "05e63d2aede832644548697bbd2872f3b652fbc480a7ba003c2e277cbdbc5a6e",
+    "artifact": "CMA-114974"
+  },
+  {
+    "original": "dataset/CMA-115157_Mask_Bwoom.pdf",
+    "path": "mask-bwoom/CMA-115157_Mask_Bwoom.pdf",
+    "sha256": "5f995adbf1be4b98b892804f8adb7fde27d14e316b4a557639d18174601e1dd0",
+    "artifact": "CMA-115157"
+  },
+  {
+    "original": "dataset/CMA-115163_Disk_Pendant_akrafoknmu.pdf",
+    "path": "disk-pendant-akrafok-nmu/CMA-115163_Disk_Pendant_akrafoknmu.pdf",
+    "sha256": "39811daffba8e2a01fa769598dac60e05cf626d6e62bd52923a0f9c57737e180",
+    "artifact": "CMA-115163"
+  },
+  {
+    "original": "dataset/CMA-117032_The_Sacrifice_of_Isaac.pdf",
+    "path": "the-sacrifice-of-isaac/CMA-117032_The_Sacrifice_of_Isaac.pdf",
+    "sha256": "fea5b2ab402b5c2b0dc5c070c5b156f499b35bce1fbb32032e6ce9ebe3311064",
+    "artifact": "CMA-117032"
+  },
+  {
+    "original": "dataset/CMA-117487_Balustrade_Fragment_with_Animals_from_the_residence_of_Hajji_Hasa.pdf",
+    "path": "balustrade-fragment-with-animals-from-the-residence-of-hajji-hasan-ibn-ibrahim-i/CMA-117487_Balustrade_Fragment_with_Animals_from_the_residence_of_Hajji_Hasa.pdf",
+    "sha256": "740d9de07f9d8c33c06a74a3a0cf82c1dce97dc29fa2615d406c4bf70ed3b1c8",
+    "artifact": "CMA-117487"
+  },
+  {
+    "original": "dataset/CMA-117808_Medicine_Master_Buddha_and_the_Twelve_Divine_Generals.pdf",
+    "path": "medicine-master-buddha-and-the-twelve-divine-generals/CMA-117808_Medicine_Master_Buddha_and_the_Twelve_Divine_Generals.pdf",
+    "sha256": "27e8d8fee72dcfd75a3569d5b28be41baf713e56a783f9c9c02ca6abc7f157a3",
+    "artifact": "CMA-117808"
+  },
+  {
+    "original": "dataset/CMA-117824_Plaque.pdf",
+    "path": "plaque/CMA-117824_Plaque.pdf",
+    "sha256": "f9fd68e15662902969973ce274d496b8c1476d00737627e83b783cb6d354bbf3",
+    "artifact": "CMA-117824"
+  },
+  {
+    "original": "dataset/CMA-117940_Cranes_and_Serpents.pdf",
+    "path": "cranes-and-serpents/CMA-117940_Cranes_and_Serpents.pdf",
+    "sha256": "2f46f811ac725901c7eaf6574027be0bba47b50c6d1aa6f1a6d909196bdc42ea",
+    "artifact": "CMA-117940"
+  },
+  {
+    "original": "dataset/CMA-118471_Double_Sided_Leaf_from_a_Qur_an.pdf",
+    "path": "double-sided-leaf-from-a-qur-an/CMA-118471_Double_Sided_Leaf_from_a_Qur_an.pdf",
+    "sha256": "2bffa69df61c95c5cf8c657c684d63af3cb72fd64d47e7704140db188b72da83",
+    "artifact": "CMA-118471"
+  },
+  {
+    "original": "dataset/CMA-120873_Miniature_Mountain_with_Daoist_Paradise.pdf",
+    "path": "miniature-mountain-with-daoist-paradise/CMA-120873_Miniature_Mountain_with_Daoist_Paradise.pdf",
+    "sha256": "84d9151b0d02b2ef5f6a946cf83c866ba259433b3efcfb8ae7346f951bac4864",
+    "artifact": "CMA-120873"
+  },
+  {
+    "original": "dataset/CMA-121206_Amitabha.pdf",
+    "path": "amitabha/CMA-121206_Amitabha.pdf",
+    "sha256": "ffaefde33db9e18a18b96e1ff84527c36089ca67e320c0c2c2d380f2029b4dc6",
+    "artifact": "CMA-121206"
+  },
+  {
+    "original": "dataset/CMA-122338_The_Annunciation.pdf",
+    "path": "the-annunciation/CMA-122338_The_Annunciation.pdf",
+    "sha256": "452e64f3a7d3beda99518ac2e9ec822c0e728aa4a99be64401c0c4db9f5f8503",
+    "artifact": "CMA-122338"
+  },
+  {
+    "original": "dataset/CMA-122351_The_Burning_of_the_Houses_of_Lords_and_Commons_16_October_1834.pdf",
+    "path": "the-burning-of-the-houses-of-lords-and-commons-16-october-1834/CMA-122351_The_Burning_of_the_Houses_of_Lords_and_Commons_16_October_1834.pdf",
+    "sha256": "d6218805e8ce192650048ec868e648bf667e4db272dda49f050b8a11143b11ce",
+    "artifact": "CMA-122351"
+  },
+  {
+    "original": "dataset/CMA-122979_Saluting_Protective_Spirit.pdf",
+    "path": "saluting-protective-spirit/CMA-122979_Saluting_Protective_Spirit.pdf",
+    "sha256": "7145d44fe4bb3a112a494d628a7539b7eb9d3e6a7c05ab1523c0588343fb9703",
+    "artifact": "CMA-122979"
+  },
+  {
+    "original": "dataset/CMA-123432_Bahram_Gur_Arrives_at_the_House_of_a_Merchant_text_page_recto_Bah.pdf",
+    "path": "bahram-gur-arrives-at-the-house-of-a-merchant-text-page-recto-bahram-gur-slays-a/CMA-123432_Bahram_Gur_Arrives_at_the_House_of_a_Merchant_text_page_recto_Bah.pdf",
+    "sha256": "6ebd4ccee3524b65b520597391029db6e2b60c09a7ecff7795e9c78d3082df2d",
+    "artifact": "CMA-123432"
+  },
+  {
+    "original": "dataset/CMA-123703_Ceremonial_Spittoon_or_Basin.pdf",
+    "path": "ceremonial-spittoon-or-basin/CMA-123703_Ceremonial_Spittoon_or_Basin.pdf",
+    "sha256": "65ecc1ee37db6b8f6344b82c6d916f0a598a34693fc88f3ca7f3f29849593e9e",
+    "artifact": "CMA-123703"
+  },
+  {
+    "original": "dataset/CMA-123967_Luster_Bowl_with_Antelope.pdf",
+    "path": "luster-bowl-with-antelope/CMA-123967_Luster_Bowl_with_Antelope.pdf",
+    "sha256": "fbea1ea7bd56b89259329413f238fed36f600a5ec51da1d3e5f8bacbb519671d",
+    "artifact": "CMA-123967"
+  },
+  {
+    "original": "dataset/CMA-123985_The_Wade_Cup_with_Animated_Script.pdf",
+    "path": "the-wade-cup-with-animated-script/CMA-123985_The_Wade_Cup_with_Animated_Script.pdf",
+    "sha256": "e3cddc6970d594698b333f1d06bf0defe018c8ed9292132251820ecfe76c1200",
+    "artifact": "CMA-123985"
+  },
+  {
+    "original": "dataset/CMA-124128_Ballgame_Stone_Head_Hacha.pdf",
+    "path": "ballgame-stone-head-hacha/CMA-124128_Ballgame_Stone_Head_Hacha.pdf",
+    "sha256": "982f60f4f42b1bed1985f30820eaed46a9c116e831764a854be794a7e655376d",
+    "artifact": "CMA-124128"
+  },
+  {
+    "original": "dataset/CMA-124135_Sleep_and_Death_Cista_Handle.pdf",
+    "path": "sleep-and-death-cista-handle/CMA-124135_Sleep_and_Death_Cista_Handle.pdf",
+    "sha256": "aea2518e2cd8e153bc24e7b3440f2a30932c4fc6ccdbd980e352c6478ef67ac8",
+    "artifact": "CMA-124135"
+  },
+  {
+    "original": "dataset/CMA-124138_Bowl_with_Geometric_Designs.pdf",
+    "path": "bowl-with-geometric-designs/CMA-124138_Bowl_with_Geometric_Designs.pdf",
+    "sha256": "a9addb1cb3357c9d79846058ffbb683597eb03d6768264281f0017728de524a7",
+    "artifact": "CMA-124138"
+  },
+  {
+    "original": "dataset/CMA-124165_Royal_Reception_in_a_Landscape_right_folio_from_a_double_page_fro.pdf",
+    "path": "royal-reception-in-a-landscape-right-folio-from-a-double-page-frontispiece-of-a/CMA-124165_Royal_Reception_in_a_Landscape_right_folio_from_a_double_page_fro.pdf",
+    "sha256": "db67a9934166ec6ed6b3f2851a453714c157fd1ea8fbc04eb5375d81ac2263ff",
+    "artifact": "CMA-124165"
+  },
+  {
+    "original": "dataset/CMA-124739_Mantle.pdf",
+    "path": "mantle/CMA-124739_Mantle.pdf",
+    "sha256": "566ea17b10dc3e02ba70a751eb6a6465594934ffdb5036198b23a54569c8ffae",
+    "artifact": "CMA-124739"
+  },
+  {
+    "original": "dataset/CMA-124740_Tunic.pdf",
+    "path": "tunic/CMA-124740_Tunic.pdf",
+    "sha256": "4bb93a44332d640379d5501c03f4c14339259dee3cb5957f7e6218ca03234acd",
+    "artifact": "CMA-124740"
+  },
+  {
+    "original": "dataset/CMA-125101_Figural_Pendant.pdf",
+    "path": "figural-pendant/CMA-125101_Figural_Pendant.pdf",
+    "sha256": "edd9d31f18912fc636af3c7bea987cee6370a279ff1f2b14f89647411b265fde",
+    "artifact": "CMA-125101"
+  },
+  {
+    "original": "dataset/CMA-125104_Frieze_of_Dancers.pdf",
+    "path": "frieze-of-dancers/CMA-125104_Frieze_of_Dancers.pdf",
+    "sha256": "a7f63760b4f5b0e672d53780fdc6f86ac300dc018e79347f4cd529894370a141",
+    "artifact": "CMA-125104"
+  },
+  {
+    "original": "dataset/CMA-125229_Square_Ornament_from_a_Tunic.pdf",
+    "path": "square-ornament-from-a-tunic/CMA-125229_Square_Ornament_from_a_Tunic.pdf",
+    "sha256": "ec8d4cd3f7745c38f39bfc6b4709b506e5f1b86dc42966e89d3d6b58c2ea8e07",
+    "artifact": "CMA-125229"
+  },
+  {
+    "original": "dataset/CMA-125573_An_Episode_from_the_Story_of_the_Sasanian_King_Khusrau_and_His_Be.pdf",
+    "path": "an-episode-from-the-story-of-the-sasanian-king-khusrau-and-his-beloved-shirin-fr/CMA-125573_An_Episode_from_the_Story_of_the_Sasanian_King_Khusrau_and_His_Be.pdf",
+    "sha256": "291c49727f71a693638cf7399537001ea5db5740ea1aa05344613f7bc8118f22",
+    "artifact": "CMA-125573"
+  },
+  {
+    "original": "dataset/CMA-126088_Feline_Incense_Burner.pdf",
+    "path": "feline-incense-burner/CMA-126088_Feline_Incense_Burner.pdf",
+    "sha256": "d21b39841f4d8f209bd7ba36d550136d9ef2edd7985966ef6495a3d942e2b461",
+    "artifact": "CMA-126088"
+  },
+  {
+    "original": "dataset/CMA-126769_Fight_Between_a_Tiger_and_a_Buffalo.pdf",
+    "path": "fight-between-a-tiger-and-a-buffalo/CMA-126769_Fight_Between_a_Tiger_and_a_Buffalo.pdf",
+    "sha256": "4e0ff29600e24d555625dacf08ec111c22c327eb3f5f33d7ca425c52fc1f66b8",
+    "artifact": "CMA-126769"
+  },
+  {
+    "original": "dataset/CMA-127239_Seated_Male_Carrying_Maize.pdf",
+    "path": "seated-male-carrying-maize/CMA-127239_Seated_Male_Carrying_Maize.pdf",
+    "sha256": "a4da8feff4f9311fff7d9e006c354a5a9ba67b7fc9c4421eb1e8867dbb1eadc8",
+    "artifact": "CMA-127239"
+  },
+  {
+    "original": "dataset/CMA-127571_Portrait_of_a_Man_Possibly_Girolamo_Rosati.pdf",
+    "path": "portrait-of-a-man-possibly-girolamo-rosati/CMA-127571_Portrait_of_a_Man_Possibly_Girolamo_Rosati.pdf",
+    "sha256": "b2cb6e6308b1e0d029f8ed79893d9c3e5736d54a94e8433e965ebefd9930438e",
+    "artifact": "CMA-127571"
+  },
+  {
+    "original": "dataset/CMA-127766_Mask.pdf",
+    "path": "mask/CMA-127766_Mask.pdf",
+    "sha256": "241bda8424e3f9ba1670e6f55e499ff725f296df5cfba349b27705ad3b619c56",
+    "artifact": "CMA-127766"
+  },
+  {
+    "original": "dataset/CMA-128067_Buddha_of_the_Future_Miroku_Bosatsu.pdf",
+    "path": "buddha-of-the-future-miroku-bosatsu/CMA-128067_Buddha_of_the_Future_Miroku_Bosatsu.pdf",
+    "sha256": "f065ac58431afe462b78d6a237cde83912acdc7a2c6ae86b98464e87b2b5bb96",
+    "artifact": "CMA-128067"
+  },
+  {
+    "original": "dataset/CMA-128073_Inscribed_Tombstone_of_Shaikh_al_Husain_ibn_Abdallah_ibn_al_Hasan.pdf",
+    "path": "inscribed-tombstone-of-shaikh-al-husain-ibn-abdallah-ibn-al-hasan-died-1110/CMA-128073_Inscribed_Tombstone_of_Shaikh_al_Husain_ibn_Abdallah_ibn_al_Hasan.pdf",
+    "sha256": "0006d635be306b6eab8d8596942f6af3a25036b2add8bdcd8039186c026801c0",
+    "artifact": "CMA-128073"
+  },
+  {
+    "original": "dataset/CMA-128391_Portrait_of_a_Family_Playing_Music.pdf",
+    "path": "portrait-of-a-family-playing-music/CMA-128391_Portrait_of_a_Family_Playing_Music.pdf",
+    "sha256": "8902195fd72de114cec025b2964f7518d2831897238874bda10a95104e64a3a2",
+    "artifact": "CMA-128391"
+  },
+  {
+    "original": "dataset/CMA-129226_Pendant_Face_in_Crescent.pdf",
+    "path": "pendant-face-in-crescent/CMA-129226_Pendant_Face_in_Crescent.pdf",
+    "sha256": "eb63b309e0d916170f9066a7c05b83d0f59d0ac06c31e4c2c4ed9f653d757e0a",
+    "artifact": "CMA-129226"
+  },
+  {
+    "original": "dataset/CMA-129799_Backrest_of_a_Litter.pdf",
+    "path": "backrest-of-a-litter/CMA-129799_Backrest_of_a_Litter.pdf",
+    "sha256": "c563cab55b534f7d35e89cdead098a1ddfd2d6c84a71c7db55e498671b71bd4a",
+    "artifact": "CMA-129799"
+  },
+  {
+    "original": "dataset/CMA-130130_Cup_with_Daoist_Figures.pdf",
+    "path": "cup-with-daoist-figures/CMA-130130_Cup_with_Daoist_Figures.pdf",
+    "sha256": "687d68b0784cd902e41ee505fcc67d752eb4b44761f47a8cf618c51e1fa791cf",
+    "artifact": "CMA-130130"
+  },
+  {
+    "original": "dataset/CMA-130360_Torso_of_a_Kouros.pdf",
+    "path": "torso-of-a-kouros/CMA-130360_Torso_of_a_Kouros.pdf",
+    "sha256": "ecc6d8dfd9290458e75394b1dcb9736eb827372181b0f09e390185df2d747aed",
+    "artifact": "CMA-130360"
+  },
+  {
+    "original": "dataset/CMA-130496_Bamboo_in_the_Wind.pdf",
+    "path": "bamboo-in-the-wind/CMA-130496_Bamboo_in_the_Wind.pdf",
+    "sha256": "efed6992e161a9021ba785cca309b469d8989c9187364e1b7209cde1c8e3eb6e",
+    "artifact": "CMA-130496"
+  },
+  {
+    "original": "dataset/CMA-130708_Plaque.pdf",
+    "path": "plaque-2/CMA-130708_Plaque.pdf",
+    "sha256": "3e1c1e81de523d09d085ff74d56a2a8076bc102f37445c5da377b73d86acfb5d",
+    "artifact": "CMA-130708"
+  },
+  {
+    "original": "dataset/CMA-130939_Amulet_in_the_Form_of_a_Seated_Figure_with_Bovine_Head.pdf",
+    "path": "amulet-in-the-form-of-a-seated-figure-with-bovine-head/CMA-130939_Amulet_in_the_Form_of_a_Seated_Figure_with_Bovine_Head.pdf",
+    "sha256": "aacd8161ff63d6741b1a82afe56ae0070a65b4344df5ad7c8637dc7d023e79ab",
+    "artifact": "CMA-130939"
+  },
+  {
+    "original": "dataset/CMA-131671_Gunakali_Ragini.pdf",
+    "path": "gunakali-ragini/CMA-131671_Gunakali_Ragini.pdf",
+    "sha256": "f8b36ffcaf117460f66d211e5dd83c8bc1e765de7b1aceadcbb47efb5a42dc35",
+    "artifact": "CMA-131671"
+  },
+  {
+    "original": "dataset/CMA-133012_The_White_Path_Between_Two_Rivers.pdf",
+    "path": "the-white-path-between-two-rivers/CMA-133012_The_White_Path_Between_Two_Rivers.pdf",
+    "sha256": "000127d248ec95a4e0b7cf5fd37262f222bdaf29a482f0bc4f0e49d11f08c978",
+    "artifact": "CMA-133012"
+  },
+  {
+    "original": "dataset/CMA-133035_The_New_born_Buddha.pdf",
+    "path": "the-new-born-buddha/CMA-133035_The_New_born_Buddha.pdf",
+    "sha256": "8381e54b6cb2bdb8f9d664094758f76ba5789b3c395a6d741222ef9656ac9acd",
+    "artifact": "CMA-133035"
+  },
+  {
+    "original": "dataset/CMA-133057_Royal_women_shooting_from_a_pavilion.pdf",
+    "path": "royal-women-shooting-from-a-pavilion/CMA-133057_Royal_women_shooting_from_a_pavilion.pdf",
+    "sha256": "ce34b975e258c558dfc899e290b92bf8b52e5b7cdc4608c524c9896474d7e636",
+    "artifact": "CMA-133057"
+  },
+  {
+    "original": "dataset/CMA-133111_Agni_God_of_Fire.pdf",
+    "path": "agni-god-of-fire/CMA-133111_Agni_God_of_Fire.pdf",
+    "sha256": "d47fe58479c6a0e0cf6f4dff2b0cfab7ece046f0c8b7c13655d77f7811a7953d",
+    "artifact": "CMA-133111"
+  },
+  {
+    "original": "dataset/CMA-133460_Luxury_Ewer_Extending_Good_Fortune_to_the_Owner.pdf",
+    "path": "luxury-ewer-extending-good-fortune-to-the-owner/CMA-133460_Luxury_Ewer_Extending_Good_Fortune_to_the_Owner.pdf",
+    "sha256": "807c27d939998232a4fe17af06ef522454b2f4ae7fcb2ec7fb4e4fab614a89d8",
+    "artifact": "CMA-133460"
+  },
+  {
+    "original": "dataset/CMA-134430_The_Illustrated_Miraculous_Origins_of_the_Yuzu_Nenbutsu_School.pdf",
+    "path": "the-illustrated-miraculous-origins-of-the-yuzu-nenbutsu-school/CMA-134430_The_Illustrated_Miraculous_Origins_of_the_Yuzu_Nenbutsu_School.pdf",
+    "sha256": "e32c491a544f2d6c2a08455961c492945b4c556577043d17a2528b84ffce8dac",
+    "artifact": "CMA-134430"
+  },
+  {
+    "original": "dataset/CMA-134843_Brush_Washer.pdf",
+    "path": "brush-washer/CMA-134843_Brush_Washer.pdf",
+    "sha256": "65ad70429a9b0b8e56c98db31f957f4faedb6725bbdaccb0e7d4b93a21dab478",
+    "artifact": "CMA-134843"
+  },
+  {
+    "original": "dataset/CMA-135007_Wine_Cup_with_Children_at_Play.pdf",
+    "path": "wine-cup-with-children-at-play/CMA-135007_Wine_Cup_with_Children_at_Play.pdf",
+    "sha256": "890d2898a5d089de9fcffd17dadd79de0b890cbe6530b2b891184fdce2e7d9a4",
+    "artifact": "CMA-135007"
+  },
+  {
+    "original": "dataset/CMA-135180_Chrysanthemums_by_a_Stream.pdf",
+    "path": "chrysanthemums-by-a-stream/CMA-135180_Chrysanthemums_by_a_Stream.pdf",
+    "sha256": "9e06c118d05b4d709a36c411b3824d73cfbd8e0356f1a62ed349482469abf91e",
+    "artifact": "CMA-135180"
+  },
+  {
+    "original": "dataset/CMA-135299_Adeline_Ravoux.pdf",
+    "path": "adeline-ravoux/CMA-135299_Adeline_Ravoux.pdf",
+    "sha256": "2031697e356e70a045d258e550530a8e31d748ab7846cfb69545c460f38f0b16",
+    "artifact": "CMA-135299"
+  },
+  {
+    "original": "dataset/CMA-135330_Ewer_Suichu.pdf",
+    "path": "ewer-suichu/CMA-135330_Ewer_Suichu.pdf",
+    "sha256": "c12a829b1064ea0a58f544431956932ec1bb012a0a3af46cecac7b2756386e1b",
+    "artifact": "CMA-135330"
+  },
+  {
+    "original": "dataset/CMA-135382_The_Red_Kerchief.pdf",
+    "path": "the-red-kerchief/CMA-135382_The_Red_Kerchief.pdf",
+    "sha256": "e441bd1a3ad443dfd14f4b58d0ecb6e037c840f72c0393d205aefcaf85916f1b",
+    "artifact": "CMA-135382"
+  },
+  {
+    "original": "dataset/CMA-135428_Hunting_near_Hartenfels_Castle.pdf",
+    "path": "hunting-near-hartenfels-castle/CMA-135428_Hunting_near_Hartenfels_Castle.pdf",
+    "sha256": "5dd1dc5ee8fd7d7a49216c9b5e245dbbda3b7199257d4e2b193d31495626baaf",
+    "artifact": "CMA-135428"
+  },
+  {
+    "original": "dataset/CMA-135539_Mourner_from_the_Tomb_of_Philip_the_Bold_Duke_of_Burgundy_1364_14.pdf",
+    "path": "mourner-from-the-tomb-of-philip-the-bold-duke-of-burgundy-1364-1404/CMA-135539_Mourner_from_the_Tomb_of_Philip_the_Bold_Duke_of_Burgundy_1364_14.pdf",
+    "sha256": "2ae4d6536f05148cba91883682505ccd33db496cca162dac858f97f59285bc78",
+    "artifact": "CMA-135539"
+  },
+  {
+    "original": "dataset/CMA-135836_Buddhist_Retreat_by_Stream_and_Mountains.pdf",
+    "path": "buddhist-retreat-by-stream-and-mountains/CMA-135836_Buddhist_Retreat_by_Stream_and_Mountains.pdf",
+    "sha256": "7b04b18562732b1cec91d3b66fa9b5353feab815793864865251339cbe56ebf4",
+    "artifact": "CMA-135836"
+  },
+  {
+    "original": "dataset/CMA-136298_Pradyumna_and_Samvara_fight_with_maces_from_the_Large_Basohli_Bha.pdf",
+    "path": "pradyumna-and-samvara-fight-with-maces-from-the-large-basohli-bhagavata-purana/CMA-136298_Pradyumna_and_Samvara_fight_with_maces_from_the_Large_Basohli_Bha.pdf",
+    "sha256": "3bc48a2316b0ee25f9f5f5944326ba6b561b901210ed8b0d96f883ab41472dd4",
+    "artifact": "CMA-136298"
+  },
+  {
+    "original": "dataset/CMA-136321_Rustam_meets_the_challenge_of_Ashkabus_from_a_Shah_nama_Book_of_K.pdf",
+    "path": "rustam-meets-the-challenge-of-ashkabus-from-a-shah-nama-book-of-kings-of-firdaus/CMA-136321_Rustam_meets_the_challenge_of_Ashkabus_from_a_Shah_nama_Book_of_K.pdf",
+    "sha256": "8318fdf3ac3ddc4eb30cd00d17389f092707497ffec08e7d9ad07b11cd68c60b",
+    "artifact": "CMA-136321"
+  },
+  {
+    "original": "dataset/CMA-136510_Water_Lilies_Agapanthus.pdf",
+    "path": "water-lilies-agapanthus/CMA-136510_Water_Lilies_Agapanthus.pdf",
+    "sha256": "3fcd80db3fddd2db241e92c90aba776992bf23c1d1d522d4c8909381bce5cbd6",
+    "artifact": "CMA-136510"
+  },
+  {
+    "original": "dataset/CMA-136933_Sanjo_Kantaro_II_in_the_Role_of_Urashima_Taro.pdf",
+    "path": "sanjo-kantaro-ii-in-the-role-of-urashima-taro/CMA-136933_Sanjo_Kantaro_II_in_the_Role_of_Urashima_Taro.pdf",
+    "sha256": "3140186821bd916b76c2b6230b214a797bd083a55e2ce32d75cd5af6e1bb40dc",
+    "artifact": "CMA-136933"
+  },
+  {
+    "original": "dataset/CMA-136944_Parshva.pdf",
+    "path": "parshva/CMA-136944_Parshva.pdf",
+    "sha256": "44f435c79208ab0eba623cfda4507c5321469d6e6d1588703b5dc5c56e4d076c",
+    "artifact": "CMA-136944"
+  },
+  {
+    "original": "dataset/CMA-137194_Dish_with_King_Hormizd_II_or_Hormizd_III_Hunting_Lions.pdf",
+    "path": "dish-with-king-hormizd-ii-or-hormizd-iii-hunting-lions/CMA-137194_Dish_with_King_Hormizd_II_or_Hormizd_III_Hunting_Lions.pdf",
+    "sha256": "de2e541720960f038e17cb07385ff0f2e16809a317cf13f93f7713bce7eb491f",
+    "artifact": "CMA-137194"
+  },
+  {
+    "original": "dataset/CMA-137198_Jar_with_Lion_Head_Handles.pdf",
+    "path": "jar-with-lion-head-handles/CMA-137198_Jar_with_Lion_Head_Handles.pdf",
+    "sha256": "94884851e6121bd3e057182c7b1b06672aea44d4697350e6e198dede7a92d437",
+    "artifact": "CMA-137198"
+  },
+  {
+    "original": "dataset/CMA-137259_Mme_L_Laure_Borreau.pdf",
+    "path": "mme-l-laure-borreau/CMA-137259_Mme_L_Laure_Borreau.pdf",
+    "sha256": "b26827f88c68e7e22adb0bc198f2a7d992e24be3fce3f73a102c6c34a86769e3",
+    "artifact": "CMA-137259"
+  },
+  {
+    "original": "dataset/CMA-137298_Prayer_Niche_Mihrab.pdf",
+    "path": "prayer-niche-mihrab/CMA-137298_Prayer_Niche_Mihrab.pdf",
+    "sha256": "79801d8db775cd51ec5f90a076970e3b7d5a615314f6b0f7384265b217b4a8ee",
+    "artifact": "CMA-137298"
+  },
+  {
+    "original": "dataset/CMA-138464_Cupid_and_Psyche.pdf",
+    "path": "cupid-and-psyche/CMA-138464_Cupid_and_Psyche.pdf",
+    "sha256": "1b87ae6398d22691decd9490e98ac946fc508494519ff4afd52270db91371155",
+    "artifact": "CMA-138464"
+  },
+  {
+    "original": "dataset/CMA-139734_Statuette_of_a_Black_African_Person.pdf",
+    "path": "statuette-of-a-black-african-person/CMA-139734_Statuette_of_a_Black_African_Person.pdf",
+    "sha256": "a1635206c53762123f0bb33cfc0c1d830d26b3727cae3e2e25b2975c7fd5bac4",
+    "artifact": "CMA-139734"
+  },
+  {
+    "original": "dataset/CMA-140437_A_Guardian_of_Shiva.pdf",
+    "path": "a-guardian-of-shiva/CMA-140437_A_Guardian_of_Shiva.pdf",
+    "sha256": "1cbd219c457079effc0185f080fbfa18b09eec98716b1870287e9a31da244ea4",
+    "artifact": "CMA-140437"
+  },
+  {
+    "original": "dataset/CMA-141639_Twilight_in_the_Wilderness.pdf",
+    "path": "twilight-in-the-wilderness/CMA-141639_Twilight_in_the_Wilderness.pdf",
+    "sha256": "0b74d2ba0580547e2a6567f0286aff5b1c0bef4e1df6ccd4d37b3f1e47156935",
+    "artifact": "CMA-141639"
+  },
+  {
+    "original": "dataset/CMA-141925_Cameo_Head_of_Diana.pdf",
+    "path": "cameo-head-of-diana/CMA-141925_Cameo_Head_of_Diana.pdf",
+    "sha256": "f1903f65463f4a8dd7bcfd7a506985e8c48db480a1630c62ecd24be8ffcbfcf3",
+    "artifact": "CMA-141925"
+  },
+  {
+    "original": "dataset/CMA-141937_Bodhisattva.pdf",
+    "path": "bodhisattva/CMA-141937_Bodhisattva.pdf",
+    "sha256": "01b0091b27fd6ff3126d83e97152203a931d0cc6a5f37bfc5ba8e0ed89e87e8b",
+    "artifact": "CMA-141937"
+  },
+  {
+    "original": "dataset/CMA-142277_White_Ground_Lekythos_Oil_Vessel_Atalanta_and_Erotes.pdf",
+    "path": "white-ground-lekythos-oil-vessel-atalanta-and-erotes/CMA-142277_White_Ground_Lekythos_Oil_Vessel_Atalanta_and_Erotes.pdf",
+    "sha256": "e8e7ef66e701aef71439b24e0f6e3cf0000d016a0c73dce675cf0e63a3d5d9f8",
+    "artifact": "CMA-142277"
+  },
+  {
+    "original": "dataset/CMA-142560_Standing_Buddha.pdf",
+    "path": "standing-buddha/CMA-142560_Standing_Buddha.pdf",
+    "sha256": "80557d05cf35780ecfac0bb687de89291a7915381fde0416f58267cfac414f6b",
+    "artifact": "CMA-142560"
+  },
+  {
+    "original": "dataset/CMA-143165_Icon_of_the_Virgin_and_Child.pdf",
+    "path": "icon-of-the-virgin-and-child/CMA-143165_Icon_of_the_Virgin_and_Child.pdf",
+    "sha256": "da2d0b4ad0a541131bc3a46fcade02fe33b6a95bae2c5a55de2af962f9ee6e7d",
+    "artifact": "CMA-143165"
+  },
+  {
+    "original": "dataset/CMA-143651_A_saddled_horse.pdf",
+    "path": "a-saddled-horse/CMA-143651_A_saddled_horse.pdf",
+    "sha256": "6b35a943e8614935314aed82c03f287e76645dc4980396c8940ec9be3a0dd836",
+    "artifact": "CMA-143651"
+  },
+  {
+    "original": "dataset/CMA-143898_Ancestral_Altar_Tusk.pdf",
+    "path": "ancestral-altar-tusk/CMA-143898_Ancestral_Altar_Tusk.pdf",
+    "sha256": "d34fe1bdef81a3c050044aa958868d66efaa9ab16aba064344c9aa3f1511b618",
+    "artifact": "CMA-143898"
+  },
+  {
+    "original": "dataset/CMA-144279_Trident_with_Shiva_as_Half_Woman_Ardhanarishvara.pdf",
+    "path": "trident-with-shiva-as-half-woman-ardhanarishvara/CMA-144279_Trident_with_Shiva_as_Half_Woman_Ardhanarishvara.pdf",
+    "sha256": "aed49680cb744d8befe2443b139dd840b062b431706cd21a78f6452549e5593c",
+    "artifact": "CMA-144279"
+  },
+  {
+    "original": "dataset/CMA-144280_Apis_Bull.pdf",
+    "path": "apis-bull/CMA-144280_Apis_Bull.pdf",
+    "sha256": "926930a9343f2d638447e65185d8f777b4ab7adb592f678566ac7a5308154e70",
+    "artifact": "CMA-144280"
+  },
+  {
+    "original": "dataset/CMA-144301_Repository_for_the_Great_Perfection_of_Wisdom_Sutra_and_Eleven_Vo.pdf",
+    "path": "repository-for-the-great-perfection-of-wisdom-sutra-and-eleven-volumes-of-the-gr/CMA-144301_Repository_for_the_Great_Perfection_of_Wisdom_Sutra_and_Eleven_Vo.pdf",
+    "sha256": "8be0d7453e2d717ee6f7ad660f206dcf4fc72388cd0d838cb83e9f07dea50ac7",
+    "artifact": "CMA-144301"
+  },
+  {
+    "original": "dataset/CMA-144495_Buffalo_Mask.pdf",
+    "path": "buffalo-mask/CMA-144495_Buffalo_Mask.pdf",
+    "sha256": "a766e16bdf7a29b4c497b5a15b080fdf7452f9727fba65d7b7996c64ba8724b0",
+    "artifact": "CMA-144495"
+  },
+  {
+    "original": "dataset/CMA-144662_Hookah_Base.pdf",
+    "path": "hookah-base/CMA-144662_Hookah_Base.pdf",
+    "sha256": "4413e7e39e9d983c7a5d8d59334338e65e1e5daf7a3ae70f3a47a862993602c6",
+    "artifact": "CMA-144662"
+  },
+  {
+    "original": "dataset/CMA-145010_Shakyamuni_Emerging_from_the_Mountains.pdf",
+    "path": "shakyamuni-emerging-from-the-mountains/CMA-145010_Shakyamuni_Emerging_from_the_Mountains.pdf",
+    "sha256": "b54a54fa1f5b878fd9abc6aaa807522f3edb04d6898ee166fbb72f61719c4ff0",
+    "artifact": "CMA-145010"
+  },
+  {
+    "original": "dataset/CMA-145407_Ganesha.pdf",
+    "path": "ganesha/CMA-145407_Ganesha.pdf",
+    "sha256": "bfa1592ce45c1046048475d07dc96ba737b8cc24172aacb124f1698b68a490a3",
+    "artifact": "CMA-145407"
+  },
+  {
+    "original": "dataset/CMA-145408_Seated_Shakyamuni_Buddha.pdf",
+    "path": "seated-shakyamuni-buddha/CMA-145408_Seated_Shakyamuni_Buddha.pdf",
+    "sha256": "8570dfc2b34aae426475cb42b2ebcc5c659387e2dc4dccd6b1d55821402a8df4",
+    "artifact": "CMA-145408"
+  },
+  {
+    "original": "dataset/CMA-145412_Portrait_of_Hotto_Enmyo_Kokushi.pdf",
+    "path": "portrait-of-hotto-enmyo-kokushi/CMA-145412_Portrait_of_Hotto_Enmyo_Kokushi.pdf",
+    "sha256": "22578cadc250657d36fd82ceb864da8e5ef943e51cfb4cdcbd6481427f172907",
+    "artifact": "CMA-145412"
+  },
+  {
+    "original": "dataset/CMA-145919_Amorous_Couple_Mithuna.pdf",
+    "path": "amorous-couple-mithuna/CMA-145919_Amorous_Couple_Mithuna.pdf",
+    "sha256": "8cb9c35dfb43147f1743a26fe843baceecc1ba2ae37bc18c9e423107027aaa0c",
+    "artifact": "CMA-145919"
+  },
+  {
+    "original": "dataset/CMA-145942_Gateway_Bracket.pdf",
+    "path": "gateway-bracket/CMA-145942_Gateway_Bracket.pdf",
+    "sha256": "2947909db635911f3808149d9ae58ac0b2ad93059a5e5cc113b4b07e59c30021",
+    "artifact": "CMA-145942"
+  },
+  {
+    "original": "dataset/CMA-146107_Face_Mask_Tehe_gla.pdf",
+    "path": "face-mask-tehe-gla/CMA-146107_Face_Mask_Tehe_gla.pdf",
+    "sha256": "c32aa8a07a8f98381be6bd9b2bed6a6591d0fd5420363c6da7402c8535ce1141",
+    "artifact": "CMA-146107"
+  },
+  {
+    "original": "dataset/CMA-146109_Face_Mask.pdf",
+    "path": "face-mask/CMA-146109_Face_Mask.pdf",
+    "sha256": "a239f2e70621569afc2d5839627209ae5b67230aad13d25b456eb36fbb3acff3",
+    "artifact": "CMA-146109"
+  },
+  {
+    "original": "dataset/CMA-146117_Krishna_returns_with_the_cowherds_to_Braj_from_a_Bhagavata_Purana.pdf",
+    "path": "krishna-returns-with-the-cowherds-to-braj-from-a-bhagavata-purana/CMA-146117_Krishna_returns_with_the_cowherds_to_Braj_from_a_Bhagavata_Purana.pdf",
+    "sha256": "1a3c7da197505097cbb14eb229d140432ff3e502c197528c63e3a9ec7714a7d9",
+    "artifact": "CMA-146117"
+  },
+  {
+    "original": "dataset/CMA-146147_Black_Figure_Dinos_Mixing_Vessel_Warships_Int_Heroic_Scenes_Top.pdf",
+    "path": "black-figure-dinos-mixing-vessel-warships-int-heroic-scenes-top/CMA-146147_Black_Figure_Dinos_Mixing_Vessel_Warships_Int_Heroic_Scenes_Top.pdf",
+    "sha256": "8bdd5e41bf2e52197f6c6923a7fe2f819339b680244966ae7935efefca2bc411",
+    "artifact": "CMA-146147"
+  },
+  {
+    "original": "dataset/CMA-146930_Face_Mask.pdf",
+    "path": "face-mask-2/CMA-146930_Face_Mask.pdf",
+    "sha256": "f667909d32c4ffe7d0f63f2048932c3c2e3395155a0377ef351bceb808d8cbfb",
+    "artifact": "CMA-146930"
+  },
+  {
+    "original": "dataset/CMA-147010_Standing_Buddha.pdf",
+    "path": "standing-buddha-2/CMA-147010_Standing_Buddha.pdf",
+    "sha256": "032bead450dd96e0d2dc88c45eea8b501949a95b5dc7080e7b1354ca4a56aa05",
+    "artifact": "CMA-147010"
+  },
+  {
+    "original": "dataset/CMA-147071_Water_Container_Mizusashi_with_Riverscape.pdf",
+    "path": "water-container-mizusashi-with-riverscape/CMA-147071_Water_Container_Mizusashi_with_Riverscape.pdf",
+    "sha256": "c547992697688041b6f4f6ecd3e3b65ba77d7d5c3c92c4df22b0ce2b93f2c023",
+    "artifact": "CMA-147071"
+  },
+  {
+    "original": "dataset/CMA-147084_Virupa.pdf",
+    "path": "virupa/CMA-147084_Virupa.pdf",
+    "sha256": "02022d32111aa5f5497e03acd0b754b639d72e1588759fd14290dafd13418bed",
+    "artifact": "CMA-147084"
+  },
+  {
+    "original": "dataset/CMA-147155_Zao_Gongen.pdf",
+    "path": "zao-gongen/CMA-147155_Zao_Gongen.pdf",
+    "sha256": "aef3e3119258d5222c4cd216ff62b7c6678c5f02379604b051c71be1d666f960",
+    "artifact": "CMA-147155"
+  },
+  {
+    "original": "dataset/CMA-147480_Ballgame_Hip_Protector_Yoke.pdf",
+    "path": "ballgame-hip-protector-yoke/CMA-147480_Ballgame_Hip_Protector_Yoke.pdf",
+    "sha256": "969844b63e5d7b5a002f9dc5eb40f958db082b667d7d304c104357d83987b4c9",
+    "artifact": "CMA-147480"
+  },
+  {
+    "original": "dataset/CMA-147519_Ballgame_Palma.pdf",
+    "path": "ballgame-palma/CMA-147519_Ballgame_Palma.pdf",
+    "sha256": "df638035ce7005153577ab3f27191714f86b2677fff1464ce7021ee3601c75f0",
+    "artifact": "CMA-147519"
+  },
+  {
+    "original": "dataset/CMA-147588_Seated_Buddha.pdf",
+    "path": "seated-buddha/CMA-147588_Seated_Buddha.pdf",
+    "sha256": "3ce7905f8509ccce1578256d1e0104237471e1d1d7314e579034a8aa31a31f20",
+    "artifact": "CMA-147588"
+  },
+  {
+    "original": "dataset/CMA-147842_Portrait_Mask_mblo.pdf",
+    "path": "portrait-mask-mblo/CMA-147842_Portrait_Mask_mblo.pdf",
+    "sha256": "497f3e168419a1f66f1b621b38f59d078ef1ae3675f4d5b06cee92ca87a58844",
+    "artifact": "CMA-147842"
+  },
+  {
+    "original": "dataset/CMA-147854_Figure_Nkishi.pdf",
+    "path": "figure-nkishi/CMA-147854_Figure_Nkishi.pdf",
+    "sha256": "27cdf3381fbbb5e4b59885aeaf3eeeaccebb1aa3b457c623a2dbbab2004a0e63",
+    "artifact": "CMA-147854"
+  },
+  {
+    "original": "dataset/CMA-148021_Eleven_Headed_Bodhisattva_of_Compassion_Avalokiteshvara.pdf",
+    "path": "eleven-headed-bodhisattva-of-compassion-avalokiteshvara/CMA-148021_Eleven_Headed_Bodhisattva_of_Compassion_Avalokiteshvara.pdf",
+    "sha256": "ce60b8dc96e289a4320f4cdb58f598de75c91093c7e589aba1fe20702acbf830",
+    "artifact": "CMA-148021"
+  },
+  {
+    "original": "dataset/CMA-148152_Mask_Omono_or_Tana_Wurum_Bogoro.pdf",
+    "path": "mask-omono-or-tana-wurum-bogoro/CMA-148152_Mask_Omono_or_Tana_Wurum_Bogoro.pdf",
+    "sha256": "6d9d588c42b79ccba98868162e7f1f1f3df7d105a1bf60b7af51aac7b9a93d76",
+    "artifact": "CMA-148152"
+  },
+  {
+    "original": "dataset/CMA-148682_Bodhisattva_Guanyin.pdf",
+    "path": "bodhisattva-guanyin/CMA-148682_Bodhisattva_Guanyin.pdf",
+    "sha256": "aff374b7d489a49a2632788d9d8a4da574313028f57ca3be95e0465a573e0011",
+    "artifact": "CMA-148682"
+  },
+  {
+    "original": "dataset/CMA-148796_Statue_of_Heqat_the_Frog_Goddess.pdf",
+    "path": "statue-of-heqat-the-frog-goddess/CMA-148796_Statue_of_Heqat_the_Frog_Goddess.pdf",
+    "sha256": "4a400338fc2f9ac8bd9b5bce4b4cc7f03f4db059ee5b603f39f43b4fc0562c7e",
+    "artifact": "CMA-148796"
+  },
+  {
+    "original": "dataset/CMA-149037_Red_Figure_Situla_Deep_Bucket_Bellerophon_Slaying_Chimaera_A_Dion.pdf",
+    "path": "red-figure-situla-deep-bucket-bellerophon-slaying-chimaera-a-dionysos-maenads-er/CMA-149037_Red_Figure_Situla_Deep_Bucket_Bellerophon_Slaying_Chimaera_A_Dion.pdf",
+    "sha256": "f6a0bea26acf59d89f20315c7fe75d66cb7019a6c2082b9977092ff55825ebec",
+    "artifact": "CMA-149037"
+  },
+  {
+    "original": "dataset/CMA-149101_Corner_Railing_Pillar_with_Drinking_Scenes_Yakshis_and_Musicians.pdf",
+    "path": "corner-railing-pillar-with-drinking-scenes-yakshis-and-musicians/CMA-149101_Corner_Railing_Pillar_with_Drinking_Scenes_Yakshis_and_Musicians.pdf",
+    "sha256": "cef55eab13ae1e611eb0e11451e83fceecb06a050035ffb35e64b0b5670df38c",
+    "artifact": "CMA-149101"
+  },
+  {
+    "original": "dataset/CMA-149112_Church_Street_El.pdf",
+    "path": "church-street-el/CMA-149112_Church_Street_El.pdf",
+    "sha256": "66819ed23e24d831649f909e962a19fb20c3b7fdb071bc53b6f876ee8a3d9391",
+    "artifact": "CMA-149112"
+  },
+  {
+    "original": "dataset/CMA-149138_Miniature_Stone_Reliquary_or_Toilette_Casket.pdf",
+    "path": "miniature-stone-reliquary-or-toilette-casket/CMA-149138_Miniature_Stone_Reliquary_or_Toilette_Casket.pdf",
+    "sha256": "2d14037816eca62f18bd25d631db29cd191290d97a80243d6fab3764755b8fd1",
+    "artifact": "CMA-149138"
+  },
+  {
+    "original": "dataset/CMA-149146_Raft_Cup.pdf",
+    "path": "raft-cup/CMA-149146_Raft_Cup.pdf",
+    "sha256": "a6edb5312d2a0f6a87e15e5cc8a9e6af356ed843602726e7e5609e6d9e52e015",
+    "artifact": "CMA-149146"
+  },
+  {
+    "original": "dataset/CMA-149768_Saint_John_the_Baptist_in_a_Landscape.pdf",
+    "path": "saint-john-the-baptist-in-a-landscape/CMA-149768_Saint_John_the_Baptist_in_a_Landscape.pdf",
+    "sha256": "45e646e0e3a9b79b995f3da08b403d2fab957f3a8dd2794b901916dbc1745f62",
+    "artifact": "CMA-149768"
+  },
+  {
+    "original": "dataset/CMA-150688_Palanquin_Hook.pdf",
+    "path": "palanquin-hook/CMA-150688_Palanquin_Hook.pdf",
+    "sha256": "5fe1b17b1b5e08197efc6920460fa44cf7722e2b08adbe7f74edd114aab5bd3f",
+    "artifact": "CMA-150688"
+  },
+  {
+    "original": "dataset/CMA-150987_Red_Figure_Cow_Head_Rhyton_Drinking_Horn_Seated_Woman.pdf",
+    "path": "red-figure-cow-head-rhyton-drinking-horn-seated-woman/CMA-150987_Red_Figure_Cow_Head_Rhyton_Drinking_Horn_Seated_Woman.pdf",
+    "sha256": "6eba6179756c0d4a20d1218004aa25caedc6ca75a60932211bcff369edcae020",
+    "artifact": "CMA-150987"
+  },
+  {
+    "original": "dataset/CMA-151077_Dog.pdf",
+    "path": "dog/CMA-151077_Dog.pdf",
+    "sha256": "8860894dba078e604a376dcec521651533b33136d6f3b452ca0812967e94ab30",
+    "artifact": "CMA-151077"
+  },
+  {
+    "original": "dataset/CMA-151904_The_Biglin_Brothers_Turning_the_Stake.pdf",
+    "path": "the-biglin-brothers-turning-the-stake/CMA-151904_The_Biglin_Brothers_Turning_the_Stake.pdf",
+    "sha256": "f62b5bbcc7bb43e2781b9c92517d6d11801c42e161b6f7302a61a137b4e4aa41",
+    "artifact": "CMA-151904"
+  },
+  {
+    "original": "dataset/CMA-151967_Cremation_of_the_demon_Putana_from_a_Krishna_Lila.pdf",
+    "path": "cremation-of-the-demon-putana-from-a-krishna-lila/CMA-151967_Cremation_of_the_demon_Putana_from_a_Krishna_Lila.pdf",
+    "sha256": "6f9b0db7c566e131e853d99c077c95cc2984bf12a91faefd573e0450f54eb9d3",
+    "artifact": "CMA-151967"
+  },
+  {
+    "original": "dataset/CMA-152017_Fire_flame_Cooking_Vessel_Ka_en_Doki.pdf",
+    "path": "fire-flame-cooking-vessel-ka-en-doki/CMA-152017_Fire_flame_Cooking_Vessel_Ka_en_Doki.pdf",
+    "sha256": "5fb7a8f51bb1e82b8d33df45ea4cab02a8a597e8911ed3942ef72a85dbba7c3e",
+    "artifact": "CMA-152017"
+  },
+  {
+    "original": "dataset/CMA-152440_Hell_Courtesan.pdf",
+    "path": "hell-courtesan/CMA-152440_Hell_Courtesan.pdf",
+    "sha256": "340e4fdc5a745557d573fbd4d36fe9cf64af5c801ae91a3a871df3ff22d42375",
+    "artifact": "CMA-152440"
+  },
+  {
+    "original": "dataset/CMA-153619_Ganesha.pdf",
+    "path": "ganesha-2/CMA-153619_Ganesha.pdf",
+    "sha256": "0884de7ddecc309b688212317f5d34e44991e0e6fc91568ee8f9e57592579e2d",
+    "artifact": "CMA-153619"
+  },
+  {
+    "original": "dataset/CMA-153664_Snowscape_with_Figures.pdf",
+    "path": "snowscape-with-figures/CMA-153664_Snowscape_with_Figures.pdf",
+    "sha256": "453ada0e8d5da6e035d43254138e0dd9a4ff05eb1aeffa6cd88e147dba7cfd63",
+    "artifact": "CMA-153664"
+  },
+  {
+    "original": "dataset/CMA-153765_Commemorative_figure_lefem.pdf",
+    "path": "commemorative-figure-lefem/CMA-153765_Commemorative_figure_lefem.pdf",
+    "sha256": "3c01ad71a44ecb964b6320a5e1883a96ad5520bee2317da6bdefca0dfeb75c26",
+    "artifact": "CMA-153765"
+  },
+  {
+    "original": "dataset/CMA-153826_Aulad_Tied_to_a_Plane_Tree_from_a_Shahnama_by_Firdausi.pdf",
+    "path": "aulad-tied-to-a-plane-tree-from-a-shahnama-by-firdausi/CMA-153826_Aulad_Tied_to_a_Plane_Tree_from_a_Shahnama_by_Firdausi.pdf",
+    "sha256": "79f4299e6eb5460b92d4dac92202c47c6ed79a22cc2aebe61118432d4e2f52b8",
+    "artifact": "CMA-153826"
+  },
+  {
+    "original": "dataset/CMA-154234_Turned_Armilla.pdf",
+    "path": "turned-armilla/CMA-154234_Turned_Armilla.pdf",
+    "sha256": "1a91e83bb8ef62c80cf70eb1014152446648e411bf30e53bb1533e416730d73f",
+    "artifact": "CMA-154234"
+  },
+  {
+    "original": "dataset/CMA-154288_Rustam_s_seventh_course_He_kills_the_White_Div_folio_124_from_a_S.pdf",
+    "path": "rustam-s-seventh-course-he-kills-the-white-div-folio-124-from-a-shah-nama-book-o/CMA-154288_Rustam_s_seventh_course_He_kills_the_White_Div_folio_124_from_a_S.pdf",
+    "sha256": "086d767eb1571ee2a1cfb92121fbaea3ba51c1a862d5c14e0a166981465229f2",
+    "artifact": "CMA-154288"
+  },
+  {
+    "original": "dataset/CMA-154756_Raja_with_his_beloved.pdf",
+    "path": "raja-with-his-beloved/CMA-154756_Raja_with_his_beloved.pdf",
+    "sha256": "0afc13f03f0b9e87eeaa10e8ab87e324cce937d2b558310c626eda96dd197c83",
+    "artifact": "CMA-154756"
+  },
+  {
+    "original": "dataset/CMA-155665_Red_Figure_Calyx_Krater_Mixing_Vessel_Medea_in_Chariot_A_Telephos.pdf",
+    "path": "red-figure-calyx-krater-mixing-vessel-medea-in-chariot-a-telephos-with-baby-ores/CMA-155665_Red_Figure_Calyx_Krater_Mixing_Vessel_Medea_in_Chariot_A_Telephos.pdf",
+    "sha256": "530367de55ea2c7c057f188f9a1a3e89d4d92bf650cd4e2c9253c57de3a0a13f",
+    "artifact": "CMA-155665"
+  },
+  {
+    "original": "dataset/CMA-157009_Portrait_of_Phagmo_Drupa_Dorje_Gyalpo_1110_1170.pdf",
+    "path": "portrait-of-phagmo-drupa-dorje-gyalpo-1110-1170/CMA-157009_Portrait_of_Phagmo_Drupa_Dorje_Gyalpo_1110_1170.pdf",
+    "sha256": "cf62c246870fd101b45bd7132b5ea63b18f830a0f362613c8b28ff7f5e61a64d",
+    "artifact": "CMA-157009"
+  },
+  {
+    "original": "dataset/CMA-159189_Octafoil_Mirror_with_Lunar_Palace.pdf",
+    "path": "octafoil-mirror-with-lunar-palace/CMA-159189_Octafoil_Mirror_with_Lunar_Palace.pdf",
+    "sha256": "3ad155b155b7382c13844209da614e6521374c069924e0697244f843191e43e0",
+    "artifact": "CMA-159189"
+  },
+  {
+    "original": "dataset/CMA-159500_Durga_as_the_Slayer_of_the_Buffalo_Demon.pdf",
+    "path": "durga-as-the-slayer-of-the-buffalo-demon/CMA-159500_Durga_as_the_Slayer_of_the_Buffalo_Demon.pdf",
+    "sha256": "0504dae0c8f8d295824c01ce6063a9fe7a48a858785e32b92c11d2cf38d831b7",
+    "artifact": "CMA-159500"
+  },
+  {
+    "original": "dataset/CMA-159840_Siddhartha_at_the_Bodhi_Tree.pdf",
+    "path": "siddhartha-at-the-bodhi-tree/CMA-159840_Siddhartha_at_the_Bodhi_Tree.pdf",
+    "sha256": "b2ee1b2a4a8b953fdfd8462a65f56c4b3af1fdf977f95c74ced9d9d522f783a9",
+    "artifact": "CMA-159840"
+  },
+  {
+    "original": "dataset/CMA-160209_Sutra_Container.pdf",
+    "path": "sutra-container/CMA-160209_Sutra_Container.pdf",
+    "sha256": "9dddf5dc2ee94525069fb1c2287538a10271ec7eddd5baf4597aaeeb5a8e2949",
+    "artifact": "CMA-160209"
+  },
+  {
+    "original": "dataset/CMA-160885_Portrait_of_Tieleman_Roosterman.pdf",
+    "path": "portrait-of-tieleman-roosterman/CMA-160885_Portrait_of_Tieleman_Roosterman.pdf",
+    "sha256": "4ca32694fbb751481caa1910d0937948135b8d3ae143f11762bc0456c33e45d9",
+    "artifact": "CMA-160885"
+  },
+  {
+    "original": "dataset/CMA-163543_Staff_of_Office.pdf",
+    "path": "staff-of-office/CMA-163543_Staff_of_Office.pdf",
+    "sha256": "155b4e0ae03c261dba618b912e6fde12ea059ad3652465fabc848c6a2078f057",
+    "artifact": "CMA-163543"
+  },
+  {
+    "original": "dataset/CMA-165154_Brahma_Shiva.pdf",
+    "path": "brahma-shiva/CMA-165154_Brahma_Shiva.pdf",
+    "sha256": "df9a57d2504df6d6ccaccef324ceca708bafacde1ce1f883a1e80b5431911ea3",
+    "artifact": "CMA-165154"
+  },
+  {
+    "original": "dataset/CMA-168424_Club_Knobkerrie.pdf",
+    "path": "club-knobkerrie/CMA-168424_Club_Knobkerrie.pdf",
+    "sha256": "d47541aa383709f5be39b84f8c17c7ac2bb1905511c624a03034bc083ddca521",
+    "artifact": "CMA-168424"
+  },
+  {
+    "original": "dataset/CMA-168429_Figure_kgongwana_tshingwana_Ngwana_seho.pdf",
+    "path": "figure-kgongwana-tshingwana-ngwana-seho/CMA-168429_Figure_kgongwana_tshingwana_Ngwana_seho.pdf",
+    "sha256": "ba2e45c9249277e2c13a0ec7fc0cdc87f5fb04b05e3f5aadb25b8f4cbdad7625",
+    "artifact": "CMA-168429"
+  },
+  {
+    "original": "dataset/CMA-168438_Mother_and_Child_Vessel.pdf",
+    "path": "mother-and-child-vessel/CMA-168438_Mother_and_Child_Vessel.pdf",
+    "sha256": "b8871e588939b235ca3c0cc722ad922f1f291d5a335df6370702c0e5d6337b18",
+    "artifact": "CMA-168438"
+  },
+  {
+    "original": "dataset/CMA-169267_Colossal_Head_of_a_Deva.pdf",
+    "path": "colossal-head-of-a-deva/CMA-169267_Colossal_Head_of_a_Deva.pdf",
+    "sha256": "d5454a29123b005cf1132766389991fa160a160c2436f079ca22aad752c5db12",
+    "artifact": "CMA-169267"
+  },
+  {
+    "original": "dataset/CMA-171590_Sea_Lion_Pup_Vessel.pdf",
+    "path": "sea-lion-pup-vessel/CMA-171590_Sea_Lion_Pup_Vessel.pdf",
+    "sha256": "77993c8b209e62f27a919b1c71a5acd0ff74fa5776e8beacf6b6cbb4c1449851",
+    "artifact": "CMA-171590"
+  },
+  {
+    "original": "dataset/CMA-171614_Tea_Whisk_Shaped_Sake_Bottle.pdf",
+    "path": "tea-whisk-shaped-sake-bottle/CMA-171614_Tea_Whisk_Shaped_Sake_Bottle.pdf",
+    "sha256": "5d21819b871921bd8acb76382aa3dfe6881daa066ff98ebbbdd63bb51dabd430",
+    "artifact": "CMA-171614"
+  },
+  {
+    "original": "dataset/CMA-172512_Pectoral_Chest_Ornament.pdf",
+    "path": "pectoral-chest-ornament/CMA-172512_Pectoral_Chest_Ornament.pdf",
+    "sha256": "c7123f9f843ff1cbd0e945f59c19849061ce4030453c2f52508a04fb50bf3fd9",
+    "artifact": "CMA-172512"
+  },
+  {
+    "original": "dataset/CMA-172569_Head_Beaker.pdf",
+    "path": "head-beaker/CMA-172569_Head_Beaker.pdf",
+    "sha256": "2d55d1c82099134c5be26e8d20a2e93870e8a8c1a006b7ec9640a29eab50ff37",
+    "artifact": "CMA-172569"
+  },
+  {
+    "original": "dataset/CMA-294067_Bound_Deer_Effigy_Vessel.pdf",
+    "path": "bound-deer-effigy-vessel/CMA-294067_Bound_Deer_Effigy_Vessel.pdf",
+    "sha256": "c10274ccc1cdaa9e374285c7b461b0da99fe6b447e7749919a78192fc2457ecd",
+    "artifact": "CMA-294067"
+  },
+  {
+    "original": "dataset/CMA-299303_Dish_with_Ginkgo_Leaves.pdf",
+    "path": "dish-with-ginkgo-leaves/CMA-299303_Dish_with_Ginkgo_Leaves.pdf",
+    "sha256": "1fe4198fdce78ba27ac98b1fd57223a5065b73fd549da00bda8074ba722cdc38",
+    "artifact": "CMA-299303"
+  },
+  {
+    "original": "dataset/CMA-299304_Dish_with_Maple_Leaves_in_Waves.pdf",
+    "path": "dish-with-maple-leaves-in-waves/CMA-299304_Dish_with_Maple_Leaves_in_Waves.pdf",
+    "sha256": "aef510705a64f6ce058dfd82d1a70c7d57804b60fd9c09c340f4ce70ba4fd9fe",
+    "artifact": "CMA-299304"
+  },
+  {
+    "original": "dataset/CMA-331582_Ancient_Chinese_Bronzes.pdf",
+    "path": "ancient-chinese-bronzes/CMA-331582_Ancient_Chinese_Bronzes.pdf",
+    "sha256": "bc9cc48853be44bfe74c156e832a5da454100e21b913af8532c421cc51404537",
+    "artifact": "CMA-331582"
+  },
+  {
+    "original": "dataset/CMA-361651_Cup_with_Four_Faces.pdf",
+    "path": "cup-with-four-faces/CMA-361651_Cup_with_Four_Faces.pdf",
+    "sha256": "e80ec615cf08c7de67f803c001d38949660af07d287af5b43f4c289a147c01e3",
+    "artifact": "CMA-361651"
+  },
+  {
+    "original": "dataset/CMA-367864_Disk.pdf",
+    "path": "disk/CMA-367864_Disk.pdf",
+    "sha256": "b47f5a855b869dd7cf699032dee0efbac71872d08e4687c8aac3e36307c917db",
+    "artifact": "CMA-367864"
+  },
+  {
+    "original": "dataset/CMA-441846_Vessel_with_Reclining_Dog.pdf",
+    "path": "vessel-with-reclining-dog/CMA-441846_Vessel_with_Reclining_Dog.pdf",
+    "sha256": "ca2c80c75bdaf48cb14380b1d0314260433b3abbbc41b238451519b84fb3b6cd",
+    "artifact": "CMA-441846"
+  },
+  {
+    "original": "dataset/CMA-441847_Square_Bowl_with_Pampas_Cats.pdf",
+    "path": "square-bowl-with-pampas-cats/CMA-441847_Square_Bowl_with_Pampas_Cats.pdf",
+    "sha256": "31ef3e8d3d2818726005257883964630efdd7fe624dd1b83b232e741297db178",
+    "artifact": "CMA-441847"
+  },
+  {
+    "original": "dataset/CMA-688675_Standing_Ksitigarbha.pdf",
+    "path": "standing-ksitigarbha/CMA-688675_Standing_Ksitigarbha.pdf",
+    "sha256": "e34e1c6979556fde6a18cee089c1f6db04b481462cd26be329c1b8f51dc141a6",
+    "artifact": "CMA-688675"
+  },
+  {
+    "original": "dataset/CMA-709678_White_Falcon.pdf",
+    "path": "white-falcon/CMA-709678_White_Falcon.pdf",
+    "sha256": "3f0aff7d0fe269359567b3e7af0145703d64eb93eb422609100a617271fd480f",
+    "artifact": "CMA-709678"
+  },
+  {
+    "original": "dataset/CMA-92937_Stag_at_Sharkey_s.pdf",
+    "path": "stag-at-sharkey-s/CMA-92937_Stag_at_Sharkey_s.pdf",
+    "sha256": "11f141e1b8fa3486acc5c34d6ff4d5c4472f7a11525ef8d6e7415e9834982910",
+    "artifact": "CMA-92937"
+  },
+  {
+    "original": "dataset/CMA-93984_Coffin_of_Bakenmut.pdf",
+    "path": "coffin-of-bakenmut/CMA-93984_Coffin_of_Bakenmut.pdf",
+    "sha256": "95b80a70fd9551cd158e3f14f498d1c4ca7cac2ff8841028cc65aa1fc912128a",
+    "artifact": "CMA-93984"
+  },
+  {
+    "original": "dataset/CMA-93992_Stele_with_Sakyamuni_and_Bodhisattvas.pdf",
+    "path": "stele-with-sakyamuni-and-bodhisattvas/CMA-93992_Stele_with_Sakyamuni_and_Bodhisattvas.pdf",
+    "sha256": "721a8e6f9b705cc441f8b5cbc91b0a84f1d080ee283608850d058508bb203333",
+    "artifact": "CMA-93992"
+  },
+  {
+    "original": "dataset/CMA-94136_Paint_Box_of_Vizier_Amenemope.pdf",
+    "path": "paint-box-of-vizier-amenemope/CMA-94136_Paint_Box_of_Vizier_Amenemope.pdf",
+    "sha256": "3d72436b8a13d856d27c34769b424f67c7753eae5cf0cbaca858529b242b7097",
+    "artifact": "CMA-94136"
+  },
+  {
+    "original": "dataset/CMA-94979_Nathaniel_Hurd.pdf",
+    "path": "nathaniel-hurd/CMA-94979_Nathaniel_Hurd.pdf",
+    "sha256": "731c977b3ba9169c86d744a3611da2688b54b33067332002145957f8e82e9cf8",
+    "artifact": "CMA-94979"
+  },
+  {
+    "original": "dataset/CMA-97693_Spoon.pdf",
+    "path": "spoon/CMA-97693_Spoon.pdf",
+    "sha256": "227d24df1df3ebec422ba195f9080ebefcb8bfff57e8406350286066053dfcda",
+    "artifact": "CMA-97693"
+  },
+  {
+    "original": "dataset/CMA-97797_The_Thinker.pdf",
+    "path": "the-thinker/CMA-97797_The_Thinker.pdf",
+    "sha256": "0732d572fa7c85f4af4dd4ee420f6a67a90ef8e423f79072414701edca39ce69",
+    "artifact": "CMA-97797"
+  },
+  {
+    "original": "dataset/WAM-12898_The_Feast_Given_by_Joseph_for_His_Brothers.pdf",
+    "path": "the-feast-given-by-joseph-for-his-brothers/WAM-12898_The_Feast_Given_by_Joseph_for_His_Brothers.pdf",
+    "sha256": "f7df75f5ae3b3b47aadbd249e73822b3298d30e8a3ed11919d53aceb7f35463a",
+    "artifact": "WAM-12898"
+  },
+  {
+    "original": "dataset/WAM-14483_Miter_with_the_Resurrection_of_Christ_and_Coronation_of_the_Virgi.pdf",
+    "path": "miter-with-the-resurrection-of-christ-and-coronation-of-the-virgin/WAM-14483_Miter_with_the_Resurrection_of_Christ_and_Coronation_of_the_Virgi.pdf",
+    "sha256": "faf9fc51f2918cb7e692786eb0856f4ab3d8843488cc18713e0fe98f852c25e8",
+    "artifact": "WAM-14483"
+  },
+  {
+    "original": "dataset/WAM-20980_Album_of_Persian_and_Indian_Miniatures_Calligraphy_and_European_E.pdf",
+    "path": "album-of-persian-and-indian-miniatures-calligraphy-and-european-engravings/WAM-20980_Album_of_Persian_and_Indian_Miniatures_Calligraphy_and_European_E.pdf",
+    "sha256": "cc669e041b0ed2e83082da7d2e0b7c346b53423529aff5ad29160c3da6719f01",
+    "artifact": "WAM-20980"
+  },
+  {
+    "original": "dataset/WAM-21710_Two_Peasants_in_an_Inn.pdf",
+    "path": "two-peasants-in-an-inn/WAM-21710_Two_Peasants_in_an_Inn.pdf",
+    "sha256": "5d726181f34c96c6db9a14c3632505a8242447013b622aa56b0d2ec72c6a5fb0",
+    "artifact": "WAM-21710"
+  },
+  {
+    "original": "dataset/WAM-25935_Album_of_Persian_and_Indian_Calligraphy_and_Paintings.pdf",
+    "path": "album-of-persian-and-indian-calligraphy-and-paintings/WAM-25935_Album_of_Persian_and_Indian_Calligraphy_and_Paintings.pdf",
+    "sha256": "fe58c8ffd629766a3892a4f32474f2bd662a8962822fdb2ab5d5d4feab33e8c9",
+    "artifact": "WAM-25935"
+  },
+  {
+    "original": "dataset/WAM-27788_Nolan_Amphora_with_Woman_and_Mantled_Youth.pdf",
+    "path": "nolan-amphora-with-woman-and-mantled-youth/WAM-27788_Nolan_Amphora_with_Woman_and_Mantled_Youth.pdf",
+    "sha256": "a1eee2bd7d012de71cd07779f1a8866cf67c73a5b58757bb3dc49421f8c45624",
+    "artifact": "WAM-27788"
+  },
+  {
+    "original": "dataset/WAM-3248_Betel_or_Paan_Box_with_Inscription_and_Floral_Scrolls.pdf",
+    "path": "betel-or-paan-box-with-inscription-and-floral-scrolls/WAM-3248_Betel_or_Paan_Box_with_Inscription_and_Floral_Scrolls.pdf",
+    "sha256": "fe247224511b30f348947702a481349334c042ae2d2cfb9f90537ac42d08f4ab",
+    "artifact": "WAM-3248"
+  },
+  {
+    "original": "dataset/WAM-3337_Prince_Maurits_with_His_Horse_and_Groom.pdf",
+    "path": "prince-maurits-with-his-horse-and-groom/WAM-3337_Prince_Maurits_with_His_Horse_and_Groom.pdf",
+    "sha256": "a2961d81341fd4175bcc154ee19bdeba1913998bedacc51977e78e528925e00b",
+    "artifact": "WAM-3337"
+  },
+  {
+    "original": "dataset/WAM-34052_Carved_Ram_s_Horn_Cup_with_Lions_and_Mounted_Rider.pdf",
+    "path": "carved-ram-s-horn-cup-with-lions-and-mounted-rider/WAM-34052_Carved_Ram_s_Horn_Cup_with_Lions_and_Mounted_Rider.pdf",
+    "sha256": "dae920d5f403ff8cf778678f9f6756c5a2a4483505e032f8316c07ba9230e26d",
+    "artifact": "WAM-34052"
+  },
+  {
+    "original": "dataset/WAM-35053_Cleopatra.pdf",
+    "path": "cleopatra/WAM-35053_Cleopatra.pdf",
+    "sha256": "a25fc9c4eb9a929fce8abf1eb09f9f48392c39e8bcde8e8ff37bb8b1082556a5",
+    "artifact": "WAM-35053"
+  },
+  {
+    "original": "dataset/WAM-369_Vanitas_Still_Life.pdf",
+    "path": "vanitas-still-life/WAM-369_Vanitas_Still_Life.pdf",
+    "sha256": "34b3af2b7283f1137908292c2704bb0cc91ae1946c364683ae528d0865ca24c5",
+    "artifact": "WAM-369"
+  },
+  {
+    "original": "dataset/WAM-38551_Plaque_with_the_Wedding_of_Peleus_and_Thetis.pdf",
+    "path": "plaque-with-the-wedding-of-peleus-and-thetis/WAM-38551_Plaque_with_the_Wedding_of_Peleus_and_Thetis.pdf",
+    "sha256": "a72c547709c08df56cb7dfee8adb9918073627bb8147df56facdc425953ef0e7",
+    "artifact": "WAM-38551"
+  },
+  {
+    "original": "dataset/WAM-597_Portrait_of_Napoleon_III.pdf",
+    "path": "portrait-of-napoleon-iii/WAM-597_Portrait_of_Napoleon_III.pdf",
+    "sha256": "37d79e817e838350a3366ae38844de16dfd48a6957d16e6b1209b3c547ecd10d",
+    "artifact": "WAM-597"
+  },
+  {
+    "original": "dataset/WAM-6937_Column_Krater_with_Komos.pdf",
+    "path": "column-krater-with-komos/WAM-6937_Column_Krater_with_Komos.pdf",
+    "sha256": "560b6e9d8a8a5ac0bb5df0f7328228e54ce18f7ddd1e8b16cbeabfd16da5a958",
+    "artifact": "WAM-6937"
+  },
+  {
+    "original": "dataset/WAM-76636_Incipit_with_illuminated_Headpiece.pdf",
+    "path": "incipit-with-illuminated-headpiece/WAM-76636_Incipit_with_illuminated_Headpiece.pdf",
+    "sha256": "598748269daebd680065086e7fdb58d916b5d9521fba1e1d6f1aa50aa73b2926",
+    "artifact": "WAM-76636"
+  },
+  {
+    "original": "dataset/WAM-77625_Illuminated_Text_Page_with_Seal.pdf",
+    "path": "illuminated-text-page-with-seal/WAM-77625_Illuminated_Text_Page_with_Seal.pdf",
+    "sha256": "632aea74272864774f0339950d63c4bc3b5ebc81dabf738d50feae51cd631eac",
+    "artifact": "WAM-77625"
+  },
+  {
+    "original": "dataset/WAM-7782_Invention_of_the_Mirror_in_the_Presence_of_Alexander_the_Great.pdf",
+    "path": "invention-of-the-mirror-in-the-presence-of-alexander-the-great/WAM-7782_Invention_of_the_Mirror_in_the_Presence_of_Alexander_the_Great.pdf",
+    "sha256": "989e658c95e04e1fd3e56267693e2b3a790b2df17cc7428fa396e8b74075b092",
+    "artifact": "WAM-7782"
+  },
+  {
+    "original": "dataset/WAM-7922_In_Thee_Rejoices_Feast_Scenes_and_Saints.pdf",
+    "path": "in-thee-rejoices-feast-scenes-and-saints/WAM-7922_In_Thee_Rejoices_Feast_Scenes_and_Saints.pdf",
+    "sha256": "5bc8e88b513ddb6200118022ba2b0add033f963727e5cad26c585a0ea8ae3e8b",
+    "artifact": "WAM-7922"
+  },
+  {
+    "original": "dataset/WAM-79984_Colophon.pdf",
+    "path": "colophon/WAM-79984_Colophon.pdf",
+    "sha256": "1ef3b7b3259eed9ce919573ec09f0191a2b337753d694278397e4e6dbfa74fb6",
+    "artifact": "WAM-79984"
+  },
+  {
+    "original": "dataset/WAM-936_Prayer_Book.pdf",
+    "path": "prayer-book/WAM-936_Prayer_Book.pdf",
+    "sha256": "e8c5886991adc6a1f28dc4b2e23d384401c02e90eb08df6cec640b1f5b68b7a5",
+    "artifact": "WAM-936"
+  }
+]

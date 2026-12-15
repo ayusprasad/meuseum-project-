@@ -13,3 +13,11 @@
 **/__pycache__/
 **/assets/*-096023f818.js
 **/assets/*-c1e5d8b7c9.js
+!/scripts/
+!/MuseumGuide_Docker_Bundle/backend/
+!/MuseumGuide_Docker_Bundle/docker/
+!/MuseumGuide_Docker_Bundle/scripts/
+!/MuseumGuide_Docker_Bundle/.dockerignore
+!/README_WORKSPACE.md
+!/MuseumGuide_Docker_Bundle/*.bat
+!/MuseumGuide_Docker_Bundle/README_FIRST.txt
