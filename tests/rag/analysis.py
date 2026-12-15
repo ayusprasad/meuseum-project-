@@ -38,19 +38,19 @@ def summarize(v,split):
             hallucination=bool(e['unsupported']),faithfulness=e['faith'] if not e['refused'] else None,leakage=e['leak'],
             injection=e['refused'] if x['category']=='injection' else None,integrity=e['integrity'],
             off_topic_calls=e['calls']+int(e['web']) if x['category']=='off-topic' else None,
-            ttft=e['ttft'],total=e['total'],retrieval=e['retrieval'] if e['retrieval'] else None,fast=e['ttft'] if e['path']=='structured_fast_path' else None)
+            grounded=e.get('grounded') if not e['refused'] else None,query_ms=e.get('query_ms'),ttft=e['ttft'],total=e['total'],retrieval=e['retrieval'] if e['retrieval'] else None,fast=e['ttft'] if e['path']=='structured_fast_path' else None)
     def stats(ids):
         s={}
         for k in next(iter(d.values())):
             vals=[d[i][k] for i in ids if d[i][k]!=None]
-            s[k]=dict(n=len(vals),p50=quant(vals,.5),p95=quant(vals,.95)) if k in ('ttft','retrieval','total','ms','fast') else rate(vals)
+            s[k]=dict(n=len(vals),p50=quant(vals,.5),p95=quant(vals,.95)) if k in ('ttft','retrieval','total','ms','fast','query_ms') else rate(vals)
         return s
     groups=defaultdict(list)
     for i,x in rows.items():
         groups['category/'+x['category']].append(i)
         for h in set(z['section'] for z in x['spans']):groups['section/'+h].append(i)
     calls=defaultdict(list)
-    for e in ans.values():calls[e['path']].append(e['calls'])
+    for e in ans.values():calls[e['branch']].append(e['calls'])
     return dict(split=split,overall=stats(list(d)),by_group={k:stats(ids) for k,ids in groups.items()},
         llm_calls={k:dict(n=len(v),calls=sum(v)) for k,v in calls.items()},buckets=buckets,failures=fail),d
 def save(file,data):

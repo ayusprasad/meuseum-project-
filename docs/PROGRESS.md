@@ -85,3 +85,6 @@ Assigned 64 calibration issues before modifying runtime code. Forty involved gra
 
 ## RAG improvement phase 3
 Measure 212 retrieval cases and 229 calibration streams. Adopt verified field aliases, bounded section quotes and soft ordering. Keep CRAG cutoffs, encoders and generator. See docs/rag_experiments.md.
+
+## RAG improvement phase 4
+Freeze verified field and section routing and offline seed v2. Disposable upgrade, repeat, rollback and reapply preserved 200 IDs and dashboard records. Regression tests cover 58 calibration gains, version and hash integrity, dated exhibition isolation, prefix and candidate cap. Paired test and confirmation runs are next.

@@ -13,7 +13,7 @@ from backend.app.rag.crag import plan
 assert not config.LLM_BASE_URL
 version=sys.argv[1]
 db=sqlite3.connect('/state/museum.db');db.row_factory=sqlite3.Row
-storage.initialize(db)
+versions=storage.initialize(db)
 graphs=kg.load(db)
 docs={a:dict(title=n,details=json.loads(d)) for a,n,d in db.execute('select id,title,details from artifacts')}
 chunks=defaultdict(list)
@@ -22,6 +22,7 @@ spans=materialize_spans(db,chunks)
 for a,r in docs.items():
     chunks[a].insert(0,dict(section='details',page=1,text=r['title']+'. '+' '.join(f'{k}: {v}.' for k,v in r['details'].items())))
 m=LocalModels(config.DATA)
+storage.restore_indexes(db,m,config.DATA)
 query.prepare(m)
 pages={r['artifact']:r['pages'] for r in read('pages')}
 if not (OUT/'parents.json').exists():(OUT/'parents.json').write_text(json.dumps(chunks,ensure_ascii=False))
@@ -45,7 +46,7 @@ for split in sys.argv[2:]:
         trace=PipelineTrace(a)
         start=time.perf_counter()
         info,facts,direct=query.understand(q,graphs[a],docs[a]['title'])
-        assert not facts or kg.verify(db,a,1,facts)
+        assert not facts or kg.verify(db,a,versions[a],facts)
         result=plan(q,cs,query.Fusion(m,info,facts),a,trace)
         ordered=[cs.index(c) for _,c in result['ranked']]
         budget=config.BROAD_CONTEXT_BUDGET if is_broad(q) else config.CONTEXT_BUDGET

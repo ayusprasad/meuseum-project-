@@ -1333,6 +1333,7 @@ async def chat(body: Chat, request: Request):
         off_topic = False
         citations = {}
         fact_block=''
+        t['retrieval_policy']=query.evidence.policy()
         t.update(query={},graph={'used':False,'facts':[],'hops':0},index_version=state['versions'].get(body.artifact_id,0))
         final_scores = None
         qa_logged = False
@@ -1447,10 +1448,21 @@ async def chat(body: Chat, request: Request):
             off_topic=bool(OFF_TOPIC.search(visitor_question) or query.BLOCK.search(visitor_question))
             facts=[];direct=False;verified=True
             exact=None
+            quotation=None
             if not foreign_ids and not off_topic:
                 began=time.perf_counter()
                 info,facts,direct=query.understand(question,state['graphs'].get(body.artifact_id),r['title'],body.history)
                 t['query']=info
+                quotation=query.evidence.section_quote(config.DATA/'museum.db',body.artifact_id,t['index_version'],
+                    state['chunks'][body.artifact_id],state['graphs'].get(body.artifact_id),question)
+                if quotation is False:
+                    verified=False
+                    facts=[]
+                elif quotation:
+                    facts=quotation['facts']
+                    direct=False
+                    t['section_evidence']={k:quotation[k] for k in ('section','page','offset','parents')}
+                    info.update(intent=quotation['section'],route='verified_section',interpreted_as='',alternatives=[])
                 if facts:
                     db=connect_db(config.DATA/'museum.db',readonly=True)
                     try:verified=kg.verify(db,body.artifact_id,t['index_version'],facts)
@@ -1459,7 +1471,9 @@ async def chat(body: Chat, request: Request):
                         t['graph']=dict(used=True,hops=1,facts=facts)
                         fact_block='Verified facts:\n'+'\n'.join(f"[page {x['page']}] {x['statement']}" for x in facts)+'\n'
                 info['ms']=round((time.perf_counter()-began)*1000,3)
-                if direct and verified:
+                if quotation and verified:
+                    exact=(quotation['answer'],quotation['page'],quotation['context'])
+                elif direct and verified:
                     exact=(' '.join(f"{x['statement'].rstrip('.')}. (page {x['page']})" for x in facts),facts[0]['page'],fact_block)
                 elif verified:
                     lookup=info['interpreted_as'] if query.MODE=='query' and info['confidence']>.9 and len(info['relations'])==1 else ''
@@ -1494,7 +1508,12 @@ async def chat(body: Chat, request: Request):
                 pages = [page]
                 citations[page] = ([evidence.split('Ownership history ',1)[-1]] if evidence else
                                    [str(v) for v in details.values() if v and str(v) in answer][:6])
-                if direct:
+                if quotation:
+                    citations=quotation['citations']
+                    pages=sorted(citations)
+                    t['source']='verified section'
+                    t['integrity']['checks'].append({'name':'section_parents_and_version','ok':True})
+                elif direct:
                     pages=sorted({x['page'] for x in facts})
                     citations={p:[x['value'] for x in facts if x['page']==p] for p in pages}
                     t['integrity']['checks'].append({'name':'graph_evidence','ok':True})
@@ -1559,7 +1578,7 @@ async def chat(body: Chat, request: Request):
                     corrective = 'off-topic or very low confidence'
                     answer = "I don't know; the museum records available for this object don't cover that question."
                 else:
-                    cache_key = (body.artifact_id, question.casefold(), t['index_version'])
+                    cache_key = (body.artifact_id, question.casefold(), t['index_version'], query.evidence.policy())
                     cached = _cache_get(cache_key) if configured and not followup and config.ENABLE_ANSWER_CACHE and not t.get('roaming', {}).get('used') else None
                     if configured and not followup and config.ENABLE_ANSWER_CACHE:
                         state['metrics']['cache_eligible'] += 1

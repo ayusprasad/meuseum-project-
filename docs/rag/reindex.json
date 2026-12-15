@@ -1,0 +1,13 @@
+{
+ "build": 49.147,
+ "single": 0.2137,
+ "median": 0.222,
+ "initial": 0.1073,
+ "install": 0.2111,
+ "repeat": 0.0013,
+ "rollback": 0.1094,
+ "reapply": 0.1045,
+ "edges": 1472,
+ "chunks": 689,
+ "regressions": 58
+}

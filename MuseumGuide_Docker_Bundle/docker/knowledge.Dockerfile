@@ -10,6 +10,7 @@ COPY backend/app/knowledge/ backend/app/knowledge/
 COPY fixes/integrity.py backend/app/rag/integrity.py
 COPY docker/knowledge-manifest.json /app/knowledge-manifest.json
 RUN python -B -c "from backend.app.knowledge.storage import build_seed; build_seed()" && chmod 444 /opt/knowledge-seed.db
+RUN --network=none HF_HUB_OFFLINE=1 HF_HOME=/opt/museum/content/models python -B -c "from backend.app.knowledge.seed_v2 import build; build()"
 USER museum
 COPY backend/app/rag/query/ backend/app/rag/query/
 COPY fixes/main.py fixes/dashboard.py fixes/dashboard_semantics.py fixes/access.py backend/app/

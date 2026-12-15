@@ -3,6 +3,7 @@ import os,re,time,math,asyncio
 from collections import OrderedDict
 from rapidfuzz import process,fuzz
 from ... import kg
+from . import evidence
 from ..integrity import chunk_reference
 from ..retrieve import retrieve
 
@@ -45,7 +46,8 @@ def understand(question,graph,title,history=()):
     expand=MODE in ('both','query')
     if MODE=='query':graph=None
     items=kg.facts(graph)
-    q=kg.norm(question)
+    routed=evidence.field_question(question,graph) if expand else question
+    q=kg.norm(routed)
     entities=[]
     if graph is not None:
         for node,data in graph.nodes(data=True):
@@ -106,6 +108,8 @@ def understand(question,graph,title,history=()):
               variants=variants,interpreted_as=canonical if allowed and kg.norm(canonical)!=kg.norm(question) else '',
               alternatives=options,entities=entities[:3],normalized=q,clarify=clarify,
               ms=round(1000*(time.perf_counter()-start),3))
+    if routed!=question and direct:
+        info['route']='field_alias'
     return info,chosen,direct
 
 _proposals=OrderedDict()
@@ -173,5 +177,12 @@ class Fusion:
         logits=m.reranker.predict([(question,chunks[i]['text']) for i in top])
         results=[(1/(1+math.exp(-max(-40,min(40,float(s))))),chunks[i]) for i,s in zip(top,logits)]
         if trace is not None:trace.data['reranker_scores']=[dict(chunk_id=refs[i],score=s) for i,(s,_) in zip(top,results)]
+        # Order with a soft prior. The CRAG score and cutoffs still use raw model scores.
+        if evidence.enabled('SECTION_PRIOR'):
+            graph_ids={x['chunk_id'] for x in self.edges}
+            prior={id(chunks[i]):.10 if evidence.prior(question,chunks[i],refs[i] in graph_ids) else 0. for i in top}
+            if trace is not None:
+                trace.data['refinement']['section_boosts']={refs[i]:prior[id(chunks[i])] for i in top if prior[id(chunks[i])]}
+            return sorted(results,key=lambda pair:pair[0]+prior[id(pair[1])],reverse=True)
         return sorted(results,key=lambda pair:pair[0],reverse=True)
 

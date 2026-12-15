@@ -8,6 +8,10 @@ def enhanced(s):
     s=''.join(c for c in unicodedata.normalize('NFKD',s.casefold()) if not unicodedata.combining(c))
     ids=re.findall(r'\bc\.\s*\d{3,4}\b|\b\d+(?:\.\d+)+\s*(?:cm|mm|in)\b|\b\d+(?:\.\d+)+\b|\b\w+(?:-\w+)+\b',s)
     return terms(s)+[re.sub(r'\s+','',t) for t in ids]
+assert terms('1937.577')==['1937','577']
+assert '1937.577' in enhanced('1937.577') and '1937.577' not in enhanced('577')
+assert '577' in enhanced('1937.577')  # explicit parts channel
+assert {'12.5cm','c.1527','nelson-atkins'}<=set(enhanced('12.5 cm c. 1527 Nelson-Atkins'))
 def corpus(fn):
     corp={a:[Counter(fn(c['text'])) for c in cs] for a,cs in parents.items()}
     all_docs=sum(corp.values(),[])

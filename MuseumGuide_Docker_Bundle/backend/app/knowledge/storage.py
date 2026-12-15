@@ -44,6 +44,9 @@ def initialize(db):
                 db.execute(f'insert into main.{table} select * from seed.{table}')
             db.execute("insert into knowledge_control values(1,'')")
         db.execute('detach database seed')
+    if Path('/opt/rag-v2/manifest.json').is_file():
+        from .seed_v2 import activate
+        activate(db,Path(db.execute('pragma database_list').fetchone()[2]).parent)
     # Do not recompute summaries or facts for unchanged records after startup.
     versions={}
     for row in db.execute('select artifact_id,version from knowledge_state'):
