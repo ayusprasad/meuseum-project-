@@ -82,3 +82,6 @@ Froze 248 new cases, 210 prior cases and 100 confirmation cases using normalized
 
 ## RAG improvement phase 2
 Assigned 64 calibration issues before modifying runtime code. Forty involved grading, 21 compression, one generation and two scorer flags. Oracle parents produced three complete answers in eight attempts.
+
+## RAG improvement phase 3
+Measure 212 retrieval cases and 229 calibration streams. Adopt verified field aliases, bounded section quotes and soft ordering. Keep CRAG cutoffs, encoders and generator. See docs/rag_experiments.md.

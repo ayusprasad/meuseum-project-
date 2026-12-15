@@ -11,7 +11,7 @@ rng=random.Random(73193)
 db=sqlite3.connect('file:/state/museum.db?mode=ro',uri=True)
 records={a:(n,json.loads(d)) for a,n,d in db.execute('select id,title,details from artifacts order by id')}
 docs={};spans=collections.defaultdict(dict);sections=collections.defaultdict(list)
-for item in read('/app/knowledge-manifest.json') if False else json.loads(Path('/app/knowledge-manifest.json').read_text()):
+for item in json.loads(Path('/app/knowledge-manifest.json').read_text()):
     a=item['artifact']
     title,fields=records[a]
     pages=[]

@@ -30,7 +30,9 @@ with httpx.Client(timeout=60,trust_env=False) as client:
                 options=[j for j,s in enumerate(labels) if k in s and j and x['spans'][k]['text'] in normal(cs[j]['text'])]
                 if options:selected.add(min(options,key=lambda j:len(cs[j]['text'])))
             context='\n'.join(cs[j]['text'] for j in sorted(selected)) or ' '.join(x['gold'])
-        if source=='reverse':context='[page '.join(reversed(context.split('[page ')))
+        if source=='reverse':
+            parts=re.split(r'(?=\[page \d+\])',context)
+            context=parts[0]+' '.join(reversed(parts[1:]))
         body=dict(model='museum-guide:1.5b',stream=True,options=dict(temperature=t,num_ctx=2048,num_predict=100,seed=73193),
            messages=[dict(role='system',content=prompts[p]),dict(role='user',content='<museum_context>\n'+context+'\n</museum_context>\nQuestion: '+x['question'])])
         start=time.perf_counter();first=None;answer=''
