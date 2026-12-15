@@ -35,10 +35,10 @@ services:
       timeout: 10s
       retries: 30
   app:
-    image: museum-guide-app:local
+    image: museum-guide-knowledge:local
     build:
       context: .
-      dockerfile: docker/app.Dockerfile
+      dockerfile: docker/knowledge.Dockerfile
       args:
         GIT_COMMIT: ${GIT_COMMIT:-unknown}
         BUILD_DATE: ${BUILD_DATE:-unknown}
@@ -52,6 +52,14 @@ services:
       MYSQL_HOST: db
       AUTH_ENABLED: 'true'
       ENABLE_LOCAL_MODELS: 'true'
+      KNOWLEDGE_DIR: /knowledge
+      KNOWLEDGE_MODE: ${KNOWLEDGE_MODE:-both}
+      KNOWLEDGE_POLL: ${KNOWLEDGE_POLL:-3}
+      KNOWLEDGE_MAX_MB: ${KNOWLEDGE_MAX_MB:-32}
+      KNOWLEDGE_TIMEOUT: ${KNOWLEDGE_TIMEOUT:-25}
+      KNOWLEDGE_MAX_PAGES: ${KNOWLEDGE_MAX_PAGES:-100}
+      KNOWLEDGE_ZIP_MB: ${KNOWLEDGE_ZIP_MB:-48}
+      KNOWLEDGE_ZIP_RATIO: ${KNOWLEDGE_ZIP_RATIO:-120}
       SERVE_FRONTEND: 'true'
       STT_BACKEND: ${STT_BACKEND:-server}
       STT_MODEL: ${STT_MODEL:-tiny.en}
@@ -64,7 +72,13 @@ services:
       - '127.0.0.1:${HOST_PORT:-8000}:8000'
     volumes:
       - app_state:/state
-      - ../dataset:/opt/museum/records:ro
+      - '${KNOWLEDGE_DIR:-./knowledge}:/knowledge:ro'
+      - ./backend/app/knowledge:/app/backend/app/knowledge:ro
+      - ./backend/app/kg:/app/backend/app/kg:ro
+      - ./backend/app/rag/query:/app/backend/app/rag/query:ro
+      - ./fixes/dashboard_semantics.py:/app/backend/app/dashboard_semantics.py:ro
+      - ./fixes/dashboard.py:/app/backend/app/dashboard.py:ro
+      - ./fixes/generate.py:/app/backend/app/rag/generate.py:ro
       - ./fixes/main.py:/app/backend/app/main.py:ro
       - ./fixes/access.py:/app/backend/app/access.py:ro
       - ./fixes/util.py:/app/backend/app/qr/util.py:ro

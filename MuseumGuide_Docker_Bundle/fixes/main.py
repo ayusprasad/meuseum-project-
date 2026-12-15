@@ -781,7 +781,7 @@ def check_chain():
         stages[name] = {'status':'PASS' if ok else 'FAIL',
                         'ms':round((time.perf_counter()-start)*1000,2)}
         return value
-    ident = next((k for k,r in state['records'].items() if r.get('source')=='original'), None)
+    ident = next((k for k,r in state['records'].items() if r.get('source')=='original'), next(iter(state['records']),None))
     payload = stage('decode', lambda: decode_image(artifact_qr(config.PUBLIC_BASE_URL, ident)) if ident else None)
     found = stage('match', lambda: ident if ident and match(payload,state['index'])==ident else None)
     data = stage('artifact', lambda: catalogue_payload(state['records'][found]))
@@ -1746,6 +1746,7 @@ async def chat(body: Chat, request: Request):
             except OSError:
                 log.error('Could not persist pipeline trace')
             request_stats.reset(context_token)
+            state['chat_quiet_after']=time.monotonic()+.65
             state['chat_active'] = max(0, state['chat_active'] - 1)
 
         if disconnected:

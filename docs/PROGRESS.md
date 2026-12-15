@@ -59,3 +59,6 @@ Added deterministic intent routing, graph alias linking, diverse overview select
 
 ## Knowledge phase 6
 Integrated verification and versioned caching, original-question guards, trace fields, graph evidence and interpretation controls. Built and syntax-checked the served modules.
+
+## Knowledge phase 7
+Built the pinned Docker overlay, backed up both SQLite stores and verified the preview mount. Added protected archive and restore scripts. The disposable watcher survived SIGKILL and the Manager answer function found the new maker. Backup restore into blank volumes remains untested.

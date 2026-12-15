@@ -46,6 +46,13 @@ def read(raw,kind):
                 if f.flag_bits&1:fail('encrypted')
                 if f.file_size>RATIO*max(1,f.compress_size):fail('zip_ratio')
                 if 'vbaproject' in name or 'activex' in name:fail('macros')
+                if name.startswith('word/media/') and name.endswith(('.png','.jpg','.jpeg','.webp')):
+                    import zxingcpp
+                    from PIL import Image
+                    with Image.open(io.BytesIO(archive.read(f))) as im:
+                        if im.width*im.height>16000000:fail('image_limit')
+                        hits=zxingcpp.read_barcodes(im.convert('L'),formats=zxingcpp.BarcodeFormat.QRCode)
+                        qr.update(h.text.strip() for h in hits if h.text.strip())
                 if name.endswith(('.xml','.rels')):
                     xml=archive.read(f)
                     if b'macroenabled' in xml.lower():fail('macros')

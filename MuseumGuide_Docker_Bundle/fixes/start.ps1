@@ -24,6 +24,8 @@ if ($address -and $address -in [Net.Dns]::GetHostAddresses([Net.Dns]::GetHostNam
     $env:PUBLIC_BASE_URL = "http://127.0.0.1:$port"
     Write-Warning "Configured LAN address unavailable. Using local QR links on this computer."
 }
+$knowledgeRoot=if($env:KNOWLEDGE_DIR){$env:KNOWLEDGE_DIR}else{'./knowledge'}
+if(!(Test-Path -LiteralPath $knowledgeRoot -PathType Container)){throw 'Knowledge folder missing. Restore the source folder before starting.'}
 if ($ValidateOnly) {
     $app = (docker @options config --format json | ConvertFrom-Json).services.app
     if ($LASTEXITCODE -ne 0) { throw 'Invalid Compose configuration' }
@@ -31,5 +33,7 @@ if ($ValidateOnly) {
     $app.ports | Select-Object host_ip,published
 } else {
     docker @options up -d --wait --no-build --pull never
+    if($LASTEXITCODE){exit $LASTEXITCODE}
+    docker @options exec -T app python -c "import json,pathlib; f=pathlib.Path('/state/logs/knowledge.json'); d=json.loads(f.read_text()) if f.exists() else {}; print('Knowledge',d.get('status','warming'),len(d.get('documents',[])),'folders',d.get('errors',0),'errors')"
     exit $LASTEXITCODE
 }

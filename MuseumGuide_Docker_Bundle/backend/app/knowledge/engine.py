@@ -81,9 +81,13 @@ class Engine:
         (data/'logs').mkdir(exist_ok=True)
         self.log=data/'logs'/'knowledge.log'
         self.status=data/'logs'/'knowledge.json'
+        if self.status.exists():
+            with contextlib.suppress(ValueError, OSError, KeyError):
+                for entry in json.loads(self.status.read_text())['documents']:
+                    for a in entry['artifacts']:self.last[a]=entry.get('last_ingested') or time.time()
 
     def idle(self):
-        while self.state['chat_active'] and not self.state['stopping']:time.sleep(.1)
+        while (self.state['chat_active'] or time.monotonic()<self.state.get('chat_quiet_after',0)) and not self.state['stopping']:time.sleep(.08)
         if self.state['stopping']:raise InterruptedError()
 
     def inventory(self):
@@ -123,8 +127,8 @@ class Engine:
             folder,name=p.split('/',1)
             groups[folder][name]=files.get(p)
         with contextlib.closing(connect_db(self.db,readonly=True)) as db:
-            registry={k:(a,n,d,s,v) for k,a,n,d,s,v in db.execute('select * from knowledge_registry')}
-            active={a:(v,f,h) for a,v,f,h in db.execute('select * from knowledge_state')}
+            registry={k:(a,n,d,s,v) for k,a,n,d,s,v,_ in db.execute('select * from knowledge_registry')}
+            active={a:(v,f,h) for a,v,f,h,_ in db.execute('select * from knowledge_state')}
         seq=max((x[3] for x in registry.values()),default=0)
         used={};keep=set()
         # Existing owners have priority over a newly copied file regardless of directory order.
@@ -133,7 +137,8 @@ class Engine:
             if p in stamps:
                 payload=x['raw'].get('payload')
                 if payload:owners[normalize(payload)]=p
-        for folder,items in sorted(groups.items(),key=lambda pair:pair[0] not in {v[1] for v in active.values()}):
+        existing={v[1] for v in active.values()}
+        for folder,items in sorted(groups.items(),key=lambda pair:(pair[0] not in existing,pair[0])):
             prefix=folder+'/'
             report={'folder':folder,'status':'ready','files':[],'unattributed':0,'artifacts':[]}
             reports.append(report)
@@ -165,6 +170,9 @@ class Engine:
                             aliases=opt.get('aliases',[])+meta.get('aliases',[]),fields=fields,chunks=chunks,
                             file=name,number=no,seq=order,version=version+1,payload=payload,key=key)
                 if not primary:raise ValueError('missing_qr')
+                for p,old in previous.items():
+                    if p.startswith(prefix) and old['raw'].get('payload') and p in files and not files[p]['raw'].get('payload') and not meta.get('files',{}).get(p.split('/',1)[1],{}).get('qr'):
+                        raise ValueError('invalid_qr')
                 linked=associate(primary,sources,meta)
                 report.update(artifacts=list(primary),unattributed=len(linked['shared'])+len(linked['ambiguous']),
                               attribution={k:len(v) for k,v in linked.items()})
@@ -172,7 +180,7 @@ class Engine:
                 for ident,row in primary.items():
                     x=items[row['file']]
                     parts=[(k,n,pg,t) for k in (ident,'shared') for n,pg,t in linked[k]]
-                    sig=digest(json.dumps([x['sha'],meta,parts,folder],sort_keys=True)) if parts or meta or active.get(ident,(0,folder))[1]!=folder else x['sha']
+                    sig=digest(json.dumps([x['sha'],meta,parts],sort_keys=True)) if parts or meta else x['sha']
                     if active.get(ident)==(row['version']-1,folder,sig) and command!='rebuild':continue
                     self.idle()
                     chunks=list(row['chunks'])
@@ -205,7 +213,7 @@ class Engine:
                 for p in list(files):
                     if p.startswith(prefix):files.pop(p)
                 old={p:x for p,x in previous.items() if p.startswith(prefix)}
-                if reason!='missing_qr' or errors.keys() & {prefix+n for n in items} or any(p in stamps and x['raw'].get('payload') for p,x in old.items()):
+                if reason!='missing_qr' or any(p in stamps and x['raw'].get('payload') for p,x in old.items()):
                     files.update(old)
                     keep.update(a for a,v in active.items() if v[1]==folder)
             for n,x in items.items():
@@ -247,9 +255,11 @@ class Engine:
                      nodes=sum(len(st['graphs'][a]) for a in ids if a in st['graphs']),
                      edges=sum(st['graphs'][a].number_of_edges() for a in ids if a in st['graphs']),
                      index_version=max((st['versions'].get(a,0) for a in ids),default=0),
-                     last_ingested=max((self.last.get(a,0) for a in ids),default=0))
+                     last_ingested=max((self.last.setdefault(a,time.time()) for a in ids),default=0))
         self.report={'status':'ready','documents':reports,'checked':time.time(),'errors':sum(r['status']!='ready' for r in reports)}
-        self.status.write_text(json.dumps(self.report))
+        partial=self.status.with_suffix('.tmp')
+        partial.write_text(json.dumps(self.report))
+        partial.replace(self.status)
         with self.log.open('a') as f:f.write(f"{time.time():.0f} changed={len(changes)} retired={len(removed)} errors={self.report['errors']}\n")
 
     def command(self,request=None):
@@ -268,7 +278,11 @@ class Engine:
         observer=None
         for cls in ([PollingObserver] if Path('/.dockerenv').exists() else [Observer,PollingObserver]):
             try:
-                observer=cls(timeout=POLL)
+                # Use lstat so directory symlinks are never followed by the poller.
+                if cls is PollingObserver:
+                    from watchdog.observers.polling import PollingObserverVFS
+                    observer=PollingObserverVFS(stat=os.lstat,listdir=os.scandir,polling_interval=POLL)
+                else:observer=cls(timeout=POLL)
                 observer.schedule(handler,str(self.root),recursive=True)
                 observer.start();break
             except OSError:observer=None
@@ -283,7 +297,7 @@ class Engine:
                     if self.stamps!=stamps or command:
                         self.report['status']='processing'
                         result=await loop.run_in_executor(pool,self.prepare,stamps,command)
-                        while self.state['chat_active']:await asyncio.sleep(.1)
+                        while self.state['chat_active'] or time.monotonic()<self.state.get('chat_quiet_after',0):await asyncio.sleep(.08)
                         self.publish(result)
                         self.stamps=stamps
                     if self.pending:
