@@ -77,16 +77,15 @@ function useScanner(React, loadDecoder, request, navigate, onBackendState) {
     if (!task.stream) setPhase('matching')
     setStatus('Finding this artifact…')
     try {
-      const response=await request('/api/match',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({payload,source}),signal:task.abort.signal})
+      const response=await museumApi.scan(request,{payload,source},task.abort.signal)
       if (active.current!==task) return
       onBackendState?.(response.status<500)
       if (response.status===404 && task.stream) {
         setStatus(messages.UnknownQR)
         return
       }
-      if (!response.ok) return fail(task,response.status===404?'UnknownQR':response.status===409?'Pending':'Offline')
-      const record=await response.json()
+      if (!response.record) return fail(task,response.status===404?'UnknownQR':response.status===409?'Pending':'Offline')
+      const record=response.record
       if (active.current!==task) return
       if (!record.artifact_id) return fail(task,'UnknownQR')
       stop()
@@ -138,7 +137,7 @@ function useScanner(React, loadDecoder, request, navigate, onBackendState) {
       if (source==='camera'||file.size>8*1024*1024) return fail(task,'BadImage')
       const form=new FormData()
       form.append('file',file)
-      const response=await request('/api/decode-qr',{method:'POST',body:form,signal:task.abort.signal})
+      const response=await museumApi.decode(request,form,task.abort.signal)
       if (!response.ok) return fail(task,response.status>=500?'Offline':'BadImage')
       const result=await response.json()
       if (result.payload) return match(task,result.payload,source)
@@ -227,7 +226,7 @@ function useScanner(React, loadDecoder, request, navigate, onBackendState) {
     } catch {}
     async function ping(){
       let ok=false
-      try {ok=(await request('/api/health',{cache:'no-store',signal:controller.signal})).ok} catch {}
+      try {ok=(await museumApi.health(request,controller.signal)).ok} catch {}
       if (alive) {setOffline(!ok);timer=setTimeout(ping,ok?18000:3500)}
     }
     ping()

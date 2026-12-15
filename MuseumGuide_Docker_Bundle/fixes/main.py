@@ -1,5 +1,6 @@
 import asyncio, copy, gzip, hashlib, json, logging, os, re, sqlite3, threading, time, uuid
 from collections import OrderedDict, defaultdict, deque
+from functools import lru_cache
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -25,7 +26,7 @@ from .rag.integrity import pre_generation_gate
 from .qr.util import artifact_qr
 from fastapi.responses import RedirectResponse
 from .rag.spans import materialize_spans
-from .rag.structured import record_answer, transcript
+from .rag.structured import record_answer, transcript, pages_for
 from .rag.trace import PipelineTrace, append_trace, find_trace
 from .rag.web_fallback import OFF_TOPIC, init_registry, web_runtime_config
 from .qa_logging import QALogger, build_qa_record
@@ -398,6 +399,7 @@ async def guard_and_headers(request: Request, call_next):
         and not response.headers.get('content-encoding')
         and 'text/event-stream' not in ctype
         and not ctype.startswith('image/')
+        and not ctype.startswith('application/pdf')
     ):
         body = b''
         async for chunk in response.body_iterator:
@@ -678,6 +680,159 @@ async def match_qr(body: Match, request: Request):
         raise HTTPException(404, 'QR code not found in the museum records')
     _record_scan(ident, request, body.source)
     return {'artifact_id': ident}
+
+
+class Document(BaseModel):
+    pdf: str | None
+    title: str
+    pages: list[int]
+    view_url: str | None
+
+
+class ArtifactPayload(BaseModel):
+    id: str
+    artifact_id: str
+    artifact_no: str
+    name: str
+    image_url: str
+    qr_url: str
+    details: dict
+    summary: str
+    two_line_summary: str
+    suggested_questions: list[str]
+    documents: list[Document]
+    warmed: bool
+    source: str
+    uploaded_at: float | None
+    confidence: str | float | None
+    pdf_url: str | None
+    transcript_url: str | None
+
+
+def source_pdf(record):
+    # Only accept a basename stored on this published record. An uploaded
+    # record cannot borrow an original catalogue file or another upload.
+    filename = record.get('pdf') or ''
+    if not filename.lower().endswith('.pdf') or any(c in filename for c in ('/', '\\', '..', '\x00')):
+        return None
+    if not filename.startswith(record['id'] + '_') and filename != record['id'] + '.pdf':
+        return None
+    roots = [config.DATA / 'documents']
+    if record.get('source') == 'original':
+        roots.append(Path('/opt/museum/records'))
+    for root in roots:
+        file = root / filename
+        if file.is_file() and not file.is_symlink() and file.resolve().parent == root.resolve():
+            return file
+    return None
+
+
+def catalogue_payload(r, warmed=False):
+    ident = r['id']
+    pdf = source_pdf(r)
+    details = json.loads(r['details'])
+    pages = sorted({row['page'] for row in state['chunks'].get(ident, ())
+                    if row['artifact_id'] == ident and row['page'] > 0})
+    link = f'/api/artifacts/{ident}/pdf' if pdf else None
+    summary = r.get('summary') or ''
+    short = '\n'.join(re.split(r'(?<=[.!?])\s+(?=[A-Z])', summary.strip())[:2])
+    return ArtifactPayload(
+        id=ident, artifact_id=ident, artifact_no=str(details.get('Accession number') or ident),
+        name=r['title'], details=details, summary=summary, two_line_summary=short,
+        suggested_questions=[], image_url=f'/media/images/{ident}.webp',
+        qr_url=f'/media/qrs/{ident}.png?v=2', confidence=r.get('confidence'),
+        source=r.get('source', 'original'), uploaded_at=r.get('uploaded_at'),
+        pdf_url=link, transcript_url=(f'/media/documents/{ident}.txt' if not pdf and pages
+                                     and r.get('source')=='original' else None),
+        documents=[Document(pdf=pdf.name if pdf else None, title=r['title'], pages=pages, view_url=link)]
+                  if pdf or pages else [], warmed=warmed)
+
+
+@app.post('/api/scan', response_model=ArtifactPayload)
+async def scan(body: Match, request: Request):
+    matched = await match_qr(body, request)
+    return await artifact(matched['artifact_id'], request, via='scan')
+
+
+async def source_record(ident):
+    if not re.fullmatch(r'[A-Za-z0-9][-A-Za-z0-9]{0,99}', ident):
+        raise HTTPException(404, 'Artifact not found')
+    r = await _resolve_artifact(ident)
+    if not r:
+        raise HTTPException(404, 'Artifact not found')
+    return r
+
+
+@app.get('/api/artifacts/{ident}/pdf')
+async def record_pdf(ident: str):
+    file = source_pdf(await source_record(ident))
+    if not file:
+        raise HTTPException(404, 'PDF unavailable')
+    return FileResponse(file, media_type='application/pdf', filename=file.name,
+                        content_disposition_type='inline', headers={'Cache-Control':'private, no-store'})
+
+
+class SourcePage(BaseModel):
+    artifact_id: str
+    page: int
+    title: str
+    text: str
+    pdf_url: str | None
+
+
+@lru_cache(maxsize=96)
+def page_text(ident, page, pieces):
+    rows = [{'page':page, 'artifact_id':ident, 'text':s} for s in pieces]
+    return pages_for(ident, rows)[0][1][:48000]
+
+
+@app.get('/api/artifacts/{ident}/source', response_model=SourcePage)
+async def source_page(ident: str, page: int = Query(..., ge=1, le=10000)):
+    r = await source_record(ident)
+    pieces = [row['text'][:8000] for row in state['chunks'].get(ident, ())
+              if row['artifact_id']==ident and row['page']==page][:32]
+    if not pieces:
+        raise HTTPException(404, 'Page not in this record')
+    return SourcePage(artifact_id=ident, page=page, title=r['title'],
+                      text=page_text(ident,page,tuple(pieces)),
+                      pdf_url=f'/api/artifacts/{ident}/pdf' if source_pdf(r) else None)
+
+
+def check_chain():
+    stages = {}
+    def stage(name, fn):
+        start = time.perf_counter()
+        try:
+            value = fn()
+            ok = bool(value)
+        except Exception:
+            value, ok = None, False
+        stages[name] = {'status':'PASS' if ok else 'FAIL',
+                        'ms':round((time.perf_counter()-start)*1000,2)}
+        return value
+    ident = next((k for k,r in state['records'].items() if r.get('source')=='original'), None)
+    payload = stage('decode', lambda: decode_image(artifact_qr(config.PUBLIC_BASE_URL, ident)) if ident else None)
+    found = stage('match', lambda: ident if ident and match(payload,state['index'])==ident else None)
+    data = stage('artifact', lambda: catalogue_payload(state['records'][found]))
+    def retrieve():
+        page = data.documents[0].pages[0]
+        with connect_db(config.DATA/'museum.db', readonly=True) as db:
+            row = db.execute('SELECT text FROM chunks WHERE artifact_id=? AND page=? ORDER BY rowid LIMIT 1',
+                             (data.artifact_id,page)).fetchone()
+        return row and row[0] and any(x['artifact_id']==ident and x['page']==page and x['text']==row[0]
+                                       for x in state['chunks'][ident])
+    stage('retrieval',retrieve)
+    return {'status':'PASS' if all(v['status']=='PASS' for v in stages.values()) else 'FAIL', 'stages':stages}
+
+
+@app.get('/api/diagnostics')
+async def diagnostics():
+    # Only timing and pass/fail are public. Do not expose paths, prompts or credentials.
+    async with state.setdefault('chain_lock',asyncio.Lock()):
+        if time.monotonic() >= state.get('chain_expires',0):
+            state['chain_result'] = await asyncio.to_thread(check_chain)
+            state['chain_expires'] = time.monotonic()+10
+        return {'scan_to_chat':state['chain_result']}
 
 
 def _record_scan(ident, request, source):
@@ -1033,26 +1188,17 @@ async def decode(file: UploadFile = File(...)):
     return {'payload': payload}
 
 
-@app.get('/api/artifacts/{ident}')
+@app.get('/api/artifacts/{ident}', response_model=ArtifactPayload)
 async def artifact(ident: str, request: Request, via: str | None = Query(None)):
     if '\x00' in ident:
         raise HTTPException(400, 'Invalid artifact ID')
     r = await _resolve_artifact(ident)
     if not r:
         raise HTTPException(404, 'Artifact not found')
-    original = r.get('pdf') or ''
-    has_pdf = bool(original and Path(original).name == original and (config.DATA / 'documents' / original).is_file())
-    has_text = r.get('source') == 'original' and bool(state['chunks'].get(ident))
     if via != 'scan':
         _record_scan(ident, request, 'link')
-    return {
-        'id': ident, 'name': r['title'], 'details': json.loads(r['details']), 'summary': r['summary'],
-        'suggested_questions': [], 'image_url': f'/media/images/{ident}.webp',
-        'qr_url': f'/media/qrs/{ident}.png?v=2', 'confidence': r['confidence'],
-        'source': r.get('source', 'original'), 'uploaded_at': r.get('uploaded_at'),
-        'pdf_url': f'/media/documents/{original}' if has_pdf else None,
-        'transcript_url': f'/media/documents/{ident}.txt' if has_text and not has_pdf else None,
-    }
+    warming = await warm_artifact(ident)
+    return catalogue_payload(r, warmed=warming['status']=='already warm')
 
 
 @app.post('/api/artifacts/{ident}/warm', status_code=202)
@@ -1189,6 +1335,7 @@ async def chat(body: Chat, request: Request):
         pages = []
         cache_key = None
         off_topic = False
+        citations = {}
         final_scores = None
         qa_logged = False
 
@@ -1317,6 +1464,8 @@ async def chat(body: Chat, request: Request):
                 static_integrity()
                 answer, page, evidence = exact
                 pages = [page]
+                citations[page] = ([evidence.split('Ownership history ',1)[-1]] if evidence else
+                                   [str(v) for v in details.values() if v and str(v) in answer][:6])
                 yield status(original_branch, pages)
                 mark_first()
                 yield event('token', answer)
@@ -1384,6 +1533,7 @@ async def chat(body: Chat, request: Request):
                             t['original_provenance'] = cached['provenance']
                             answer = cached['answer']
                             context = cached['context']
+                            selected = cached['chunks']
                             pages = cached['pages']
                             final_scores = cached.get('scores')
                     else:
@@ -1478,6 +1628,10 @@ async def chat(body: Chat, request: Request):
                         else:
                             t['path'] = 'refusal_no_llm'
                             answer = "I can't verify the museum evidence for that answer. Please try another question."
+                if t['path'] in ('corrective_rag_local', 'cache_hit'):
+                    for ref in selected:
+                        if ref['artifact_id']==body.artifact_id and ref['page'] in pages:
+                            citations.setdefault(ref['page'],[]).append(ref['text'][:2000])
                 mark_first()
                 yield event('token', answer)
                 yield event('sources', pages if t['path'] in ('corrective_rag_local', 'cache_hit') else [])
@@ -1562,7 +1716,9 @@ async def chat(body: Chat, request: Request):
             job = state['scoring'].submit(body.session_id or t['request_id'], lambda: score_answer(config.DATA / 'museum.db', body.artifact_id, visitor_question, answer, snapshot, prefix, fields, snapshot.get('refusal_reason'), reranker))
         if config.DEBUG_TRACE:
             yield event('trace', {'request_id': t['request_id'], 'branch': original_branch, 'initial_branch': original_branch, 'corrective': corrective, 'llm_calls': stats['llm_calls'], 'usage': stats.get('usage'), 'ollama_timing': stats.get('native_timing'), 'fast_timings': stats.get('fast_timings', []), 'finish_reason': stats.get('finish_reason'), 'retrieval_ms': round(retrieval_ms, 2), 'gate_ms': t.get('gate_ms'), 'status_ms': stats.get('status_ms'), 'ttft_ms': stats.get('ttft_ms'), 'total_ms': round((time.perf_counter() - started) * 1000, 2), 'context_tokens': token_count(context), 'context': context, 'chunks': [{'page': chunk['page'], 'section': chunk.get('section', '')} for _, chunk in (result['ranked'] if result else [])], 'pipeline': trace.pipeline()})
-        yield event('done', {'request_id': t['request_id'], 'groundedness': check, 'pipeline': trace.pipeline(), **({'error': True} if error else {})})
+        yield event('done', {'request_id': t['request_id'], 'groundedness': check,
+                             'pipeline': {**trace.pipeline(), 'citations':citations},
+                             **({'error': True} if error else {})})
         if error:
             scores = {'status': 'unavailable', 'reason': 'Answer unavailable'}
         elif final_scores is not None:

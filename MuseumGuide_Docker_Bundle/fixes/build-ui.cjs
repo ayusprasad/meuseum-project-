@@ -8,6 +8,14 @@ const root = path.resolve(__dirname, '../../docker-image-source/frontend/dist')
 const out = path.join(__dirname, 'dist')
 const assets = fs.readdirSync(path.join(root, 'assets')).filter(f => f.endsWith('.js'))
 const files = new Map()
+const ts=require(path.resolve(__dirname,'../../github-source/app/mobile/node_modules/typescript'))
+const program=ts.createProgram([path.join(__dirname,'museum-api.ts')],{
+  module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022,types:[],strict:true,skipLibCheck:true
+})
+const diagnostics=ts.getPreEmitDiagnostics(program)
+if(diagnostics.length)throw Error(diagnostics.map(d=>ts.flattenDiagnosticMessageText(d.messageText,' ')).join('\n'))
+program.emit(undefined,(_,code)=>files.set('assets/museum-api.js',code))
+files.set('assets/sources.css',fs.readFileSync(path.join(__dirname,'sources.css'),'utf8'))
 // Reuse the shipped jsQR decoder without importing the DOM-only React entry in a worker.
 const decoder=fs.readFileSync(path.join(root,'assets',assets.find(n=>n.startsWith('jsQR-'))),'utf8')
 const core=decoder.slice(decoder.indexOf('var E0={exports:'),decoder.indexOf('var B0=E0.exports'))
@@ -27,6 +35,9 @@ for (const name of ['index.html', ...assets.map(f => 'assets/' + f)]) {
   }
   const edit = (before, after) => replace(before, null, after)
   const cut = (left, right) => replace(left, right, '')
+  if(name==='index.html') edit('</head>','<link rel="stylesheet" href="/assets/sources.css"></head>')
+  if(/^assets\/(ScanPage|ArtifactPage|ManagerPage)-/.test(name))
+    text='import {museumApi} from "./museum-api.js";\n'+text
   if (name.startsWith('assets/ScanPage-')) {
     const controller = fs.readFileSync(path.join(__dirname,'scan-controller.js'),'utf8')
     replace('const re=8*1024*1024,ae=2500;', 'e.jsxs("div",{className:"scan-layout"', controller + `
@@ -66,15 +77,46 @@ for (const name of ['index.html', ...assets.map(f => 'assets/' + f)]) {
     cut(',e.jsxs("form",{className:"scan-paste visitor-scan-paste"', ']}),e.jsxs("div",{className:"scan-bottom"')
   }
   if (name.startsWith('assets/ArtifactPage-')) {
+    text+='\n'+fs.readFileSync(path.join(__dirname,'source-panel.js'),'utf8')
+    replace('fetch("/api/artifacts/"+encodeURIComponent(i||"")', '.then(async C=>{pe(!0);', 'museumApi.artifact(i||"",je&&b===0,ie.signal)')
+    cut(',a.useEffect(()=>{if(!n)return;const s=new AbortController,m=window.setTimeout(()=>s.abort(),5e3)', ';function Ee(s,m,T)')
+    replace('await Se("/api/chat",', 'artifact_id:n.id,question:s,history:H', 'await museumApi.chat(Se,{')
+    edit('input_mode:m?"voice":"text"}),signal:ie.signal});if(!d.ok||!d.body)', 'input_mode:m?"voice":"text"},ie.signal);if(!d.ok||!d.body)')
+    edit('function nt({message:r})','function nt({message:r,artifactId})')
+    replace('!i&&((h=t.sources)', ']}),e.jsx(Fe,{urls:n})', '!i&&pageChips(artifactId,r)')
+    edit('e.jsx(nt,{message:s})', 'e.jsx(nt,{message:s,artifactId:n.id})')
+    edit('s.pages.map(ae=>e.jsxs("span",{children:["Found it on p.",ae]},ae))','pageChips(n.id,s)')
+    edit('!t||t.status==="unavailable"?e.jsxs(e.Fragment,{children:[e.jsx(qe,{message:r}),',
+         '!t||t.status==="unavailable"?e.jsxs(e.Fragment,{children:[e.jsx(qe,{message:r}),t?.status==="unavailable"&&pageChips(artifactId,r),')
     cut('function st(r){', 'function Fe({urls:r})')
     edit(',_e=st(n)', '')
     cut(',Q.length===0&&_e.length>0&&e.jsx("div",{className:"suggestions"', ',z.hint&&e.jsx(')
     cut(',!k&&e.jsxs("label",{className:"web-consent"', ',e.jsxs("form",{onSubmit')
     edit('allow_web:k?!1:se', 'allow_web:!1')
-    edit('n.pdf_url&&e.jsx("a",{className:"document-download"',
-         'n.transcript_url&&e.jsx("a",{className:"document-download",href:n.transcript_url,download:!0,children:"Download record transcript"}),n.pdf_url&&e.jsx("a",{className:"document-download"')
+    replace('n.pdf_url&&e.jsx("a",{className:"document-download"', ',e.jsx("div",{className:"eyebrow small",children:"THE STORY IN BRIEF"', 'e.jsx(SourceDocuments,{record:n}),n.transcript_url&&e.jsx("a",{className:"document-download",href:n.transcript_url,download:!0,children:"Download record transcript"})')
   }
   if (name.startsWith('assets/ManagerPage-')) {
+    edit('e.jsx("h1",{children:"Manager dashboard"})','e.jsx("h1",{children:"Manager dashboard"}),e.jsx(CheckPipeline,{})')
+    text+=`
+      function CheckPipeline(){
+        const [busy,setBusy]=i.useState(false),[message,setMessage]=i.useState("")
+        const task=i.useRef(null)
+        i.useEffect(()=>()=>task.current?.abort(),[])
+        async function check(){
+          if(busy)return
+          const c=task.current=new AbortController()
+          const timer=setTimeout(()=>c.abort(),12000)
+          setBusy(true)
+          try{
+            const report=await museumApi.check(c.signal)
+            setMessage(report.status+" · "+Object.entries(report.stages).map(([k,v])=>k+" "+v.status+" ("+v.ms+" ms)").join(" · "))
+          }catch{setMessage("Pipeline check unavailable. Try again.")}
+          finally{clearTimeout(timer);setBusy(false)}
+        }
+        return e.jsxs("div",{className:"pipeline-result",children:[
+          e.jsx("button",{type:"button",className:"page-chip",disabled:busy,onClick:check,children:busy?"Checking…":"Check pipeline"}),
+          e.jsx("div",{role:"status",children:message})]})
+      }`
     cut('Array.isArray(n.suggestions)&&n.suggestions.length', 'Array.isArray(n.table)&&n.table.length')
   }
   if (name.startsWith('assets/index-')) {
@@ -117,12 +159,13 @@ for (const name of ['index.html', ...assets.map(f => 'assets/' + f)]) {
 }
 const version = createHash('sha256').update([...files.values()].join('')).digest('hex').slice(0,10)
 function versioned(text) {
-  for (const asset of [...assets,'qr-worker.js']) text = text.replaceAll(asset, asset.slice(0,-3) + '-' + version + '.js')
-  return text
+  for (const asset of [...assets,'qr-worker.js','museum-api.js']) text = text.replaceAll(asset, asset.slice(0,-3) + '-' + version + '.js')
+  return text.replaceAll('sources.css','sources-'+version+'.css')
 }
 for (const [name,source] of files) {
   if (name.endsWith('.js')) execFileSync(process.execPath,['--input-type=module','--check'],{input:versioned(source)})
 }
+if(process.argv.includes('--check')){console.log('Checked',version);process.exit(0)}
 fs.cpSync(root,out,{recursive:true,filter:src=>!src.endsWith('.js')&&!src.endsWith('index.html')})
 // Write the entry point last so a refresh never references missing modules.
 for (const [name,source] of [...files].reverse()) fs.writeFileSync(path.join(out,versioned(name)),versioned(source))

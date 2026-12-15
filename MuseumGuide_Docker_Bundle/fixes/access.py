@@ -158,9 +158,10 @@ def _policy(path, method):
     if path == '/api/health/deep':
         return 'MANAGER'
     if path in ('/api/health', '/api/voice/config', '/api/stt', '/api/feedback',
-                '/api/match', '/api/artifacts', '/api/decode-qr', '/api/chat'):
+                '/api/match', '/api/scan', '/api/diagnostics', '/api/artifacts', '/api/decode-qr', '/api/chat'):
         return 'AUDIENCE'
-    if re.fullmatch(r'/api/artifacts/[^/]+(?:/warm)?', path):
+    if re.fullmatch(r'/api/artifacts/[^/]+(?:/warm)?', path) or (
+            method == 'GET' and re.fullmatch(r'/api/artifacts/[^/]+/(?:source|pdf)', path)):
         return 'AUDIENCE'
     return None
 
