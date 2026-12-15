@@ -96,8 +96,28 @@ for (const name of ['index.html', ...assets.map(f => 'assets/' + f)]) {
     replace('n.pdf_url&&e.jsx("a",{className:"document-download"', ',e.jsx("div",{className:"eyebrow small",children:"THE STORY IN BRIEF"', 'null')
   }
   if (name.startsWith('assets/ManagerPage-')) {
-    edit('e.jsx("h1",{children:"Manager dashboard"})','e.jsx("h1",{children:"Manager dashboard"}),e.jsx(CheckPipeline,{})')
+    edit('e.jsx("h1",{children:"Manager dashboard"})','e.jsx("h1",{children:"Manager dashboard"}),e.jsx(CheckPipeline,{}),e.jsx(Knowledge,{})')
     text+=`
+      function Knowledge(){
+        const [data,set]=i.useState({status:"Loading",documents:[]})
+        const [open,toggle]=i.useState(false)
+        async function refresh(post=false){
+          try{
+            const r=await k("/api/manager/knowledge"+(post?"/rescan":""),{method:post?"POST":"GET"})
+            if(!r.ok)throw Error()
+            const response=await r.json()
+            set(old=>({...old,...response}))
+          }catch{set(old=>({...old,status:"Unavailable"}))}
+        }
+        i.useEffect(()=>{refresh();if(open){const t=setInterval(()=>refresh(),5000);return()=>clearInterval(t)}},[open])
+        return e.jsxs("details",{className:"pipeline-result",onToggle:x=>toggle(x.currentTarget.open),children:[
+          e.jsx("summary",{children:"Knowledge · "+data.documents.length+" folders · "+data.status+(data.errors?" · "+data.errors+" need attention":"")}),
+          e.jsx("button",{className:"page-chip",onClick:()=>refresh(true),children:"Rescan now"}),
+          open&&e.jsx("div",{style:{maxHeight:"22rem",overflow:"auto"},children:data.documents.map(d=>
+            e.jsxs("details",{children:[e.jsx("summary",{children:d.folder+" · "+d.status+" · v"+d.index_version}),
+              e.jsx("p",{children:[d.error,d.artifacts.join(", "),d.chunks+" chunks",d.edges+" facts",d.unattributed+" unattributed"].filter(Boolean).join(" · ")}),
+              d.files.map(f=>e.jsx("div",{children:f.name+(f.error?" · "+f.error:"")+(f.flagged?" · instructions filtered":"")},f.name))]},d.folder))})]})
+      }
       function CheckPipeline(){
         const [busy,setBusy]=i.useState(false),[message,setMessage]=i.useState("")
         const task=i.useRef(null)

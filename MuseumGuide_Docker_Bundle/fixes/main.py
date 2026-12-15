@@ -10,7 +10,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
-from . import config
+from . import config, kg
+from .knowledge import storage
+from .knowledge.engine import Engine
 from . import access
 from . import management
 from . import dashboard
@@ -88,11 +90,14 @@ def _load_local_resources(records):
         try:
             from .rag.local_models import LocalModels
             models = LocalModels(config.DATA)
+            db=connect_db(config.DATA/'museum.db',readonly=True)
+            storage.restore_indexes(db,models,config.DATA)
+            db.close()
             stale = any(
                 ident not in models.manifest
                 or models.manifest[ident]['hash'] != r['hash']
                 or models.manifest[ident].get('details_hash') != hashlib.sha256(r['details'].encode()).hexdigest()
-                for ident, r in records.items()
+                for ident, r in records.items() if models.manifest.get(ident,{}).get('hash')!='managed'
             )
             if stale:
                 models = None
@@ -127,6 +132,7 @@ async def lifespan(app):
     db_path = config.DATA / 'museum.db'
     if not db_path.exists():
         raise RuntimeError('No museum database. Set DATASET_DIR and run python -m ingest first.')
+    versions, graphs, managed = {}, {}, {}
     records, chunks, spans = {}, defaultdict(list), {}
     index_error = None
     try:
@@ -136,9 +142,16 @@ async def lifespan(app):
             init_uploads(db, config.DATA)
             ensure_footprint(db, config.DATA, config.UPLOAD_DIR)
         db.row_factory = sqlite3.Row
+        versions=storage.initialize(db)
+        graphs=kg.load(db)
+        managed=dict(db.execute("select artifact_id,vector_path from knowledge_state where vector_path<>''"))
         records = {r['id']: dict(r) for r in with_db_retry(lambda: db.execute('SELECT * FROM artifacts WHERE '+PUBLIC_SQL).fetchall())}
         for row in with_db_retry(lambda: db.execute('SELECT * FROM chunks ORDER BY rowid').fetchall()):
             chunks[row['artifact_id']].append(dict(row))
+        for a,g in graphs.items():
+            if a in records:
+                summary,questions=kg.story(records[a]['title'],kg.facts(g))
+                records[a].update(summary=summary,questions=json.dumps(questions))
         spans = materialize_spans(db, chunks)
         init_registry(db)
         db.close()
@@ -174,6 +187,7 @@ async def lifespan(app):
     model_stage = 'unavailable' if index_error else ('warming' if config.ENABLE_LOCAL_MODELS else 'disabled')
     llm_stage = 'warming' if config.LLM_BASE_URL and config.LLM_MODEL else 'not_configured'
     state.update(
+        versions=versions, graphs=graphs, managed=managed,
         records=records, chunks=chunks, spans=spans, index=index, qr_urls=qr_urls,
         models=None, index_error=index_error,
         readiness={'database': 'ready' if database_ready else 'unavailable',
@@ -237,6 +251,8 @@ async def lifespan(app):
                 log.error(model_error)
             elif models is not None:
                 state['readiness']['models'] = state['readiness']['indexes'] = 'ready'
+                state['knowledge']=Engine(state,config.DATA,_remove_uploaded,_sync_knowledge)
+                state['knowledge_task']=asyncio.create_task(state['knowledge'].run())
                 if config.UPLOAD_ENABLED:
                     from ingest.watch import watch_forever
                     state['upload_task'] = asyncio.create_task(watch_forever(
@@ -278,6 +294,10 @@ async def lifespan(app):
         await warm_language_model()
     yield
     state['stopping'] = True
+    worker=state.get('knowledge_task')
+    if worker:
+        worker.cancel()
+        await asyncio.gather(worker,return_exceptions=True)
     for task_name in ('model_task', 'llm_warm_task'):
         task = state.get(task_name)
         if task and not task.done():
@@ -428,6 +448,11 @@ async def media_file(folder: str, filename: str, request: Request):
             raise HTTPException(404, 'Artifact not found')
         png = await asyncio.to_thread(artifact_qr, config.PUBLIC_BASE_URL, ident)
         return Response(png, media_type='image/png', headers={'Cache-Control': 'no-store'})
+    ident=filename.split('.')[0]
+    if ident in state.get('managed',{}):
+        image=config.DATA/state['managed'][ident]/'image.webp'
+        if image.is_file():return FileResponse(image,headers={'Cache-Control':'no-store'})
+    if ident not in state['records']:raise HTTPException(404,'Artifact not found')
     if filename.startswith('UPL-'):
         ident = filename.split('_')[0].split('.')[0]
         record = await _resolve_artifact(ident)
@@ -767,6 +792,31 @@ def check_chain():
                                        for x in state['chunks'][ident])
     stage('retrieval',retrieve)
     return {'status':'PASS' if all(v['status']=='PASS' for v in stages.values()) else 'FAIL', 'stages':stages}
+
+
+def _sync_knowledge(rows):
+    if config.MYSQL_ENABLED:
+        current={k:r for k,r in rows.items() if r}
+        if current:dashboard.sync_catalog(current)
+        for ident,r in rows.items():
+            if r is None:dashboard.remove_catalog(ident)
+
+
+@app.get('/api/manager/knowledge')
+async def knowledge_status(request:Request):
+    if not access.enabled():_require_local_admin(request)
+    engine=state.get('knowledge')
+    return engine.report if engine else {'status':'warming','documents':[]}
+
+
+@app.post('/api/manager/knowledge/rescan')
+async def knowledge_rescan(request:Request):
+    if not access.enabled():_require_local_admin(request)
+    engine=state.get('knowledge')
+    if not engine:raise HTTPException(503,'Knowledge is warming')
+    engine.command('rescan')
+    engine.wake.set()
+    return {'status':'queued'}
 
 
 @app.get('/api/diagnostics')

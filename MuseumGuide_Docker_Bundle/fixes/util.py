@@ -77,6 +77,7 @@ def decode_image(data: bytes):
 def match(payload, index):
     if not isinstance(payload, str) or '\x00' in payload:
         return None
+    if normalize(payload) in index:return index[normalize(payload)]
     cand = extract_artifact_candidate(payload)
     if cand:
         return index.get(normalize(cand))
