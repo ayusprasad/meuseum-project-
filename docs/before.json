@@ -1,0 +1,141 @@
+{
+  "/": {
+    "status": 200,
+    "headers": {
+      "permissions-policy": "camera=(self), microphone=(self)",
+      "content-security-policy": "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'",
+      "feature-policy": null,
+      "x-frame-options": "DENY",
+      "cross-origin-opener-policy": null,
+      "cross-origin-embedder-policy": null
+    },
+    "served": "98382c5d8543c21a9602e055a1d32af6f5efefb7398d16e9d47ca081212a7c66",
+    "disk": "98382c5d8543c21a9602e055a1d32af6f5efefb7398d16e9d47ca081212a7c66"
+  },
+  "/assets/index-EerCaxE5-c1e5d8b7c9.js": {
+    "status": 200,
+    "headers": {
+      "permissions-policy": "camera=(self), microphone=(self)",
+      "content-security-policy": null,
+      "feature-policy": null,
+      "x-frame-options": "DENY",
+      "cross-origin-opener-policy": null,
+      "cross-origin-embedder-policy": null
+    },
+    "served": "573ed2febdb90a925da0676d49f30ac6f88f8255bfc4b0de4594c96e8a504b68",
+    "disk": "573ed2febdb90a925da0676d49f30ac6f88f8255bfc4b0de4594c96e8a504b68"
+  },
+  "/assets/ScanPage-DTBGuWTa-c1e5d8b7c9.js": {
+    "status": 200,
+    "headers": {
+      "permissions-policy": "camera=(self), microphone=(self)",
+      "content-security-policy": null,
+      "feature-policy": null,
+      "x-frame-options": "DENY",
+      "cross-origin-opener-policy": null,
+      "cross-origin-embedder-policy": null
+    },
+    "served": "6ebb6bca8615c55398d6ca06fbbe34492548ce0367c81a204c5dbccd9f898a3f",
+    "disk": "6ebb6bca8615c55398d6ca06fbbe34492548ce0367c81a204c5dbccd9f898a3f"
+  },
+  "/api/health": {
+    "status": 200,
+    "headers": {
+      "permissions-policy": "camera=(self), microphone=(self)",
+      "content-security-policy": null,
+      "feature-policy": null,
+      "x-frame-options": "DENY",
+      "cross-origin-opener-policy": null,
+      "cross-origin-embedder-policy": null
+    }
+  },
+  "/api/auth/me": {
+    "status": 200,
+    "headers": {
+      "permissions-policy": "camera=(self), microphone=(self)",
+      "content-security-policy": null,
+      "feature-policy": null,
+      "x-frame-options": "DENY",
+      "cross-origin-opener-policy": null,
+      "cross-origin-embedder-policy": null
+    }
+  },
+  "fake": {
+    "version": "159.0.4402.55",
+    "console": [],
+    "initial": {
+      "label": "Scan QR code",
+      "calls": 0,
+      "policy": true
+    },
+    "after": {
+      "calls": 1,
+      "violations": [],
+      "errors": [],
+      "constraints": {
+        "audio": false,
+        "video": {
+          "facingMode": {
+            "ideal": "environment"
+          }
+        }
+      },
+      "videoWidth": 640,
+      "label": "Stop scanning",
+      "status": "Point the camera at an artifact QR code."
+    },
+    "hashCalls": 1
+  },
+  "deny": {
+    "version": "159.0.4402.55",
+    "console": [],
+    "initial": {
+      "label": "Scan QR code",
+      "calls": 0,
+      "policy": true
+    },
+    "after": {
+      "calls": 1,
+      "violations": [],
+      "errors": [
+        "NotAllowedError"
+      ],
+      "constraints": {
+        "audio": false,
+        "video": {
+          "facingMode": {
+            "ideal": "environment"
+          }
+        }
+      },
+      "videoWidth": 0,
+      "label": "Try again",
+      "status": null
+    }
+  },
+  "brave": {
+    "version": "159.0.8154.59",
+    "console": [],
+    "initial": {
+      "label": "Scan QR code",
+      "calls": 0,
+      "policy": true
+    },
+    "after": {
+      "calls": 1,
+      "violations": [],
+      "errors": [],
+      "constraints": {
+        "audio": false,
+        "video": {
+          "facingMode": {
+            "ideal": "environment"
+          }
+        }
+      },
+      "videoWidth": 640,
+      "label": "Stop scanning",
+      "status": "Point the camera at an artifact QR code."
+    }
+  }
+}

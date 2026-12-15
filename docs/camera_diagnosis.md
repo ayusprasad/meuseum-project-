@@ -1,0 +1,11 @@
+# Camera diagnosis, 15 December 2026
+
+## Before editing
+
+I tested the running Docker app on http://127.0.0.1:8000 using Playwright, Edge Chromium 159 and a fresh Brave 159 profile. Both used fake video. The permission denial run used a denied Edge context without the fake UI flag. See [raw observations and hashes](before.json) and the [initial screen](idle.png).
+
+* **H1 rejected on port 8000.** The document, index and scanner modules, health and identity endpoints returned 200 with camera and microphone restricted to self and X-Frame-Options DENY. Only HTML carried CSP. Its default, script and connection sources were self. Media allowed self and blob. Workers inherit script-src. No Feature-Policy, COOP or COEP was sent. There were no CSP events, policy warnings or console errors. Both browsers produced 640-pixel-wide video. The optional Caddy config proxies unchanged, with no running HTTPS or WAF profile. No WAF configuration was found. Those deployments are unverified. There is no evidence to justify relaxing CSP.
+* **H2 reproduced under denial.** One click produced NotAllowedError, zero video width, Try again and no status element. The failure handler cleared the status and the build explicitly omitted it on failure. This is a confirmed UI bug, not proof of the user's saved Brave permission.
+* **H3 rejected.** Version c1e5d8b7c9 matched disk byte for byte for HTML and both modules. The scan-controller.js SHA-256 was 40d694b56d25168b0142b2d01439333f11e0160a7d1a6dc2de82dc89a63356f5. The original editable React tree was not supplied.
+* **H4 partly confirmed.** A normal load started idle with zero calls and Scan QR code. A URL ending in #scan made one automatic call from the mount effect. All failures were collapsed into the same silent state. A blocked prompt through that link explains an apparent initial failure.
+* **H5 unresolved on physical hardware.** Windows device inventory reported no Camera or Image class device. Both fake-camera runs succeeded using ideal environment facing mode, audio off. An exact constraint was not used. A busy, missing or disabled webcam on the user's machine cannot be distinguished from the screenshot. No physical camera was opened.

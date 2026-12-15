@@ -1,0 +1,13 @@
+/*
+!/.gitignore
+!/docs/
+!/tests/
+!/doctor.ps1
+!/MuseumGuide_Docker_Bundle/
+/MuseumGuide_Docker_Bundle/*
+!/MuseumGuide_Docker_Bundle/compose.yaml
+!/MuseumGuide_Docker_Bundle/SHA256SUMS.txt
+!/MuseumGuide_Docker_Bundle/fixes/
+**/.env*
+**/node_modules/
+**/__pycache__/
