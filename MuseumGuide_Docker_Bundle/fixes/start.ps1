@@ -1,0 +1,35 @@
+param([switch]$ValidateOnly)
+$ErrorActionPreference = 'Stop'
+Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
+$options = @('compose', '--env-file', '.env.docker', '-p', 'museum_guide', '-f', 'compose.yaml')
+# Keep the configured LAN binding across VS Code restarts. Never choose a
+# different network automatically when the configured address disappears.
+$settings = @{}
+foreach ($line in Get-Content -LiteralPath '.env.docker') {
+    if ($line -match '^\s*(HOST_PORT|PUBLIC_BASE_URL)\s*=\s*(.+?)\s*$') {
+        $settings[$Matches[1]] = $Matches[2].Trim('"', "'")
+    }
+}
+$port = if ($env:HOST_PORT) { $env:HOST_PORT } elseif ($settings.HOST_PORT) { $settings.HOST_PORT } else { '8000' }
+$origin = if ($env:PUBLIC_BASE_URL) { $env:PUBLIC_BASE_URL } else { $settings.PUBLIC_BASE_URL }
+$address = $env:MUSEUM_LAN_IP
+if (-not $address -and $origin -match '^http://((?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)[0-9.]+):\d+/?$') {
+    $address = $Matches[1]
+}
+if ($address -and $address -in [Net.Dns]::GetHostAddresses([Net.Dns]::GetHostName()).IPAddressToString) {
+    $env:MUSEUM_LAN_IP = $address
+    $env:PUBLIC_BASE_URL = "http://${address}:$port"
+    $options += @('-f','compose.lan.yaml')
+} elseif ($address) {
+    $env:PUBLIC_BASE_URL = "http://127.0.0.1:$port"
+    Write-Warning "Configured LAN address unavailable. Using local QR links on this computer."
+}
+if ($ValidateOnly) {
+    $app = (docker @options config --format json | ConvertFrom-Json).services.app
+    if ($LASTEXITCODE -ne 0) { throw 'Invalid Compose configuration' }
+    $app.environment.PUBLIC_BASE_URL
+    $app.ports | Select-Object host_ip,published
+} else {
+    docker @options up -d --wait --no-build --pull never
+    exit $LASTEXITCODE
+}

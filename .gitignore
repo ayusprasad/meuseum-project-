@@ -11,3 +11,5 @@
 **/.env*
 **/node_modules/
 **/__pycache__/
+**/assets/*-096023f818.js
+**/assets/*-c1e5d8b7c9.js
