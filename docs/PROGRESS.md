@@ -50,3 +50,6 @@ Copied and SHA-verified all 200 PDFs after a dry run. Added stable QR registry s
 
 ## Knowledge phase 3
 Implemented the coalesced watcher, staged vector publication, parser limits, management panel and CLI. Integration awaits graph functions and the derived image. No live migration yet.
+
+## Knowledge phase 4
+Built the Docker graph seed and verified all 1472 edge spans on 200 records. Generated the 100-row review workbook as HTML. Semantic verdicts are pending.
