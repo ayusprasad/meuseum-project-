@@ -1,13 +1,12 @@
 // Same-origin client. The host app supplies its existing cookie/CSRF-aware request function.
 type Http = (url:string, init?:RequestInit) => Promise<Response>
-export interface DocumentRef {pdf:string|null; title:string; pages:number[]; view_url:string|null}
 export interface Artifact {
   id:string; artifact_id:string; artifact_no:string; name:string; image_url:string; qr_url:string
   details:Record<string,unknown>; summary:string; two_line_summary:string; suggested_questions:string[]
-  documents:DocumentRef[]; warmed:boolean; source:string; uploaded_at:number|null
-  confidence:string|number|null; pdf_url:string|null; transcript_url:string|null
+  warmed:boolean; source:string; uploaded_at:number|null
+  confidence:string|number|null
 }
-export interface SourcePage {artifact_id:string;page:number;title:string;text:string;pdf_url:string|null}
+export interface SourcePage {artifact_id:string;page:number;title:string;text:string}
 type Chat = {artifact_id:string; question:string; history?:{role:'user'|'assistant';text:string}[]
   session_id?:string; allow_web?:boolean; language?:string; input_mode?:string}
 type Report = {status:'PASS'|'FAIL';stages:Record<string,{status:'PASS'|'FAIL';ms:number}>}

@@ -93,7 +93,7 @@ for (const name of ['index.html', ...assets.map(f => 'assets/' + f)]) {
     cut(',Q.length===0&&_e.length>0&&e.jsx("div",{className:"suggestions"', ',z.hint&&e.jsx(')
     cut(',!k&&e.jsxs("label",{className:"web-consent"', ',e.jsxs("form",{onSubmit')
     edit('allow_web:k?!1:se', 'allow_web:!1')
-    replace('n.pdf_url&&e.jsx("a",{className:"document-download"', ',e.jsx("div",{className:"eyebrow small",children:"THE STORY IN BRIEF"', 'e.jsx(SourceDocuments,{record:n}),n.transcript_url&&e.jsx("a",{className:"document-download",href:n.transcript_url,download:!0,children:"Download record transcript"})')
+    replace('n.pdf_url&&e.jsx("a",{className:"document-download"', ',e.jsx("div",{className:"eyebrow small",children:"THE STORY IN BRIEF"', 'null')
   }
   if (name.startsWith('assets/ManagerPage-')) {
     edit('e.jsx("h1",{children:"Manager dashboard"})','e.jsx("h1",{children:"Manager dashboard"}),e.jsx(CheckPipeline,{})')

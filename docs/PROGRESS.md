@@ -41,3 +41,6 @@ Use PowerShell 7 from the workspace root. Run `./doctor.ps1`, `./tests/targeted.
 
 ## Knowledge phase 0
 Audited counts, sampled PDFs and froze a seeded 210-case suite. Baseline started on the original preview server. See knowledge_audit.md.
+
+## Knowledge phase 1
+Removed the public document block, download links, PDF route and file fields. Kept the story, chat and scoped page dialog. Reviewed mobile and desktop captures.

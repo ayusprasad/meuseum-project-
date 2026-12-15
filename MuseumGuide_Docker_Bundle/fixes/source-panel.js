@@ -1,17 +1,4 @@
 // Injected in the existing artifact module with its own JSX runtime and React.
-function SourceDocuments({record}) {
-  if(!record.documents?.length)return null
-  return e.jsxs("section",{className:"record-documents",children:[
-    e.jsx("h2",{children:"Source documents"}),
-    ...record.documents.map(doc=>e.jsxs("div",{children:[
-      e.jsx("strong",{children:doc.title}),
-      e.jsxs("div",{className:"page-links",children:[
-        ...doc.pages.map(page=>e.jsx(PageButton,{id:record.id,page},page)),
-        doc.view_url&&e.jsx("a",{href:doc.view_url,target:"_blank",rel:"noopener noreferrer",children:"Open source PDF ↗"})
-      ]})
-    ]},doc.pdf||doc.title))
-  ]})
-}
 function PageButton({id,page,passages=[]}) {
   const [visible,setVisible]=a.useState(false)
   return e.jsxs(e.Fragment,{children:[
@@ -61,6 +48,5 @@ function SourceDialog({id,page,passages,close}){
         e.jsxs("div",{children:[e.jsx("small",{children:"SOURCE   /   "+id+"   /   PAGE "+page}),e.jsx("h2",{children:data?.title||"Source"})]}),
         e.jsx("button",{type:"button",className:"page-chip",onClick:close,children:"Close"})]}),
       e.jsx("article",{children:failed?"This page is unavailable. Close and try again.":data?highlightText(data.text,passages):"Loading source…"}),
-      data?.pdf_url&&e.jsx("footer",{children:e.jsx("a",{href:data.pdf_url+"#page="+page,target:"_blank",rel:"noopener noreferrer",children:"Open original PDF · page "+page+" ↗"})})
     ]})
 }

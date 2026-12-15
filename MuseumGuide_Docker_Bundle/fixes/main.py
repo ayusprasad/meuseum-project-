@@ -420,24 +420,14 @@ async def guard_and_headers(request: Request, call_next):
 @app.get('/media/{folder}/{filename:path}')
 async def media_file(folder: str, filename: str, request: Request):
     rid = _req_id(request)
-    if folder not in ('images', 'qrs', 'uploads', 'documents') or not filename or '\x00' in filename or '/' in filename or '\\' in filename or '..' in filename:
-        return _error_json(400, 'invalid_media_path', 'Invalid media path', rid)
+    if folder not in ('images', 'qrs') or not re.fullmatch(r'[A-Za-z0-9-]+\.(?:webp|jpg|jpeg|png)', filename):
+        raise HTTPException(404, 'Media unavailable')
     if folder == 'qrs':
         ident = filename.removesuffix('.png')
         if not filename.endswith('.png') or not await _resolve_artifact(ident):
             raise HTTPException(404, 'Artifact not found')
         png = await asyncio.to_thread(artifact_qr, config.PUBLIC_BASE_URL, ident)
         return Response(png, media_type='image/png', headers={'Cache-Control': 'no-store'})
-    if folder == 'documents' and filename.endswith('.txt'):
-        ident = filename[:-4]
-        record = await _resolve_artifact(ident)
-        if not record or record.get('source') != 'original' or not re.fullmatch(r'[A-Za-z0-9-]+', ident):
-            raise HTTPException(404, 'Artifact not found')
-        data = transcript(ident, state['chunks'].get(ident, []))
-        if not data:
-            raise HTTPException(404, 'Transcript unavailable')
-        return Response(data, media_type='text/plain', headers={
-            'Content-Disposition': f'attachment; filename="{ident}.txt"', 'Cache-Control': 'no-store'})
     if filename.startswith('UPL-'):
         ident = filename.split('_')[0].split('.')[0]
         record = await _resolve_artifact(ident)
@@ -682,13 +672,6 @@ async def match_qr(body: Match, request: Request):
     return {'artifact_id': ident}
 
 
-class Document(BaseModel):
-    pdf: str | None
-    title: str
-    pages: list[int]
-    view_url: str | None
-
-
 class ArtifactPayload(BaseModel):
     id: str
     artifact_id: str
@@ -700,40 +683,15 @@ class ArtifactPayload(BaseModel):
     summary: str
     two_line_summary: str
     suggested_questions: list[str]
-    documents: list[Document]
     warmed: bool
     source: str
     uploaded_at: float | None
     confidence: str | float | None
-    pdf_url: str | None
-    transcript_url: str | None
-
-
-def source_pdf(record):
-    # Only accept a basename stored on this published record. An uploaded
-    # record cannot borrow an original catalogue file or another upload.
-    filename = record.get('pdf') or ''
-    if not filename.lower().endswith('.pdf') or any(c in filename for c in ('/', '\\', '..', '\x00')):
-        return None
-    if not filename.startswith(record['id'] + '_') and filename != record['id'] + '.pdf':
-        return None
-    roots = [config.DATA / 'documents']
-    if record.get('source') == 'original':
-        roots.append(Path('/opt/museum/records'))
-    for root in roots:
-        file = root / filename
-        if file.is_file() and not file.is_symlink() and file.resolve().parent == root.resolve():
-            return file
-    return None
 
 
 def catalogue_payload(r, warmed=False):
     ident = r['id']
-    pdf = source_pdf(r)
     details = json.loads(r['details'])
-    pages = sorted({row['page'] for row in state['chunks'].get(ident, ())
-                    if row['artifact_id'] == ident and row['page'] > 0})
-    link = f'/api/artifacts/{ident}/pdf' if pdf else None
     summary = r.get('summary') or ''
     short = '\n'.join(re.split(r'(?<=[.!?])\s+(?=[A-Z])', summary.strip())[:2])
     return ArtifactPayload(
@@ -742,10 +700,7 @@ def catalogue_payload(r, warmed=False):
         suggested_questions=[], image_url=f'/media/images/{ident}.webp',
         qr_url=f'/media/qrs/{ident}.png?v=2', confidence=r.get('confidence'),
         source=r.get('source', 'original'), uploaded_at=r.get('uploaded_at'),
-        pdf_url=link, transcript_url=(f'/media/documents/{ident}.txt' if not pdf and pages
-                                     and r.get('source')=='original' else None),
-        documents=[Document(pdf=pdf.name if pdf else None, title=r['title'], pages=pages, view_url=link)]
-                  if pdf or pages else [], warmed=warmed)
+        warmed=warmed)
 
 
 @app.post('/api/scan', response_model=ArtifactPayload)
@@ -763,21 +718,11 @@ async def source_record(ident):
     return r
 
 
-@app.get('/api/artifacts/{ident}/pdf')
-async def record_pdf(ident: str):
-    file = source_pdf(await source_record(ident))
-    if not file:
-        raise HTTPException(404, 'PDF unavailable')
-    return FileResponse(file, media_type='application/pdf', filename=file.name,
-                        content_disposition_type='inline', headers={'Cache-Control':'private, no-store'})
-
-
 class SourcePage(BaseModel):
     artifact_id: str
     page: int
     title: str
     text: str
-    pdf_url: str | None
 
 
 @lru_cache(maxsize=96)
@@ -794,8 +739,7 @@ async def source_page(ident: str, page: int = Query(..., ge=1, le=10000)):
     if not pieces:
         raise HTTPException(404, 'Page not in this record')
     return SourcePage(artifact_id=ident, page=page, title=r['title'],
-                      text=page_text(ident,page,tuple(pieces)),
-                      pdf_url=f'/api/artifacts/{ident}/pdf' if source_pdf(r) else None)
+                      text=page_text(ident,page,tuple(pieces)))
 
 
 def check_chain():
@@ -815,7 +759,7 @@ def check_chain():
     found = stage('match', lambda: ident if ident and match(payload,state['index'])==ident else None)
     data = stage('artifact', lambda: catalogue_payload(state['records'][found]))
     def retrieve():
-        page = data.documents[0].pages[0]
+        page = state['chunks'][data.artifact_id][0]['page']
         with connect_db(config.DATA/'museum.db', readonly=True) as db:
             row = db.execute('SELECT text FROM chunks WHERE artifact_id=? AND page=? ORDER BY rowid LIMIT 1',
                              (data.artifact_id,page)).fetchone()
