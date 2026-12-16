@@ -91,3 +91,6 @@ Freeze verified field and section routing and offline seed v2. Disposable upgrad
 
 ## RAG improvement phase 5
 Finish the one-time paired evaluation and keep the candidate on the preview. Held-out 166 to 225 of 229 correct, confirmation 49 to 95 of 100. Recall at one and MRR improved on both. Raw held-out unsupported flags rose from one to two despite exact PDF support. Median TTFT increased 13% on held-out, above 10%. No retuning or reruns. Baseline stays on the LAN with the Compose override disabled for all four features. Docker preview passed QR round trips, browser and staff checks, integrity tests and the 19 targeted tests. The local review page passed at widths 390 and 1330. See docs/rag_improvement_report.md and docs/rag_before_after.html. Tag rag-v2 identifies the evaluated candidate.
+
+## Isolation 0
+Audited 200 PDFs (84665887 bytes) with zero Windows recall flags, empty or duplicate files. Docker 29.10.1 runs two stacks at 8000 and 8001. Both and the visitor bridge on 8767 returned the verified 2007 ownership. No native service or port 5173. Tag isolation-baseline is the clean pre-edit rag-v2 commit. The interrupted draft was already bind-mounted after restart and is separately saved. Evaluate the immutable image for the clean baseline.
