@@ -18,6 +18,12 @@ elif cmd=='verify':
     assert n and chunks and lo>=1
     assert not scoped.missing(db)
     assert not scoped.unmapped(db)
+    for ident,version,path in db.execute('select artifact_id,version,vector_path from knowledge_state'):
+        scope=scoped.resolve(db,ident,version)
+        vector=config.DATA/path/'vectors.faiss' if path else config.DATA/'vectors'/(ident+'.faiss')
+        corpus=config.DATA/path/'bm25.json' if path else config.DATA/'vectors'/(ident+'.bm25.json')
+        assert scoped.load_index(vector).ntotal==len(scope.hashes),ident
+        assert json.loads(corpus.read_text())['hashes']==[h for _,_,h in scope.hashes],ident
     print(f'Graph evidence and model files verified. {n} records, {chunks} chunks, index_version {lo} to {hi}')
 else:
     print((config.DATA/'logs'/'knowledge.json').read_text())

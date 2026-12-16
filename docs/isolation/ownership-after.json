@@ -1,0 +1,41 @@
+{
+  "answer": "The Cleveland Museum of Art, Cleveland, OH (from 2007). (page 1)",
+  "scope": {
+    "artifact_id": "CMA-165154",
+    "document": "CMA-165154_Brahma_Shiva.pdf",
+    "doc_ids": [
+      "47231bfd8833cf1e9a1e719b"
+    ],
+    "index_version": 3,
+    "sha256": "df9a57d2504df6d6ccaccef324ceca708bafacde1ce1f883a1e80b5431911ea3",
+    "verified": true,
+    "sources": {
+      "1": {
+        "file": "CMA-165154_Brahma_Shiva.pdf",
+        "path": "brahma-shiva/CMA-165154_Brahma_Shiva.pdf",
+        "page": 1,
+        "doc_id": "47231bfd8833cf1e9a1e719b"
+      }
+    },
+    "chunks": [
+      {
+        "chunk_id": "207f96eb0b4c31de5a7143fcf4e7b2d8bc3258e26c73285dc1ff1182528a9a1a",
+        "artifact_id": "CMA-165154",
+        "file": "CMA-165154_Brahma_Shiva.pdf",
+        "path": "brahma-shiva/CMA-165154_Brahma_Shiva.pdf",
+        "page": 1,
+        "doc_id": "47231bfd8833cf1e9a1e719b"
+      },
+      {
+        "chunk_id": "0cd37ef479d0c2cff42877763f257d69b56ac3dc607fd392b8933fa0bba60b37",
+        "artifact_id": "CMA-165154",
+        "file": "CMA-165154_Brahma_Shiva.pdf",
+        "path": "brahma-shiva/CMA-165154_Brahma_Shiva.pdf",
+        "page": 1,
+        "doc_id": "47231bfd8833cf1e9a1e719b"
+      }
+    ]
+  },
+  "path": "structured_fast_path",
+  "calls": 0
+}

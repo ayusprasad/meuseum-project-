@@ -32,3 +32,5 @@ dist
 knowledge/
 !fixes/dist/
 !fixes/dist/**
+
+scan-status/

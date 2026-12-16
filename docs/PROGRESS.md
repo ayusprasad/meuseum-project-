@@ -100,3 +100,6 @@ Diagnosed the original image and completed 2600 offline retrieval probes with no
 
 ## Isolation 2
 Bind visitor retrieval to registry versions and file hashes. Server-selected FAISS/BM25, verified fact and parent gates, deny-only name and token checks, scoped sessions, offline-only responses and request-linked rejection logs. The offline disposable FastAPI negative suite passed including a forged hit and a note added in 2.12 s then removed. LAN remains on the frozen image pending validation. Frontend assembly will be committed with voice.
+
+## Isolation 3
+Verify the rebuilt per-artifact FAISS and SQLite partitions. Full watcher rebuild in disposable Docker state preserved all 200 identities and 889 BM25 and vector entries with zero coverage flags. Windows launch preflight and doctor check cloud availability and published index hashes. Bulk publication refreshes the token map once per batch.

@@ -26,6 +26,7 @@ if ($address -and $address -in [Net.Dns]::GetHostAddresses([Net.Dns]::GetHostNam
 }
 $knowledgeRoot=if($env:KNOWLEDGE_DIR){$env:KNOWLEDGE_DIR}else{'./knowledge'}
 if(!(Test-Path -LiteralPath $knowledgeRoot -PathType Container)){throw 'Knowledge folder missing. Restore the source folder before starting.'}
+& ./scripts/scan_placeholders.ps1 -KnowledgeRoot $knowledgeRoot
 if ($ValidateOnly) {
     $app = (docker @options config --format json | ConvertFrom-Json).services.app
     if ($LASTEXITCODE -ne 0) { throw 'Invalid Compose configuration' }

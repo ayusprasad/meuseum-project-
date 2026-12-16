@@ -25,3 +25,5 @@
 !/MuseumGuide_Docker_Bundle/BACKUP.bat
 !/MuseumGuide_Docker_Bundle/RESTORE.bat
 !/MuseumGuide_Docker_Bundle/README_FIRST.txt
+
+MuseumGuide_Docker_Bundle/scan-status/

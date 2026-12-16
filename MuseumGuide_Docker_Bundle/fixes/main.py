@@ -256,7 +256,7 @@ async def lifespan(app):
                 log.error(model_error)
             elif models is not None:
                 state['readiness']['models'] = state['readiness']['indexes'] = 'ready'
-                state['knowledge']=Engine(state,config.DATA,_remove_uploaded,_sync_knowledge)
+                state['knowledge']=Engine(state,config.DATA,lambda ident:_remove_uploaded(ident,refresh_guard=False),_sync_knowledge)
                 state['knowledge_task']=asyncio.create_task(state['knowledge'].run())
                 if config.UPLOAD_ENABLED:
                     from ingest.watch import watch_forever
@@ -917,9 +917,10 @@ async def _register_uploaded(ident: str, sync_mysql: bool = True):
         asyncio.create_task(catalog_update())
 
 
-def _remove_uploaded(ident):
+def _remove_uploaded(ident,refresh_guard=True):
     state['records'].pop(ident, None)
-    state['title_guard']=scope.Guard(state['records'],state['chunks'],state['graphs'])
+    # The watcher publishes a whole batch without yielding and rebuilds the guard once.
+    if refresh_guard:state['title_guard']=scope.Guard(state['records'],state['chunks'],state['graphs'])
     state['index'] = {key: value for key, value in state['index'].items() if value != ident}
     state['chunks'].pop(ident, None)
     for key in [k for k in state.get('spans', {}) if str(k).startswith(f'{ident}#') or any(s.get('artifact_id') == ident for s in (state['spans'][k] or []))]:
@@ -1290,7 +1291,9 @@ async def chat(body: Chat, request: Request):
 
     trace = PipelineTrace(body.artifact_id)
     trace.data['request_id'] = rid
-    trace.data['web'].update(provider='disabled', blocked_reason='artifact_only')
+    strict=os.getenv('STRICT_RECORD_ONLY','false').lower() in ('true','1')
+    if strict:body.allow_web=False
+    trace.data['web'].update(provider='disabled', blocked_reason='strict_record_only' if strict else 'artifact_only')
     if body.artifact_id not in state['records']:
         trace.data['path'] = 'refusal_no_llm'
         trace.data['integrity'] = {'passed': False, 'checks': [{'name': 'artifact_exists', 'ok': False}]}
@@ -1750,7 +1753,7 @@ async def chat(body: Chat, request: Request):
             t['path']='refusal_no_llm';t['refusal_reason']='unverified_source'
             t['integrity']={'passed':False,'checks':[dict(name='document_scope',ok=False)]}
             t['document_scope']={'verified':False};pages=[];citations={};facts=[];context=''
-            original_branch='INCORRECT';final_scores=None;check={'ok':False}
+            original_branch='INCORRECT';final_scores={'status':'unavailable','reason':'unverified_source'};check={'ok':False}
             answer="I can't verify this record right now. Please try again."
             mark_first()
             yield event('token',answer)
@@ -1827,7 +1830,7 @@ async def chat(body: Chat, request: Request):
             prefix = fact_block+artifact_prefix(r)
             fields = context if t['path'] == 'structured_fast_path' else chunks_context(details)
             reranker = state.get('scoring_relevance')
-            job = state['scoring'].submit(body.session_id or t['request_id'], lambda: score_answer(config.DATA / 'museum.db', body.artifact_id, visitor_question, answer, snapshot, prefix, fields, snapshot.get('refusal_reason'), reranker))
+            job = state['scoring'].submit((body.session_id or t['request_id'],body.artifact_id,t['index_version']), lambda: score_answer(config.DATA / 'museum.db', body.artifact_id, visitor_question, answer, snapshot, prefix, fields, snapshot.get('refusal_reason'), reranker))
         if config.DEBUG_TRACE:
             yield event('trace', {'request_id': t['request_id'], 'branch': original_branch, 'initial_branch': original_branch, 'corrective': corrective, 'llm_calls': stats['llm_calls'], 'usage': stats.get('usage'), 'ollama_timing': stats.get('native_timing'), 'fast_timings': stats.get('fast_timings', []), 'finish_reason': stats.get('finish_reason'), 'retrieval_ms': round(retrieval_ms, 2), 'gate_ms': t.get('gate_ms'), 'status_ms': stats.get('status_ms'), 'ttft_ms': stats.get('ttft_ms'), 'total_ms': round((time.perf_counter() - started) * 1000, 2), 'context_tokens': token_count(context), 'context': context, 'chunks': [{'page': chunk['page'], 'section': chunk.get('section', '')} for _, chunk in (result['ranked'] if result else [])], 'pipeline': trace.pipeline()})
         yield event('done', {'request_id': t['request_id'], 'groundedness': check,

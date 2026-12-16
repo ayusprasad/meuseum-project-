@@ -13,6 +13,38 @@ def coverage():
     with TestClient(main.app) as client,sqlite3.connect(config.DATA/'museum.db') as db:
         state=main.state
         model=state['models']
+        if '--rebuild' in sys.argv:
+            from backend.app.store import scoped
+            before=dict(state['versions'])
+            engine=state['knowledge']
+            start=time.monotonic()
+            engine.command('rebuild')
+            while not all(state['versions'].get(a,0)>v for a,v in before.items()):
+                time.sleep(.5)
+                if time.monotonic()-start>400 or engine.report.get('errors'):
+                    raise AssertionError((engine.report['status'],[d.get('error') for d in engine.report['documents'] if d.get('error')][:5]))
+            assert state['versions'].keys()==before.keys()
+            print('Watcher reindexed',len(before),'in',round(time.monotonic()-start,2),'seconds',flush=True)
+            for a in before:scoped.bind(config.DATA/'museum.db',state,a,state['versions'][a])
+            from backend.app.rag.query.scope import Guard
+            guard=state['title_guard']
+            cal=[json.loads(line) for line in Path('/gold/cal.jsonl').read_text().splitlines()]
+            print('Calibration redirects',[x['id'] for x in cal if x['gold'] and guard.foreign(x['question'],x['artifact'])])
+            import resource,faiss
+            elapsed=[]
+            for _ in range(5):
+                for a in sorted(before):
+                    index=model.indexes[a]
+                    vector=index.reconstruct(0).reshape(1,-1)
+                    t=time.perf_counter()
+                    scoped.search(index,vector,3)
+                    elapsed.append((time.perf_counter()-t)*1000)
+            print('FAISS',faiss.__version__,'SQLite',sqlite3.sqlite_version,'warm p95 ms',np.percentile(elapsed[200:],95),'peak KiB',resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+            reply=client.post('/api/chat',json={'artifact_id':'CMA-165154','question':'who owned it last'})
+            events={e.splitlines()[0][7:]:json.loads(e.splitlines()[1][6:]) for e in reply.text.strip().split('\n\n')}
+            p=events['done']['pipeline']
+            assert '2007' in events['token'] and p['integrity']['passed']
+            (out.parent/'ownership-after.json').write_text(json.dumps(dict(answer=events['token'],scope=p['document_scope'],path=p['path'],calls=p['llm_calls']),indent=2))
         rows=[];duplicates=defaultdict(set)
         for a,r in sorted(state['records'].items()):
             folder,version=db.execute('select folder,version from knowledge_state where artifact_id=?',(a,)).fetchone()
