@@ -94,3 +94,6 @@ Finish the one-time paired evaluation and keep the candidate on the preview. Hel
 
 ## Isolation 0
 Audited 200 PDFs (84665887 bytes) with zero Windows recall flags, empty or duplicate files. Docker 29.10.1 runs two stacks at 8000 and 8001. Both and the visitor bridge on 8767 returned the verified 2007 ownership. No native service or port 5173. Tag isolation-baseline is the clean pre-edit rag-v2 commit. The interrupted draft was already bind-mounted after restart and is separately saved. Evaluate the immutable image for the clean baseline.
+
+## Isolation 1
+Diagnosed the original image and completed 2600 offline retrieval probes with no foreign hits. Both file coverage and retrieved evidence were complete on the supplied collection. The isolated baseline response run uses the same frozen image. See docs/isolation_diagnosis.md.
