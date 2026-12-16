@@ -77,6 +77,13 @@ for (const name of ['index.html', ...assets.map(f => 'assets/' + f)]) {
     cut(',e.jsxs("form",{className:"scan-paste visitor-scan-paste"', ']}),e.jsxs("div",{className:"scan-bottom"')
   }
   if (name.startsWith('assets/ArtifactPage-')) {
+    replace('function Ge(r){','function Ze(',fs.readFileSync(path.join(__dirname,'voice.js'),'utf8')+'\n')
+    edit('e.jsxs("details",{className:"voice-settings"', 'e.jsx(VoicePanel,{mic:F,speaker:z,busy:M,draft:U}),e.jsxs("details",{className:"voice-settings"')
+    edit('!!(s.complete&&s.scores)','!!s.text')
+    edit('S.status==="ready"&&typeof S.faithfulness=="number"&&S.faithfulness>=72&&z.speak(b,Z)','!(typeof S?.faithfulness==="number"&&S.faithfulness<72)&&z.speak(b,Z)')
+    edit('ae||(_(ue=>ue.map','ae||(m&&he.current.readVoice&&Ce.current===b&&z.speak(b,Z),_(ue=>ue.map')
+    edit('A.current=!1,W.current=null,F.cleanup()', 'A.current=!1,W.current=null,Ce.current=null,F.cleanup()')
+    edit('y(!1),_(((ae=t.state)', 'y(!1),ee(""),g(!1),_(((ae=t.state)')
     text+='\n'+fs.readFileSync(path.join(__dirname,'source-panel.js'),'utf8')
     replace('fetch("/api/artifacts/"+encodeURIComponent(i||"")', '.then(async C=>{pe(!0);', 'museumApi.artifact(i||"",je&&b===0,ie.signal)')
     cut(',a.useEffect(()=>{if(!n)return;const s=new AbortController,m=window.setTimeout(()=>s.abort(),5e3)', ';function Ee(s,m,T)')
@@ -85,8 +92,14 @@ for (const name of ['index.html', ...assets.map(f => 'assets/' + f)]) {
     edit('s.role==="assistant"&&e.jsx(nt,{message:s})',
          's.role==="user"&&interpretation(Q[m+1]?.pipeline?.query,ye),s.role==="assistant"&&e.jsx(nt,{message:s})')
     edit('className:"check-body",children:[e.jsx("p",{children:"These automatic checks',
-         'className:"check-body",children:[r.pipeline?.graph?.used&&e.jsxs("section",{children:[e.jsx("strong",{children:"Graph facts used"}),...r.pipeline.graph.facts.map((f,j)=>e.jsx("p",{children:f.statement+" · p."+f.page},j))]}),e.jsx("p",{children:"These automatic checks')
+         'className:"check-body",children:[...(r.pipeline?.document_scope?.chunks||[]).map(c=>e.jsx("p",{children:c.file+" · p. "+c.page+" · "+c.chunk_id.slice(0,10)},c.chunk_id)),r.pipeline?.graph?.used&&e.jsxs("section",{children:[e.jsx("strong",{children:"Graph facts used"}),...r.pipeline.graph.facts.map((f,j)=>e.jsx("p",{children:f.statement+" · p."+f.page},j))]}),e.jsx("p",{children:"These automatic checks')
     text+='\nfunction interpretation(q,ask){if(!q?.interpreted_as&&!q?.alternatives?.length)return null;return e.jsxs("div",{className:"interpreted",children:[q.interpreted_as&&e.jsx("small",{children:"Understood as: "+q.interpreted_as}),...q.alternatives.map(v=>e.jsx("button",{type:"button",className:"page-chip",onClick:()=>ask(v),children:v},v))]})}'
+    edit('C&&m&&s===G.current&&(u(""),o(C))','C&&m&&s===G.current&&(C.id===i&&C.artifact_id===i?(u(""),o(C)):u("Scan this object again."))')
+    edit('!s||A.current||M||!n)return;', '!s||A.current||M||!n||n.id!==i)return;')
+    edit('sessionStorage.getItem("museum-session")', 'sessionStorage.getItem("museum-session:"+i)')
+    edit('sessionStorage.setItem("museum-session",K.current)', 'sessionStorage.setItem("museum-session:"+i,K.current)')
+    edit('session_id:K.current,allow_web:', 'session_id:(n.id+"-"+K.current).slice(0,96),allow_web:')
+    edit('_(((ae=t.state)==null?void 0:ae.uploadConversation)||[])','_((((ae=t.state)==null?void 0:ae.uploadConversation)||[]).filter(msg=>msg.pipeline?.document_scope?.artifact_id===i))')
     edit('function nt({message:r})','function nt({message:r,artifactId})')
     replace('!i&&((h=t.sources)', ']}),e.jsx(Fe,{urls:n})', '!i&&pageChips(artifactId,r)')
     edit('e.jsx(nt,{message:s})', 'e.jsx(nt,{message:s,artifactId:n.id})')

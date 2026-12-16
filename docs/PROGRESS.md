@@ -106,3 +106,6 @@ Verify the rebuilt per-artifact FAISS and SQLite partitions. Full watcher rebuil
 
 ## Isolation 4
 Verify zero foreign results in 2600 retrieval probes and 150 answers. Image smoke, 19 targeted security tests, guard tests, evidence corruption cases, replayable negative tests and one held-out run completed. Accuracy stays at 225/229. Two in-scope redirects and modest legacy positive recall are documented in ISOLATION.md. Added direct verified description excerpts after the Hurd browser test detected a false refusal.
+
+## Isolation 5
+Use local transcription and score-independent manual playback. Windows Edge and Brave with a synthetic mic passed server transcription, automatic submission, speech events, missing score behavior and the Test voice panel. Ten synthetic recordings had zero word errors. Physical mic and audible output remain manual checks. Served click-only QR camera and Hurd source highlights passed.

@@ -1,0 +1,84 @@
+{
+  "browser": "159.0.8154.59",
+  "port": 8001,
+  "device": "Windows SAPI file",
+  "runs": [
+    {
+      "stub": false,
+      "errors": [],
+      "calls": [
+        {
+          "artifact_id": "CMA-165154",
+          "question": "Who owned it last?"
+        }
+      ],
+      "voices": 9,
+      "mime": "audio/webm;codecs=opus",
+      "code": 200,
+      "transcript": "Who owned it last?",
+      "auto": 1,
+      "proof": {
+        "speech": [
+          {
+            "text": "The Cleveland Museum of Art, Cleveland, OH (from 2007).",
+            "voice": "Microsoft David - English (United States)",
+            "events": [
+              "start",
+              "end"
+            ]
+          },
+          {
+            "text": "The Cleveland Museum of Art, Cleveland, OH (from 2007).",
+            "voice": "Microsoft David - English (United States)",
+            "events": [
+              "start",
+              "end"
+            ]
+          }
+        ],
+        "audio": 1,
+        "camera": 0,
+        "recognition": 0
+      },
+      "panel": "Test voice\n\nLocal server transcription · Microphone permission granted\n\nRecord 3 seconds\n\nWho owned it last?\n\n9 local voices · Microsoft David - English (United States)\n\nPlay test sentenceStop test\n\nLast error · None"
+    },
+    {
+      "stub": true,
+      "errors": [],
+      "calls": [
+        {
+          "artifact_id": "CMA-165154",
+          "question": "Who owned it last?"
+        }
+      ],
+      "voices": 9,
+      "mime": "audio/webm;codecs=opus",
+      "code": 200,
+      "transcript": "Who owned it last?",
+      "auto": 1,
+      "proof": {
+        "speech": [
+          {
+            "text": "The Cleveland Museum of Art, Cleveland, OH (from 2007).",
+            "voice": "Microsoft David - English (United States)",
+            "events": [
+              "start",
+              "end"
+            ]
+          },
+          {
+            "text": "The Cleveland Museum of Art, Cleveland, OH (from 2007).",
+            "voice": "Microsoft David - English (United States)",
+            "events": [
+              "start",
+              "end"
+            ]
+          }
+        ],
+        "audio": 1,
+        "camera": 0,
+        "recognition": 0
+      }
+    }
+  ]
+}
