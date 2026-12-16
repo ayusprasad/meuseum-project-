@@ -27,3 +27,4 @@
 !/MuseumGuide_Docker_Bundle/README_FIRST.txt
 
 MuseumGuide_Docker_Bundle/scan-status/
+!/MuseumGuide_Docker_Bundle/docker/isolation-image.txt

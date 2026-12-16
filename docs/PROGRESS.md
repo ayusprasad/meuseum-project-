@@ -109,3 +109,6 @@ Verify zero foreign results in 2600 retrieval probes and 150 answers. Image smok
 
 ## Isolation 5
 Use local transcription and score-independent manual playback. Windows Edge and Brave with a synthetic mic passed server transcription, automatic submission, speech events, missing score behavior and the Test voice panel. Ten synthetic recordings had zero word errors. Physical mic and audible output remain manual checks. Served click-only QR camera and Hurd source highlights passed.
+
+## Isolation 6
+Ship the verified offline bundle and deploy both app containers. Both stacks use the same isolation image, with existing LAN tuning overrides retained. Both databases have verified pre-release SQLite snapshots. The original bundle is preserved in the local MuseumGuide-backup-20261216 folder. The 5116822016-byte local images.tar contains all six images. The copied archive matched the staged export and all 174 bundle checksums passed. PowerShell syntax and LAN and HTTPS Compose validation passed. Live scan and ownership checks passed on both loopback ports and the LAN IP. No fresh-machine installation, physical audio check, external QR site or restore into existing volumes was performed. The large archive, private env, databases and knowledge files remain outside Git.

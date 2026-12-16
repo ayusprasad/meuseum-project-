@@ -10,11 +10,18 @@ Open `MuseumGuide.code-workspace` in VS Code. Its Explorer shows every project f
 4. In the VS Code terminal run `./scripts/knowledge.ps1 status` or `./doctor.ps1` to check the service.
 5. See [folder rules](docs/KNOWLEDGE_FOLDERS.md), [the graph review](docs/kg_review.html) and [measured results](docs/eval_report.md).
 
-The app now uses `museum-guide-knowledge:local`, built from the supplied local base image with `docker/knowledge.Dockerfile`. The original archive is unchanged. First build needs internet for free pinned packages. Normal operation runs locally. The host source mount is read-only inside Docker. SQLite, the QR registry, graph and indexes stay on the application volume. Keep the source folder with your backup.
+The app now uses `museum-guide-knowledge:local`, built from the supplied local base image with `docker/knowledge.Dockerfile`. The refreshed images.tar contains the ready-to-run knowledge image and original base images. Only rebuilding dependencies from scratch needs internet. Normal operation runs locally. The host source mount is read-only inside Docker. SQLite, the QR registry, graph and indexes stay on the application volume. Keep the source folder with your backup.
 
 ## RAG pipeline
 
-**Release status** — [Local preview](http://127.0.0.1:8001) runs the v2 candidate. The running [LAN service](http://10.240.13.95:8000) was left on the baseline. The LAN Compose override defaults the four switches below to false on re-creation. The raw unsupported count and relative median latency missed the release criteria, even though all flagged values matched source text. The table describes the base Compose and preview defaults.
+**Isolation v1** covers the [local preview](http://127.0.0.1:8001) and [LAN app](http://10.240.13.95:8000). The LAN override keeps the four earlier tuning switches off. The preview defaults below remain on. Both enforce artifact isolation. See [scope checks](docs/ISOLATION.md), [coverage](docs/index_coverage_report.md), [storage](docs/vector_db_decision.md) and [voice](docs/VOICE.md).
+
+| Symptom | Action |
+|---|---|
+| Mic unavailable in Brave | Open [localhost](http://127.0.0.1:8000) or the trusted HTTPS profile. Click **Test voice**, grant mic access and try the 3-second recording. |
+| No voices | Install a Windows speech voice, restart Brave and play the test sentence. Check output and tab mute. |
+| OneDrive placeholder | Select **Always keep on this device**, wait for sync and rerun the start task or placeholder scan. Use a folder outside OneDrive if sync is unreliable. |
+| Incorrect QR or missing evidence | Check Manager → Knowledge, verify the PDF's embedded QR and review **How was this checked?**. The guide refuses unverified evidence. |
 
 See the [measured changes](docs/rag_improvement_report.md), [20 comparisons](docs/rag_before_after.html) and [pre-change audit](docs/rag_gap_analysis.md). Each QR resolves to one artifact. The app checks the stored version and evidence before using field answers or bounded section excerpts. Other questions use the existing expansion, local BGE and BM25 retrieval, reciprocal rank fusion, MiniLM reranking and CRAG. The Ollama model remains `museum-guide:1.5b`. The source lives in [query](MuseumGuide_Docker_Bundle/backend/app/rag/query), [knowledge](MuseumGuide_Docker_Bundle/backend/app/knowledge) and the [API](MuseumGuide_Docker_Bundle/fixes/main.py).
 
@@ -42,7 +49,7 @@ The [offline build](MuseumGuide_Docker_Bundle/docker/knowledge.Dockerfile) uses 
 
 | Folder | Contents | What runs from it |
 | --- | --- | --- |
-| `MuseumGuide_Docker_Bundle` | Docker Compose files, Windows run scripts, `.env.docker`, checksums and the 5 GB `images.tar` archive | The existing museum app on `http://127.0.0.1:8000`, MySQL and Ollama |
+| `MuseumGuide_Docker_Bundle` | Docker Compose files, Windows run scripts, `.env.docker`, checksums and the offline `images.tar` archive | The existing museum app on `http://127.0.0.1:8000`, MySQL and Ollama |
 | `github-source` | Git checkout of `ayusprasad/meuseum-project-`: visitor mobile source, exhibit catalogue, Cloudflare Worker and tests | The local visitor frontend and bridge on `http://127.0.0.1:8767` |
 | `github-source/integration` | Adapter code, its Compose file and local bearer-token file | Connects the GitHub visitor app to the existing Docker app without changing the bundle |
 | `docker-image-source` | A readable snapshot copied from the running `museum-guide-app:local` image: Python backend, ingestion, database helpers, built frontend, requirements and manifest | Reference copy only; edits here do not change a running container |

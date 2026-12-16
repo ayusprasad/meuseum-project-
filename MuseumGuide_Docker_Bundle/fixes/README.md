@@ -1,6 +1,6 @@
 # Museum Guide runtime fixes
 
-The main Docker Compose file mounts these Python modules and the built frontend read-only over the supplied image. Keep this directory with the bundle. The original image, database volumes, archive and extracted source snapshot remain separate.
+The knowledge Dockerfile packages these Python modules and the built frontend in the application image. The knowledge folder stays mounted read-only. Keep this directory with the bundle. The original image, database volumes, archive and extracted source snapshot remain separate.
 
 Use **Museum: Start Docker stack** in VS Code. The task uses the configured private LAN address if available and falls back to the local computer when that address is absent. On another network, set the intended private IPv4 address in `PUBLIC_BASE_URL` in the bundle's `.env.docker` before restarting with this task. Regenerate printed codes if their address changes. Camera access depends on the browser's secure context. Localhost or HTTPS supports camera access.
 
@@ -30,6 +30,6 @@ The script uses an in-memory identity database, reads the published collection a
 
 ## Maintenance
 
-The original app export contains compiled frontend assets. The reproducible edits are in `build-ui.cjs`, `scan-controller.js`, `museum-api.ts` and `source-panel.js`. The builder uses the TypeScript installation under `github-source/app/mobile/node_modules`. From the project root, use `node MuseumGuide_Docker_Bundle/fixes/build-ui.cjs` to regenerate versioned assets from the original snapshot. Recalculate the bundle checksums for any intentional file changes before running the offline installer. Restart the app service to reload Python changes.
+The original app export contains compiled frontend assets. The reproducible edits are in `build-ui.cjs`, `scan-controller.js`, `museum-api.ts` `voice.js` and `source-panel.js`. The builder uses the TypeScript installation under `github-source/app/mobile/node_modules`. From the project root, use `node MuseumGuide_Docker_Bundle/fixes/build-ui.cjs` to regenerate versioned assets from the original snapshot. Recalculate the bundle checksums for any intentional file changes before running the offline installer. Rebuild the knowledge image and recreate just the app service to deploy changes. For distribution, export the updated images.tar and refresh docker/isolation-image.txt before calculating checksums.
 
 The pre-change Compose files, workspace file and checksum list are in `museum-before-scope` at the project root. The original image has no registry support. Do not point the legacy app at a changed knowledge database. Preserve all volumes and use a separate restored snapshot for rollback.

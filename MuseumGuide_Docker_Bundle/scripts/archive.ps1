@@ -2,6 +2,7 @@ param([ValidateSet('Backup','Restore')]$Action='Backup')
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 $source=if($env:KNOWLEDGE_DIR){$env:KNOWLEDGE_DIR}else{'./knowledge'}
+# app_state contains museum.db, index/ and vectors/. Keep one snapshot of them together.
 $volumes=@('museum_guide_app_state','museum_guide_mysql_state')
 foreach($v in $volumes) {
     $running=docker ps -q --filter "volume=$v"
@@ -45,5 +46,6 @@ foreach($v in $volumes){
     docker run --rm --network none --user 0 --entrypoint tar -v "${v}:/snapshot" -v "${archive}:/in:ro" museum-guide-knowledge:local -C /snapshot -xzf "/in/$v.tgz"
     if($LASTEXITCODE){throw 'Volume restore failed'}
 }
-Write-Output 'Restored the collection and both volumes.'
+& ./scripts/scan_placeholders.ps1 -KnowledgeRoot $source
+Write-Output 'Restored the collection, SQLite and FAISS partitions, and MySQL.'
 

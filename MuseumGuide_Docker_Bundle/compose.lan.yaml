@@ -1,5 +1,6 @@
 services:
   app:
+    image: ${MUSEUM_LAN_IMAGE:-museum-guide-knowledge:local}
     environment:
       # Keep the LAN deployment on the prior settings until v2 meets the release criteria.
       RAG_FIELD_ALIASES: ${RAG_FIELD_ALIASES:-false}

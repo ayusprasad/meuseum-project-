@@ -25,7 +25,11 @@ if (-not (Test-Path .env.docker)) {
   $lines = $lines | ForEach-Object { if ($_ -match '^HOST_PORT=') { "HOST_PORT=$HostPort" } elseif ($_ -match '^(MYSQL_ROOT_PASSWORD|MYSQL_PASSWORD|MYSQL_READONLY_PASSWORD|MYSQL_SESSION_SALT)=') { ($_.Split('=')[0] + '=' + (New-HexSecret)) } else { $_ } }
   [System.IO.File]::WriteAllLines((Join-Path $bundle '.env.docker'), [string[]]$lines)
 }
-if (-not (& $dockerExe image inspect museum-guide-app:local 2>$null)) {
+$expected=(Get-Content -LiteralPath docker/isolation-image.txt -Raw).Trim()
+$present=& $dockerExe image ls --no-trunc --format '{{.ID}}' museum-guide-knowledge:local
+$installed=@(& $dockerExe image ls --format '{{.Repository}}:{{.Tag}}')
+$missing=@('museum-guide-app:local','museum-guide-ollama:local','mysql:8.4.7','caddy:2.10.2','alpine:3.22') | Where-Object {$_ -notin $installed}
+if ($present -ne $expected -or $missing) {
   & $dockerExe load --input images.tar | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Docker image load failed.' }
 }
@@ -34,9 +38,9 @@ if (-not (Test-Path -LiteralPath $env:KNOWLEDGE_DIR -PathType Container)) {
     New-Item -ItemType Directory -Path $env:KNOWLEDGE_DIR | Out-Null
     throw 'Knowledge folder created. Restore your sources before starting.'
 }
-& $dockerExe build -t museum-guide-knowledge:local -f docker/knowledge.Dockerfile .
-if ($LASTEXITCODE) {throw 'Knowledge image build failed. First build requires internet for pinned free dependencies.'}
-& $dockerExe compose --env-file .env.docker -p $ProjectName up -d --pull never
+& ./scripts/scan_placeholders.ps1 -KnowledgeRoot $env:KNOWLEDGE_DIR
+if ((& $dockerExe image inspect --format '{{.Id}}' museum-guide-knowledge:local) -ne $expected) {throw 'Wrong Museum image in archive.'}
+& $dockerExe compose --env-file .env.docker -p $ProjectName up -d --no-build --pull never
 if ($LASTEXITCODE -ne 0) { throw 'The stack did not start. Check docker compose logs.' }
 $ready = $false
 for ($i=0; $i -lt 120; $i++) {
