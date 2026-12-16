@@ -4,6 +4,7 @@ import re
 from contextlib import closing
 
 from ... import kg
+from ...store import scoped
 from ...db.sqlite_util import connect_db
 from ..integrity import chunk_reference
 from ..structured import pages_for
@@ -108,8 +109,7 @@ def section_quote(path, ident, version, chunks, graph, question):
         db.execute('begin')
         if not kg.verify(db,ident,version,date):
             return False
-        stored=[dict(artifact_id=ident,page=p,section=s,text=t) for p,s,t in db.execute(
-            'select page,section,text from chunks where artifact_id=? order by rowid',(ident,))]
+        stored=[dict(artifact_id=ident,page=p,section=s,text=t) for p,s,t in scoped.parts(db,ident)]
         def refs(group):
             return [chunk_reference(ident,c)['id'] for c in group if c.get('artifact_id')==ident]
         if not stored or len(stored)!=len(chunks) or refs(stored)!=refs(chunks):

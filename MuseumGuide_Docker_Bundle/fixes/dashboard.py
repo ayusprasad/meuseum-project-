@@ -1602,7 +1602,9 @@ async def _answer_content_question(artifact: dict, question: str) -> dict | None
     """Route non-statistical museum artifact questions through the existing offline retrieval/RAG path."""
     from . import main
     from .rag.generate import stream_answer
-    from .rag.roam import roam
+    from .store import scoped
+    from .rag.trace import PipelineTrace
+    from .rag.context import select_verified_context
     from .rag.structured import referenced_structured_answer, structured_answer
 
     ident = artifact['id']
@@ -1610,13 +1612,16 @@ async def _answer_content_question(artifact: dict, question: str) -> dict | None
     if not record:
         return None
     details = json.loads(record['details'])
+    if main.state['title_guard'].foreign(question,ident):return None
+    try:bound=scoped.bind(config.DATA/'museum.db',main.state,ident,main.state['versions'].get(ident,0))
+    except scoped.ScopeError:return None
     exact_ref = referenced_structured_answer(question, ident, record['title'], details)
     exact = exact_ref[0] if exact_ref else structured_answer(question, details)
     if exact:
         return {
             'answer': exact,
             'answer_source': 'museum_record',
-            'label': 'Museum-record answer (offline Roaming RAG)',
+            'label': 'Museum record',
             'artifact_id': ident,
             'artifact_title': record['title'],
             'query': None,
@@ -1627,13 +1632,12 @@ async def _answer_content_question(artifact: dict, question: str) -> dict | None
     models = main.state.get('models')
     chunks = [{'page': 1, 'text': record['title'] + '. ' + ' '.join(f'{k}: {v}.' for k, v in details.items()), 'section': 'details'}] + list(main.state.get('chunks', {}).get(ident, []))
     spans = main.state.get('spans', {})
-    roamed = await asyncio.to_thread(roam, question, ident, main.state.get('records', {}), main.state.get('chunks', {}), models, None, spans, config.CONTEXT_BUDGET)
-    context = roamed.get('context', '')
-    if not context or roamed.get('score', 0) < config.T_LOW:
-        from .rag.crag import plan as retrieve_plan
-        from .rag.context import select_verified_context
-        res = await asyncio.to_thread(retrieve_plan, question, chunks, models, ident, None)
-        context, _, _ = select_verified_context(ident, question, res['ranked'], config.CONTEXT_BUDGET, None, spans)
+    trace=PipelineTrace(ident)
+    info={'intent':'unknown','variants':[]}
+    res=await asyncio.to_thread(scoped.retrieve,bound,question,models,info,[],chunks,trace)
+    if res['score']<config.T_LOW:return None
+    context,_,refs=select_verified_context(ident,question,res['ranked'],config.CONTEXT_BUDGET,trace,spans)
+    for hit in refs:bound.verify(hit)
     if not context.strip():
         return None
     client = main.state.get('client')
@@ -1642,12 +1646,12 @@ async def _answer_content_question(artifact: dict, question: str) -> dict | None
         async for token in stream_answer(client, question, context):
             parts.append(token)
         text_answer = ''.join(parts).strip()
-        if not text_answer:
+        if not text_answer or main.state['title_guard'].distinctive(text_answer,ident):
             return None
         return {
             'answer': text_answer,
             'answer_source': 'museum_record',
-            'label': 'Museum-record answer (offline Roaming RAG)',
+            'label': 'Museum record',
             'artifact_id': ident,
             'artifact_title': record['title'],
             'query': None,

@@ -97,3 +97,6 @@ Audited 200 PDFs (84665887 bytes) with zero Windows recall flags, empty or dupli
 
 ## Isolation 1
 Diagnosed the original image and completed 2600 offline retrieval probes with no foreign hits. Both file coverage and retrieved evidence were complete on the supplied collection. The isolated baseline response run uses the same frozen image. See docs/isolation_diagnosis.md.
+
+## Isolation 2
+Bind visitor retrieval to registry versions and file hashes. Server-selected FAISS/BM25, verified fact and parent gates, deny-only name and token checks, scoped sessions, offline-only responses and request-linked rejection logs. The offline disposable FastAPI negative suite passed including a forged hit and a note added in 2.12 s then removed. LAN remains on the frozen image pending validation. Frontend assembly will be committed with voice.

@@ -1,17 +1,21 @@
 // Injected in the existing artifact module with its own JSX runtime and React.
-function PageButton({id,page,passages=[]}) {
+function PageButton({id,page,source,passages=[]}) {
   const [visible,setVisible]=a.useState(false)
   return e.jsxs(e.Fragment,{children:[
+    e.jsx("small",{className:"qr-evidence-file",children:source.file}),
     e.jsx("button",{type:"button",className:"page-chip","aria-haspopup":"dialog",
-      onClick:()=>setVisible(true),children:"p. "+page}),
+      onClick:()=>setVisible(true),children:"p. "+source.page}),
     visible&&e.jsx(SourceDialog,{id,page,passages,close:()=>setVisible(false)})
   ]})
 }
 function pageChips(id,message){
   if(message.error||message.stopped||message.scores?.refusal?.refused||message.pipeline?.path==="corrective_rag_web")return null
+  const scope=message.pipeline?.document_scope
+  if(!scope?.verified || !scope.sources || scope.artifact_id!==id)return null
   const refs=message.pipeline?.citations||{}
   const pages=[...new Set([...(message.pages||[]),...(message.scores?.sources?.museum||[]),...Object.keys(refs).map(Number)])]
-  return pages.map(page=>e.jsx(PageButton,{id,page,passages:refs[page]},page))
+  if(!pages.length)return null
+  return pages.filter(page=>scope.sources[page]).map(page=>e.jsx(PageButton,{id,page,source:scope.sources[page],passages:refs[page]},page))
 }
 function highlightText(text,passages) {
   const slices=[]

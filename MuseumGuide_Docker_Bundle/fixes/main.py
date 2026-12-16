@@ -22,7 +22,9 @@ from .db.sqlite_util import connect_db, with_db_retry
 from .db.catalog import PUBLIC_SQL, ensure_footprint, published
 from .qr.util import decode_image, extract_accession_candidate, extract_artifact_candidate, match, normalize
 from .rag import query
-from .rag.crag import groundedness, plan
+from .rag.query import scope
+from .rag.crag import groundedness
+from .store import scoped
 from .rag.context import artifact_prefix, is_broad, select_verified_context, token_count
 from .rag.generate import ProviderError, build_messages, fast_json, request_stats, stream_answer, warm_prefix
 from .rag.integrity import pre_generation_gate
@@ -148,7 +150,7 @@ async def lifespan(app):
         graphs=kg.load(db)
         managed=dict(db.execute("select artifact_id,vector_path from knowledge_state where vector_path<>''"))
         records = {r['id']: dict(r) for r in with_db_retry(lambda: db.execute('SELECT * FROM artifacts WHERE '+PUBLIC_SQL).fetchall())}
-        for row in with_db_retry(lambda: db.execute('SELECT * FROM chunks ORDER BY rowid').fetchall()):
+        for row in with_db_retry(lambda: scoped.all_rows(db)):
             chunks[row['artifact_id']].append(dict(row))
         for a,g in graphs.items():
             if a in records:
@@ -190,6 +192,7 @@ async def lifespan(app):
     llm_stage = 'warming' if config.LLM_BASE_URL and config.LLM_MODEL else 'not_configured'
     state.update(
         versions=versions, graphs=graphs, managed=managed,
+        title_guard=scope.Guard(records,chunks,graphs),
         records=records, chunks=chunks, spans=spans, index=index, qr_urls=qr_urls,
         models=None, index_error=index_error,
         readiness={'database': 'ready' if database_ready else 'unavailable',
@@ -515,7 +518,7 @@ async def health():
     result = {'status': overall, 'artifacts': len(state.get('records', {})), 'uploaded_artifacts': state.get('uploaded_artifacts', 0), 'upload_watcher_running': bool(state.get('upload_task') and not state['upload_task'].done()), 'llm_configured': bool(config.LLM_BASE_URL and config.LLM_MODEL), 'llm_state': llm_st, 'readiness': {**readiness, 'stage_ms': dict(readiness.get('stage_ms', {}))}, 'qa_logging_enabled': config.MYSQL_ENABLED, 'roaming_rag': False, 'web': web_runtime_config()}
     if os.getenv('DOCKER_CONTAINER') == 'true':
         result['build'] = {'commit': os.getenv('MUSEUM_BUILD_COMMIT', 'unknown'), 'date_utc': os.getenv('MUSEUM_BUILD_DATE', 'unknown')}
-    result['web'].update(enabled=False, provider='disabled', allow_web_default=False, used=False)
+    result['web'].update(strict_record_only=os.getenv('STRICT_RECORD_ONLY','false').lower() in ('true','1'),enabled=False, provider='disabled', allow_web_default=False, used=False)
     if idx_err:
         result['index_error'] = 'Local search index unavailable; run scripts/doctor.ps1'
     if config.DEBUG_TRACE:
@@ -788,8 +791,7 @@ def check_chain():
     def retrieve():
         page = state['chunks'][data.artifact_id][0]['page']
         with connect_db(config.DATA/'museum.db', readonly=True) as db:
-            row = db.execute('SELECT text FROM chunks WHERE artifact_id=? AND page=? ORDER BY rowid LIMIT 1',
-                             (data.artifact_id,page)).fetchone()
+            row = scoped.first(db,data.artifact_id,page)
         return row and row[0] and any(x['artifact_id']==ident and x['page']==page and x['text']==row[0]
                                        for x in state['chunks'][ident])
     stage('retrieval',retrieve)
@@ -859,7 +861,6 @@ def _invalidate_artifact_cache(ident: str):
 
 async def _register_uploaded(ident: str, sync_mysql: bool = True):
     """Publish a committed upload to the in-memory paths used by match, collection and chat."""
-    import faiss
     db = connect_db(config.DATA / 'museum.db', readonly=True)
     db.row_factory = sqlite3.Row
     try:
@@ -870,7 +871,7 @@ async def _register_uploaded(ident: str, sync_mysql: bool = True):
         if not published(record):
             _remove_uploaded(ident)
             return
-        chunks = [dict(row) for row in db.execute('SELECT * FROM chunks WHERE artifact_id=? ORDER BY rowid', (ident,))]
+        chunks = [dict(row) for row in scoped.by_id(db,ident)]
         spans = defaultdict(list)
         for row in db.execute('SELECT * FROM evidence_spans WHERE artifact_id=? ORDER BY sentence_index', (ident,)):
             ref = dict(row)
@@ -880,7 +881,7 @@ async def _register_uploaded(ident: str, sync_mysql: bool = True):
     finally:
         db.close()
     manifest = json.loads((config.DATA / 'vectors' / 'manifest.json').read_text(encoding='utf8'))
-    index = faiss.read_index(str(config.DATA / 'vectors' / f'{ident}.faiss'))
+    index = scoped.load_index(str(config.DATA / 'vectors' / f'{ident}.faiss'))
     if index.ntotal != len(chunks) + 1 or ident not in manifest:
         raise RuntimeError('Committed upload has incomplete vectors')
     if manifest[ident].get('hash') != record['hash'] or manifest[ident].get('details_hash') != hashlib.sha256(record['details'].encode()).hexdigest():
@@ -904,6 +905,7 @@ async def _register_uploaded(ident: str, sync_mysql: bool = True):
     state['qr_urls'].add(normalize(record['payload']))
     _invalidate_artifact_cache(ident)
     state['records'][ident] = record
+    state['title_guard']=scope.Guard(state['records'],state['chunks'],state['graphs'])
     state['uploaded_artifacts'] = sum(x.startswith('UPL-') for x in state['records'])
     state.get('preparing', set()).discard(ident)
     if sync_mysql and config.MYSQL_ENABLED:
@@ -917,6 +919,7 @@ async def _register_uploaded(ident: str, sync_mysql: bool = True):
 
 def _remove_uploaded(ident):
     state['records'].pop(ident, None)
+    state['title_guard']=scope.Guard(state['records'],state['chunks'],state['graphs'])
     state['index'] = {key: value for key, value in state['index'].items() if value != ident}
     state['chunks'].pop(ident, None)
     for key in [k for k in state.get('spans', {}) if str(k).startswith(f'{ident}#') or any(s.get('artifact_id') == ident for s in (state['spans'][k] or []))]:
@@ -1206,14 +1209,16 @@ async def warm_artifact(ident: str):
         return {'status': 'not configured'}
     if state['chat_active'] or (state['warm_task'] and not state['warm_task'].done()):
         return {'status': 'busy'}
-    if state['last_warmed'] and state['last_warmed'][0] == ident and time.monotonic() - state['last_warmed'][1] < 60:
+    version=state['versions'].get(ident,0)
+    if state['last_warmed'] and state['last_warmed'][2] == version and state['last_warmed'][0] == ident and time.monotonic() - state['last_warmed'][1] < 60:
         return {'status': 'already warm'}
 
     async def run_warm():
         try:
+            scoped.bind(config.DATA/'museum.db',state,ident,version)
             await warm_prefix(state['client'], artifact_prefix(r))
-            state['last_warmed'] = (ident, time.monotonic())
-        except (ProviderError, ValueError):
+            state['last_warmed'] = (ident, time.monotonic(), version)
+        except (ProviderError, ValueError,scoped.ScopeError):
             log.info('Artifact prefix warm-up failed')
 
     state['warm_task'] = asyncio.create_task(run_warm())
@@ -1437,21 +1442,35 @@ async def chat(body: Chat, request: Request):
             # Client-supplied history is not verified evidence. Keep every query
             # self-contained and every lookup keyed to this published artifact.
             followup = bool(body.history)
-            mentioned_ids = {x.upper() for x in re.findall(r'\b(?:CMA|WAM|UPL|KN)-\d+\b', question, re.I)}
-            foreign_ids = mentioned_ids - {body.artifact_id.upper()}
-            lower = question.casefold().replace(r['title'].casefold(), ' ')
-            if not foreign_ids:
-                foreign_ids = {ident for ident, record in state['records'].items()
-                               if ident != body.artifact_id and len(record['title']) >= 12
-                               and record['title'].casefold() in lower}
+            ident=body.artifact_id
+            guard=state['title_guard']
+            foreign_ids=guard.foreign(question,ident)
+            bound=scoped.bind(config.DATA/'museum.db',state,ident,t['index_version'])
+            primary_ok=True
+            t['document_scope']=dict(artifact_id=ident,document=bound.primary,doc_ids=bound.doc_ids,
+                index_version=bound.index_version,sha256=bound.source_hash,verified=True,sources={})
+            t['leak_check']={'blocked':False}
+            def prevent_leak(text):
+                if not guard.distinctive(text,ident):return False
+                scoped.record_event(rid,ident,'foreign_answer_token')
+                t['leak_check']['blocked']=True
+                t['refusal_reason']='unsupported_generated_claims'
+                return True
+            def record_sources(pages):
+                t['document_scope']['sources']={str(p):bound.source(p) for p in pages}
+                from .rag.integrity import chunk_reference
+                t['document_scope']['chunks']=[dict(chunk_id=chunk_reference(ident,c)['id'],
+                    artifact_id=ident,**bound.source(c['page'])) for c in state['chunks'][ident] if c['page'] in pages]
             details = json.loads(r['details'])
             off_topic=bool(OFF_TOPIC.search(visitor_question) or query.BLOCK.search(visitor_question))
-            facts=[];direct=False;verified=True
+            facts=[];direct=False;verified=primary_ok
             exact=None
             quotation=None
+            if not foreign_ids and not off_topic and ('"' in question or '“' in question) and guard.distinctive(question,ident):
+                foreign_ids=True
             if not foreign_ids and not off_topic:
                 began=time.perf_counter()
-                info,facts,direct=query.understand(question,state['graphs'].get(body.artifact_id),r['title'],body.history)
+                info,facts,direct=query.understand(question,state['graphs'].get(body.artifact_id),r['title'],())
                 t['query']=info
                 quotation=query.evidence.section_quote(config.DATA/'museum.db',body.artifact_id,t['index_version'],
                     state['chunks'][body.artifact_id],state['graphs'].get(body.artifact_id),question)
@@ -1464,6 +1483,7 @@ async def chat(body: Chat, request: Request):
                     t['section_evidence']={k:quotation[k] for k in ('section','page','offset','parents')}
                     info.update(intent=quotation['section'],route='verified_section',interpreted_as='',alternatives=[])
                 if facts:
+                    scoped.verify_facts(bound,facts)
                     db=connect_db(config.DATA/'museum.db',readonly=True)
                     try:verified=kg.verify(db,body.artifact_id,t['index_version'],facts)
                     finally:db.close()
@@ -1483,7 +1503,7 @@ async def chat(body: Chat, request: Request):
                 t['path']='refusal_no_llm'
                 static_integrity()
                 if not verified:
-                    t['integrity']={'passed':False,'checks':[{'name':'graph_evidence','ok':False}]}
+                    t['integrity']={'passed':False,'checks':[{'name':'graph_evidence' if primary_ok else 'primary_document','ok':False}]}
                 answer=("Which detail would you like to explore?" if t['query'].get('clarify') else
                         "I don't know. The museum records available for this object don't cover that question.")
                 yield status(original_branch,[])
@@ -1494,7 +1514,8 @@ async def chat(body: Chat, request: Request):
                 original_branch = 'INCORRECT'
                 t['path'] = 'refusal_no_llm'
                 static_integrity()
-                answer = "I can only answer about the scanned artifact. Please scan the other object's QR code to ask about it."
+                t['refusal_reason']='other_artifact'
+                answer = "That sounds like a different object. Scan its QR code to ask about it."
                 yield status(original_branch, [])
                 mark_first()
                 yield event('token', answer)
@@ -1518,6 +1539,10 @@ async def chat(body: Chat, request: Request):
                     citations={p:[x['value'] for x in facts if x['page']==p] for p in pages}
                     t['integrity']['checks'].append({'name':'graph_evidence','ok':True})
                     t['source']='verified graph'
+                if prevent_leak(answer):
+                    answer="I don't know. That is not in this record."
+                    pages=[];citations={};t['path']='refusal_no_llm'
+                record_sources(pages)
                 yield status(original_branch, pages)
                 mark_first()
                 yield event('token', answer)
@@ -1529,9 +1554,7 @@ async def chat(body: Chat, request: Request):
                     return
                 chunks = [{'page': 1, 'text': r['title'] + '. ' + ' '.join(f'{k}: {v}.' for k, v in details.items()), 'section': 'details'}] + state['chunks'][body.artifact_id]
                 retrieval_started = time.perf_counter()
-                if configured:await query.optional_proposal(state['client'],body.artifact_id,question,info,t['index_version'],r['title'])
-                retrieval=query.Fusion(state['models'],info,facts) if state['models'] else None
-                result = await asyncio.to_thread(plan, question, chunks, retrieval, body.artifact_id, trace)
+                result=await asyncio.to_thread(scoped.retrieve,bound,question,state['models'],info,facts,chunks,trace)
                 if facts and info['confidence']>=.95 and all(x['confidence']>=.97 for x in facts) and set(info['relations'])=={x['rel'] for x in facts}:
                     result['branch']='CORRECT'
                     result['score']=max(result['score'],config.T_HIGH)
@@ -1543,6 +1566,7 @@ async def chat(body: Chat, request: Request):
                 t['initial_crag_label'] = original_branch
                 budget = config.BROAD_CONTEXT_BUDGET if is_broad(question) else config.CONTEXT_BUDGET
                 context, pages, selected = select_verified_context(body.artifact_id, question, result['ranked'], max(0,budget-token_count(fact_block)), trace, state['spans'])
+                for hit in selected:bound.verify(hit)
                 context=fact_block+context
                 pages=sorted(set(pages)|{x['page'] for x in facts})
                 resolved=visitor_question+(' (Understood as '+info['interpreted_as']+')' if info['interpreted_as'] else '')
@@ -1578,13 +1602,14 @@ async def chat(body: Chat, request: Request):
                     corrective = 'off-topic or very low confidence'
                     answer = "I don't know; the museum records available for this object don't cover that question."
                 else:
-                    cache_key = (body.artifact_id, question.casefold(), t['index_version'], query.evidence.policy())
+                    cache_key = (body.artifact_id, bound.doc_ids, question.casefold(), t['index_version'], query.evidence.policy())
                     cached = _cache_get(cache_key) if configured and not followup and config.ENABLE_ANSWER_CACHE and not t.get('roaming', {}).get('used') else None
                     if configured and not followup and config.ENABLE_ANSWER_CACHE:
                         state['metrics']['cache_eligible'] += 1
                         if cached:
                             state['metrics']['cache_hits'] += 1
                     if cached:
+                        for hit in cached['chunks']:bound.verify(hit)
                         cached_gate = pre_generation_gate(config.DATA / 'museum.db', body.artifact_id, t['vector_db'], cached['context'], cached['chunks'], context=cached['context'])
                         t['integrity']['checks'].extend({'name': 'cached_' + c['name'], 'ok': c['ok']} for c in cached_gate['checks'])
                         t['integrity']['passed'] = t['integrity']['passed'] and cached_gate['passed']
@@ -1680,11 +1705,19 @@ async def chat(body: Chat, request: Request):
                                     answer = "I can't verify that from the available museum evidence. Please try another question."
                                     final_scores = await asyncio.to_thread(score_answer, config.DATA / 'museum.db', body.artifact_id, answer, answer, copy.deepcopy(t), fact_block+artifact_prefix(r), chunks_context(details), 'unsupported_generated_claims', support_model, embedder)
                                     final_scores['filtered_unsupported_count'] = removed_count
+                            if t['path']=='corrective_rag_local' and (
+                                    final_scores.get('unsupported_count',0) or
+                                    prevent_leak(answer) or
+                                    not groundedness(answer,context+' '+answer_prefix+' '+' '.join(map(str,pages)))['ok']):
+                                t['path']='refusal_with_llm'
+                                t['refusal_reason']='unsupported_generated_claims'
+                                answer="I can't verify that from the scanned document."
+                                final_scores=None
                             t['generation']['quality_control'] = {'attempts': attempts + 1, 'strict_retry_used': attempts > 0, 'filtered_unsupported_count': removed_count, 'policy': config.UNSUPPORTED_POLICY}
                             state['llm_state'] = 'warm'
                             if (answer and not followup and config.ENABLE_ANSWER_CACHE
                                     and t['path'] == 'corrective_rag_local'
-                                    and final_scores.get('hallucination_check') == 'Passed'
+                                    and final_scores and final_scores.get('hallucination_check') == 'Passed'
                                     and final_scores.get('unsupported_count') == 0):
                                 _cache_set(cache_key, {
                                     'answer': answer, 'pages': pages, 'request_id': t['request_id'],
@@ -1694,7 +1727,11 @@ async def chat(body: Chat, request: Request):
                         else:
                             t['path'] = 'refusal_no_llm'
                             answer = "I can't verify the museum evidence for that answer. Please try another question."
+                if t['path']=='cache_hit' and prevent_leak(answer):
+                    answer="I don't know. That is not in this record."
+                    t['path']='refusal_no_llm';pages=[];final_scores=None
                 if t['path'] in ('corrective_rag_local', 'cache_hit'):
+                    record_sources(pages)
                     for ref in selected:
                         if ref['artifact_id']==body.artifact_id and ref['page'] in pages:
                             citations.setdefault(ref['page'],[]).append(ref['text'][:2000])
@@ -1708,6 +1745,16 @@ async def chat(body: Chat, request: Request):
                 return re.sub(r"(\b[A-Z][a-z]+)['’]s\b", r"\1", text)
             check = await asyncio.to_thread(groundedness, normalize_possessives(answer),
                                             normalize_possessives(evidence_text)) if answer else {'ok': True}
+        except scoped.ScopeError:
+            scoped.record_event(rid,body.artifact_id,'scope_rejected')
+            t['path']='refusal_no_llm';t['refusal_reason']='unverified_source'
+            t['integrity']={'passed':False,'checks':[dict(name='document_scope',ok=False)]}
+            t['document_scope']={'verified':False};pages=[];citations={};facts=[];context=''
+            original_branch='INCORRECT';final_scores=None;check={'ok':False}
+            answer="I can't verify this record right now. Please try again."
+            mark_first()
+            yield event('token',answer)
+            yield event('sources',[])
         except (asyncio.CancelledError, GeneratorExit):
             disconnected = True
             return
@@ -1784,7 +1831,7 @@ async def chat(body: Chat, request: Request):
         if config.DEBUG_TRACE:
             yield event('trace', {'request_id': t['request_id'], 'branch': original_branch, 'initial_branch': original_branch, 'corrective': corrective, 'llm_calls': stats['llm_calls'], 'usage': stats.get('usage'), 'ollama_timing': stats.get('native_timing'), 'fast_timings': stats.get('fast_timings', []), 'finish_reason': stats.get('finish_reason'), 'retrieval_ms': round(retrieval_ms, 2), 'gate_ms': t.get('gate_ms'), 'status_ms': stats.get('status_ms'), 'ttft_ms': stats.get('ttft_ms'), 'total_ms': round((time.perf_counter() - started) * 1000, 2), 'context_tokens': token_count(context), 'context': context, 'chunks': [{'page': chunk['page'], 'section': chunk.get('section', '')} for _, chunk in (result['ranked'] if result else [])], 'pipeline': trace.pipeline()})
         yield event('done', {'request_id': t['request_id'], 'groundedness': check,
-                             'pipeline': {**trace.pipeline(), 'citations':citations,'llm_calls':stats['llm_calls'],
+                             'pipeline': {**trace.pipeline(), 'citations':citations,'document_scope':t.get('document_scope'),'refusal_reason':t.get('refusal_reason'),'leak_check':t.get('leak_check'),'llm_calls':stats['llm_calls'],
                                           'graph':t['graph'],'query':t['query'],'index_version':t['index_version']},
                              **({'error': True} if error else {})})
         if error:

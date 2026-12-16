@@ -5,6 +5,7 @@ observations is a failure, not evidence that a vector search happened.
 """
 import hashlib
 import sqlite3
+from ..store import scoped
 from ..db.sqlite_util import connect_db, with_db_retry
 
 
@@ -55,8 +56,7 @@ def pre_generation_gate(db_path, artifact_id, vector, prompt, chunks, context=No
     try:
         # Opening the database read-only prevents a typo from creating an empty DB.
         with connect_db(db_path, readonly=True) as db:
-            rows = with_db_retry(lambda: db.execute(
-                'SELECT page,section,text FROM chunks WHERE artifact_id=?', (artifact_id,)).fetchall())
+            rows = with_db_retry(lambda: scoped.parts(db,artifact_id))
             parents = {(artifact_id, chunk_id(artifact_id, page, section, text)): text
                        for page, section, text in rows}
             span_ids=[item.get('id') for item in chunks if item.get('kind')=='span']

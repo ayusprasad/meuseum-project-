@@ -7,6 +7,7 @@ from ..rag.spans import materialize_spans
 from ..rag.retrieve import terms
 from ..db.sqlite_util import connect_db
 from .. import kg
+from ..store import scoped
 
 SEED=Path('/opt/knowledge-seed.db')
 
@@ -24,7 +25,7 @@ def build_seed():
         row=dict(base.execute('select * from artifacts where id=?',(key,)).fetchone())
         if item['sha256']!=row['hash']:raise ValueError('catalogue hash mismatch '+key)
         doc=digest(row['normalized'])[:24]
-        chunks=[dict(c) for c in base.execute('select * from chunks where artifact_id=? order by rowid',(key,))]
+        chunks=[dict(c) for c in scoped.by_id(base,key)]
         fields=json.loads(row['details'])
         db.execute('insert into knowledge_registry values(?,?,?,?,?,1,0)',(row['normalized'],key,fields.get('Accession number',key),doc,seq))
         raw={'title':row['title'],'details':fields,'payload':row['payload'],'chunks':chunks}
@@ -44,6 +45,7 @@ def initialize(db):
                 db.execute(f'insert into main.{table} select * from seed.{table}')
             db.execute("insert into knowledge_control values(1,'')")
         db.execute('detach database seed')
+    scoped.init(db)
     if Path('/opt/rag-v2/manifest.json').is_file():
         from .seed_v2 import activate
         activate(db,Path(db.execute('pragma database_list').fetchone()[2]).parent)
@@ -57,15 +59,13 @@ def read_graphs(db):
     return kg.load(db)
 
 def restore_indexes(db,models,data):
-    import faiss
     for ident,path in db.execute("select artifact_id,vector_path from knowledge_state where vector_path<>''"):
         root=data/path
-        models.indexes[ident]=faiss.read_index(str(root/'vectors.faiss'))
+        models.indexes[ident]=scoped.load_index(str(root/'vectors.faiss'))
         models.corpora[ident]=json.loads((root/'bm25.json').read_text())
         models.manifest[ident]={'hash':'managed'}
 
 def stage(data,doc,version,ident,chunks,record,embed,idle,thumb):
-    import faiss
     parent=data/'index'/doc
     parent.mkdir(exist_ok=True,parents=True)
     token=f'{version}-{uuid.uuid4().hex[:12]}'
@@ -76,10 +76,9 @@ def stage(data,doc,version,ident,chunks,record,embed,idle,thumb):
     for offset in range(0,len(texts),3):
         idle()
         vectors=embed.encode(texts[offset:offset+3],normalize_embeddings=True,show_progress_bar=False).astype('float32')
-        if index is None:index=faiss.IndexFlatIP(vectors.shape[1])
-        index.add(vectors)
+        index=scoped.append_vectors(index,vectors)
     corpus={'tokens':[terms(t) for t in texts],'hashes':[digest(t) for t in texts]}
-    faiss.write_index(index,str(tmp/'vectors.faiss'))
+    scoped.write(index,str(tmp/'vectors.faiss'))
     (tmp/'bm25.json').write_text(json.dumps(corpus))
     if thumb:
         from PIL import Image
@@ -99,7 +98,7 @@ def publish(db,changes,removed,files,previous):
             db.execute('insert or replace into knowledge_files values(?,?,?,?,?)',
                        (p,x['sha'],x['doc'],json.dumps(x['raw']),x['stamp']))
         for ident in sorted(set(removed)|changes.keys()):
-            db.execute('delete from chunks where artifact_id=?',(ident,))
+            scoped.clear(db,ident)
             db.execute('delete from evidence_spans where artifact_id=?',(ident,))
             kg.clear(db,ident)
             if ident in removed:
@@ -114,7 +113,7 @@ def publish(db,changes,removed,files,previous):
             columns=['id','pdf','hash','payload','normalized','title','details','summary','questions','confidence','issue','source','publication','ingest_status']
             db.execute('insert into artifacts ('+','.join(columns)+') values ('+','.join('?' for k in columns)+
                        ') on conflict(id) do update set '+','.join(k+'=excluded.'+k for k in columns[1:]),[r[k] for k in columns])
-            db.executemany('insert into chunks values(:artifact_id,:page,:section,:text)',x['chunks'])
+            scoped.put(db,ident,x)
             x['spans']=materialize_spans(db,{ident:x['chunks']},commit=False)
             kg.store(db,ident,x['doc'],x['version'],x['facts'])
             db.execute('insert or replace into knowledge_state values(?,?,?,?,?)',(ident,x['version'],x['folder'],x['signature'],x['path']))

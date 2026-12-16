@@ -1,0 +1,87 @@
+{
+  "rows": [
+    {
+      "reference": "Who owned it last?",
+      "transcript": "Who owned it last?",
+      "code": 200,
+      "ms": 560,
+      "words": 4,
+      "errors": 0
+    },
+    {
+      "reference": "What is the date?",
+      "transcript": "What is the date?",
+      "code": 200,
+      "ms": 250,
+      "words": 4,
+      "errors": 0
+    },
+    {
+      "reference": "Who made this sculpture?",
+      "transcript": "Who made this sculpture?",
+      "code": 200,
+      "ms": 249,
+      "words": 4,
+      "errors": 0
+    },
+    {
+      "reference": "What is the material?",
+      "transcript": "What is the material?",
+      "code": 200,
+      "ms": 251,
+      "words": 4,
+      "errors": 0
+    },
+    {
+      "reference": "What is the accession number?",
+      "transcript": "What is the accession number?",
+      "code": 200,
+      "ms": 285,
+      "words": 5,
+      "errors": 0
+    },
+    {
+      "reference": "How tall is it?",
+      "transcript": "How tall is it?",
+      "code": 200,
+      "ms": 245,
+      "words": 4,
+      "errors": 0
+    },
+    {
+      "reference": "Where was it made?",
+      "transcript": "Where was it made?",
+      "code": 200,
+      "ms": 255,
+      "words": 4,
+      "errors": 0
+    },
+    {
+      "reference": "What is the title?",
+      "transcript": "What is the title?",
+      "code": 200,
+      "ms": 280,
+      "words": 4,
+      "errors": 0
+    },
+    {
+      "reference": "What is the object type?",
+      "transcript": "What is the object type?",
+      "code": 200,
+      "ms": 291,
+      "words": 5,
+      "errors": 0
+    },
+    {
+      "reference": "Tell me about this work.",
+      "transcript": "Tell me about this work.",
+      "code": 200,
+      "ms": 287,
+      "words": 5,
+      "errors": 0
+    }
+  ],
+  "wer": 0,
+  "p50": 255,
+  "p95": 560
+}

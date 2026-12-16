@@ -218,7 +218,8 @@ def load_artifact_facts(data_dir: Path) -> tuple[list[dict], dict]:
                 "WHERE publication = 'published' AND deleted_at IS NULL ORDER BY id"
             )
         rows = db.execute(query).fetchall()
-        chunk_rows = db.execute('SELECT artifact_id, page, text FROM chunks ORDER BY artifact_id, page').fetchall()
+        from .store import scoped
+        chunk_rows = scoped.dashboard(db)
         chunk_map: dict[str, list[tuple[int, str]]] = {}
         for ident, page, text in chunk_rows:
             chunk_map.setdefault(str(ident), []).append((int(page), str(text or '')))

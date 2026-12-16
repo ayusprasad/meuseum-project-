@@ -3,6 +3,7 @@ import os,re,time,math,asyncio
 from collections import OrderedDict
 from rapidfuzz import process,fuzz
 from ... import kg
+from ...store import scoped
 from . import evidence
 from ..integrity import chunk_reference
 from ..retrieve import retrieve
@@ -155,7 +156,7 @@ class Fusion:
                 import numpy as np
                 vec=np.vstack([vec,m.embed.encode(['Represent this sentence for searching relevant passages: '+variant],normalize_embeddings=True)])
         index=m.indexes[ident]
-        scores,ids=index.search(vec,min(6,index.ntotal))
+        scores,ids=scoped.search(index,vec,min(6,index.ntotal))
         refs=['structured:'+ident if c.get('section')=='details' else chunk_reference(ident,c)['id'] for c in chunks]
         if trace is not None:
             hits=[dict(chunk_id=refs[int(i)],similarity=float(s),distance=1-float(s)) for i,s in zip(ids[0],scores[0]) if i>=0]

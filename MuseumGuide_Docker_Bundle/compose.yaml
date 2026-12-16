@@ -68,6 +68,7 @@ services:
       SERVE_FRONTEND: 'true'
       STT_BACKEND: ${STT_BACKEND:-server}
       STT_MODEL: ${STT_MODEL:-tiny.en}
+      STRICT_RECORD_ONLY: ${STRICT_RECORD_ONLY:-false}
       ROAMING_RAG: 'false'
       ENABLE_WEB_FALLBACK: 'false'
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://127.0.0.1:${HOST_PORT:-8000}}
@@ -78,18 +79,7 @@ services:
     volumes:
       - app_state:/state
       - '${KNOWLEDGE_DIR:-./knowledge}:/knowledge:ro'
-      - ./backend/app/knowledge:/app/backend/app/knowledge:ro
-      - ./backend/app/kg:/app/backend/app/kg:ro
-      - ./backend/app/rag/query:/app/backend/app/rag/query:ro
-      - ./fixes/dashboard_semantics.py:/app/backend/app/dashboard_semantics.py:ro
-      - ./fixes/dashboard.py:/app/backend/app/dashboard.py:ro
-      - ./fixes/generate.py:/app/backend/app/rag/generate.py:ro
-      - ./fixes/main.py:/app/backend/app/main.py:ro
-      - ./fixes/access.py:/app/backend/app/access.py:ro
-      - ./fixes/util.py:/app/backend/app/qr/util.py:ro
-      - ./fixes/structured.py:/app/backend/app/rag/structured.py:ro
-      - ./fixes/integrity.py:/app/backend/app/rag/integrity.py:ro
-      - ./fixes/dist:/app/frontend/dist:ro
+      - ./scan-status:/scan-status:ro
     networks: [private]
     depends_on:
       db: {condition: service_healthy}

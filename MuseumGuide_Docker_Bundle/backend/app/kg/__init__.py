@@ -126,10 +126,11 @@ def facts(graph):
     return [x for _,_,x in graph.out_edges(graph.graph['artifact'],data=True)]
 
 def verify(db,a,v,items):
+    from ..store import scoped
     current=db.execute('select r.doc_id from knowledge_registry r join knowledge_state s using(artifact_id) where r.artifact_id=? and retired=0 and index_version=? and s.version=?',(a,v,v)).fetchone()
     if not current:return False
     chunks={chunk_reference(a,c)['id']:c for c in (dict(artifact_id=a,page=p,section=s,text=t) for p,s,t in
-            db.execute('select page,section,text from chunks where artifact_id=?',(a,)))}
+            scoped.parts(db,a))}
     for x in items:
         if x['artifact_id']!=a or x['src']!=a or x['version']!=v or x['doc']!=current[0]:return False
         edge=db.execute('''select e.*,n.name from edges e join nodes n on n.id=e.dst and n.doc_id=e.doc_id and

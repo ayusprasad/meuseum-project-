@@ -1,0 +1,45 @@
+{
+  "browser": "159.0.4402.55",
+  "port": 8001,
+  "device": "Windows SAPI file",
+  "runs": [
+    {
+      "stub": false,
+      "errors": [],
+      "calls": [
+        {
+          "artifact_id": "CMA-165154",
+          "question": "Who owned it last?"
+        }
+      ],
+      "voices": 8,
+      "mime": "audio/webm;codecs=opus",
+      "code": 200,
+      "transcript": "Who owned it last?",
+      "auto": 1,
+      "proof": {
+        "speech": [
+          {
+            "text": "The Cleveland Museum of Art, Cleveland, OH (from 2007).",
+            "voice": "Microsoft David - English (United States)",
+            "events": [
+              "start",
+              "interrupted"
+            ]
+          },
+          {
+            "text": "The Cleveland Museum of Art, Cleveland, OH (from 2007).",
+            "voice": "Microsoft David - English (United States)",
+            "events": [
+              "start",
+              "end"
+            ]
+          }
+        ],
+        "audio": 1,
+        "camera": 0,
+        "recognition": 0
+      }
+    }
+  ]
+}

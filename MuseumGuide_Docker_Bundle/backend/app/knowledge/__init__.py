@@ -39,7 +39,6 @@ def register(db,payload,doc):
 
 def associate(records,files,meta):
     """Return owned and shared sections, with explicit directives taking precedence."""
-    from rapidfuzz.fuzz import partial_ratio
     result=defaultdict(list)
     for name,raw in files.items():
         if raw.get('payload'): continue
@@ -54,17 +53,9 @@ def associate(records,files,meta):
                 if not section.strip():continue
                 owner=ident
                 if not owner:
-                    # Never share a section that explicitly names two different objects.
-                    candidates=set()
-                    for key,row in records.items():
-                        names=[row['title'],key]+row.get('aliases',[])
-                        if any(len(n)>=5 and partial_ratio(n.casefold(),section.casefold())>=94
-                               and len(section)>=len(n) for n in names):
-                            candidates.add(key)
-                    if len(candidates)>1:
-                        result['ambiguous'].append((name,page,section))
-                        continue
-                    if candidates:owner=candidates.pop()
+                    # A multi-primary folder requires an explicit file owner.
+                    result['ambiguous'].append((name,page,section))
+                    continue
                 result[owner or 'shared'].append((name,page,section))
     return result
 

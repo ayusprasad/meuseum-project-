@@ -4,6 +4,7 @@ from contextlib import closing
 import json, os, shutil, sqlite3, time, uuid
 from . import digest
 from .. import kg
+from ..store import scoped
 
 ROOT=Path('/opt/rag-v2')
 BASE=Path('/opt/museum/content')
@@ -33,7 +34,7 @@ def build():
         manifest={}
         for row in db.execute('select * from artifacts order by id'):
             a=row['id']
-            chunks=[dict(r) for r in db.execute('select * from chunks where artifact_id=? order by rowid',(a,))]
+            chunks=[dict(r) for r in scoped.by_id(db,a)]
             doc=digest(row['normalized'])[:24]
             start=time.monotonic()
             path,idx,corpus=storage.stage(ROOT,doc,2,a,chunks,row,model,lambda:None,None)
@@ -63,8 +64,7 @@ def activate(db,data):
         path=seed if active else ''
         if path==old:continue
         title,details=db.execute('select title,details from artifacts where id=?',(a,)).fetchone()
-        chunks=[dict(artifact_id=a,page=p,section=h,text=t) for p,h,t in db.execute(
-            'select page,section,text from chunks where artifact_id=? order by rowid',(a,))]
+        chunks=[dict(artifact_id=a,page=p,section=h,text=t) for p,h,t in scoped.parts(db,a)]
         if digest(json.dumps([title,details,chunks],sort_keys=True))!=row['contents']:
             raise ValueError('Seed differs from current catalogue '+a)
         if active:

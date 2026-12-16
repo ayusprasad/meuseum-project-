@@ -59,6 +59,7 @@ def accounts():
 
 
 def collection():
+    from backend.app.store import scoped
     con = sqlite3.connect('file:/state/museum.db?mode=ro', uri=True)
     con.row_factory = sqlite3.Row
     records = [dict(r) for r in con.execute("SELECT * FROM artifacts WHERE publication='published'")]
@@ -66,7 +67,7 @@ def collection():
     dated = owners = 0
     for r in records:
         ident = r['id']
-        chunks = [dict(c) for c in con.execute("SELECT * FROM chunks WHERE artifact_id=? ORDER BY rowid", (ident,))]
+        chunks = [dict(c) for c in scoped.by_id(con,ident)]
         assert chunks and all(c['artifact_id']==ident for c in chunks), ident
         if r['source']=='original':
             assert ident in chunks[0]['text'] and ident in transcript(ident,chunks), ident

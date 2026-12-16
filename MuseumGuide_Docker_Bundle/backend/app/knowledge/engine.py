@@ -6,6 +6,8 @@ import yaml
 from ingest.document import parse_profile, page_chunks
 from ..db.sqlite_util import connect_db
 from .. import kg
+from ..rag.query.scope import Guard
+from ..store import scoped
 from . import storage, associate, digest, normalize, extract_artifact_candidate
 
 LIMIT=int(os.getenv('KNOWLEDGE_MAX_MB','32'))*1048576
@@ -13,6 +15,9 @@ TIMEOUT=float(os.getenv('KNOWLEDGE_TIMEOUT','25'))
 POLL=max(.5,float(os.getenv('KNOWLEDGE_POLL','3')))
 EXT={'.pdf','.docx','.txt','.md','.png','.jpeg','.jpg','.tiff'}
 log=logging.getLogger(__name__)
+
+def placeholder(st):
+    return bool(getattr(st,'st_file_attributes',0) & 0x441000)
 
 def stamp(st):
     return f'{st.st_size}:{st.st_mtime_ns}'
@@ -32,6 +37,7 @@ def parse(path,root,expected,known):
             fcntl.flock(stream,fcntl.LOCK_SH|fcntl.LOCK_NB)
             data=stream.read(LIMIT+1)
             if len(data)!=info.st_size or expected!=stamp(os.fstat(stream.fileno())):raise BlockingIOError()
+    if not data:raise ValueError('empty_file')
     sha=digest(data)
     if path.name=='meta.yaml':
         if len(data)>65536 or any(isinstance(x,yaml.tokens.AliasToken) for x in yaml.scan(data)):raise ValueError('invalid_meta')
@@ -93,6 +99,8 @@ class Engine:
     def inventory(self):
         if self.root.is_symlink() or not self.root.is_dir():raise ValueError('missing_mount')
         stamps={}
+        marker=Path('/scan-status/placeholders.json')
+        blocked=set(json.loads(marker.read_text(encoding='utf-8-sig'))) if marker.is_file() else set()
         for folder in self.root.iterdir():
             if folder.name.startswith(('.','~')):continue
             if folder.is_symlink():stamps[folder.name+'/!']='unsafe';continue
@@ -100,7 +108,8 @@ class Engine:
             for path in folder.iterdir():
                 if path.name.startswith(('.','~')) or (path.suffix.lower() not in EXT and path.name!='meta.yaml'):continue
                 info=path.lstat()
-                stamps[folder.name+'/'+path.name]=stamp(info) if stat.S_ISREG(info.st_mode) else 'unsafe'
+                rel=folder.name+'/'+path.name
+                stamps[rel]='placeholder' if placeholder(info) or rel in blocked else stamp(info) if stat.S_ISREG(info.st_mode) else 'unsafe'
         if not stamps and len(self.files)>5:raise ValueError('empty_mount')
         return stamps
 
@@ -113,10 +122,11 @@ class Engine:
         known={(x['sha'],Path(p).suffix.lower()):x for p,x in previous.items()}
         for p,s in stamps.items():
             old=previous.get(p)
-            if old and s==old['stamp'] and not command:files[p]=old;continue
+            if self.stamps is not None and old and s==old['stamp'] and not command:files[p]=old;continue
             self.idle()
             try:
                 if s=='unsafe':raise ValueError('unsafe_path')
+                if s=='placeholder':raise ValueError('placeholder')
                 files[p]=parse(self.root/p,self.root,s,known)
             except BlockingIOError:raise
             except Exception as exc:
@@ -128,6 +138,7 @@ class Engine:
             groups[folder][name]=files.get(p)
         with contextlib.closing(connect_db(self.db,readonly=True)) as db:
             registry={k:(a,n,d,s,v) for k,a,n,d,s,v,_ in db.execute('select * from knowledge_registry')}
+            mixed=scoped.unmapped(db)
             active={a:(v,f,h) for a,v,f,h,_ in db.execute('select * from knowledge_state')}
         seq=max((x[3] for x in registry.values()),default=0)
         used={};keep=set()
@@ -161,34 +172,41 @@ class Engine:
                         if (candidate and (candidate in self.state['records'] or candidate.startswith('KN-'))) or key in self.state['index']:
                             raise ValueError('duplicate_qr')
                         seq+=1
-                        registry[key]=(f'KN-{seq:06d}',str(seq),doc or digest(key)[:24],seq,0)
+                        registry[key]=(f'KN-{seq:06d}',str(seq),digest(key)[:24],seq,0)
                     ident,no,d,order,version=registry[key]
                     doc=doc or d
                     used[key]=p
                     title,fields,chunks=profile(raw,ident)
                     primary[ident]=dict(title=opt.get('title') or meta.get('title') or title,
                             aliases=opt.get('aliases',[])+meta.get('aliases',[]),fields=fields,chunks=chunks,
-                            file=name,number=no,seq=order,version=version+1,payload=payload,key=key)
+                            doc=d,file=name,number=no,seq=order,version=version+1,payload=payload,key=key)
                 if not primary:raise ValueError('missing_qr')
                 for p,old in previous.items():
                     if p.startswith(prefix) and old['raw'].get('payload') and p in files and not files[p]['raw'].get('payload') and not meta.get('files',{}).get(p.split('/',1)[1],{}).get('qr'):
                         raise ValueError('invalid_qr')
                 linked=associate(primary,sources,meta)
                 report.update(artifacts=list(primary),unattributed=len(linked['shared'])+len(linked['ambiguous']),
-                              attribution={k:len(v) for k,v in linked.items()})
+                              excluded_files=sorted({n for k in ('shared','ambiguous') for n,_,_ in linked[k]}))
                 staged={}
                 for ident,row in primary.items():
                     x=items[row['file']]
-                    parts=[(k,n,pg,t) for k in (ident,'shared') for n,pg,t in linked[k]]
-                    sig=digest(json.dumps([x['sha'],meta,parts],sort_keys=True)) if parts or meta else x['sha']
-                    if active.get(ident)==(row['version']-1,folder,sig) and command!='rebuild':continue
+                    parts=sorted(linked[ident],key=lambda t:(t[0],t[1]))
+                    sig=digest(json.dumps(['scoped',x['sha'],row['file'],meta,[(n,items[n]['sha']) for n in sorted({n for n,_,_ in parts})]],sort_keys=True)) if parts or meta else x['sha']
+                    if (active.get(ident)==(row['version']-1,folder,sig) and command!='rebuild'
+                            and ident not in mixed and self.state['records'].get(ident,{}).get('pdf')==row['file']):
+                        continue
                     self.idle()
                     chunks=list(row['chunks'])
-                    base=max(c['page'] for c in chunks)
+                    if not chunks or any(c['artifact_id']!=ident or c['section']!='catalogue' for c in chunks):
+                        raise ValueError('invalid_primary')
+                    pages={c['page']:(row['file'],c['page'],x['sha']) for c in chunks}
+                    base=max(pages)
                     virtual={}
-                    for k,n,pg,t in parts:
-                        for c in page_chunks([t],ident):
-                            c.update(page=virtual.setdefault((n,pg),base+1+len(virtual)),section='shared' if k=='shared' else 'note')
+                    for n,pg,text in parts:
+                        number=virtual.setdefault((n,pg),base+1+len(virtual))
+                        for c in page_chunks([text],ident):
+                            c.update(page=number,section='note')
+                            pages[number]=(n,pg,items[n]['sha'])
                             chunks.append(c)
                     fields=row['fields']
                     if ident.startswith('KN-'):fields.setdefault('Accession number',row['number'])
@@ -197,9 +215,9 @@ class Engine:
                     record=dict(id=ident,pdf=row['file'],hash=x['sha'],normalized=row['key'],payload=row['payload'],
                          title=row['title'],details=json.dumps(fields),summary=summary,questions=json.dumps(questions),
                          confidence='high',issue='',source='knowledge',publication='published',ingest_status='ready',uploaded_at=None)
-                    path,index,corpus=storage.stage(self.data,doc,row['version'],ident,chunks,record,self.state['models'].embed,self.idle,x['raw'].get('thumb'))
+                    path,index,corpus=storage.stage(self.data,row['doc'],row['version'],ident,chunks,record,self.state['models'].embed,self.idle,x['raw'].get('thumb'))
                     staged[ident]=dict(record=record,number=row['number'],seq=row['seq'],version=row['version'],folder=folder,
-                        signature=sig,doc=doc,chunks=chunks,facts=facts,path=path,index=index,corpus=corpus)
+                        signature=sig,doc=row['doc'],pages=pages,chunks=chunks,facts=facts,path=path,index=index,corpus=corpus)
                 for name,x in items.items():
                     if x and x['doc']!=doc:files[prefix+name]=dict(x,doc=doc)
                 changes.update(staged)
@@ -249,6 +267,7 @@ class Engine:
             models=st['models']
             models.indexes[a]=x['index'];models.corpora[a]=x['corpus'];models.manifest[a]={'hash':'managed'}
             self.last[a]=time.time()
+        if changes or removed:st['title_guard']=Guard(st['records'],st['chunks'],st['graphs'])
         for r in reports:
             ids=r['artifacts']
             r.update(chunks=sum(len(st['chunks'].get(a,[])) for a in ids),
