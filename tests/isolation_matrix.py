@@ -72,17 +72,20 @@ if mode=='matrix':
         assert kg.verify(db,a,versions[a],facts)
         chunks=[dict(section='details',page=1,text=r['title']+'. '+' '.join(f'{k}: {v}.' for k,v in json.loads(r['details']).items()))]+cs[a]
         trace=PipelineTrace(a)
+        begin=time.perf_counter()
         if arm=='before':
             result=plan(q,chunks,query.Fusion(m,info,facts),a,trace)
         else:
             scope=scoped.resolve(db,a,versions[a])
+            chunks[0]['artifact_id']=a
             result=scoped.retrieve(scope,q,m,info,facts,chunks,trace)
+        ms=round(1000*(time.perf_counter()-begin),3)
         context,_,refs=select_verified_context(a,q,result['ranked'],350,trace,spans)
         bad=sum(c.get('artifact_id',a)!=a or c not in chunks for _,c in result['ranked'])
         bad+=sum(z['artifact_id']!=a for z in facts+refs)
         bad+=int(trace.data['vector_db'].get('artifact_id')!=a)
         bad+=int(clean(x['token']) in clean(context) and clean(x['token']) not in texts[a])
-        emit(dict(id=x['id'],hits=len(result['ranked']),facts=len(facts),context=len(refs),bad=bad))
+        emit(dict(id=x['id'],retrieval_ms=ms,hits=len(result['ranked']),facts=len(facts),context=len(refs),bad=bad))
         if j%500==0:print(j,flush=True)
 else:
     from backend.app import main

@@ -103,3 +103,6 @@ Bind visitor retrieval to registry versions and file hashes. Server-selected FAI
 
 ## Isolation 3
 Verify the rebuilt per-artifact FAISS and SQLite partitions. Full watcher rebuild in disposable Docker state preserved all 200 identities and 889 BM25 and vector entries with zero coverage flags. Windows launch preflight and doctor check cloud availability and published index hashes. Bulk publication refreshes the token map once per batch.
+
+## Isolation 4
+Verify zero foreign results in 2600 retrieval probes and 150 answers. Image smoke, 19 targeted security tests, guard tests, evidence corruption cases, replayable negative tests and one held-out run completed. Accuracy stays at 225/229. Two in-scope redirects and modest legacy positive recall are documented in ISOLATION.md. Added direct verified description excerpts after the Hurd browser test detected a false refusal.

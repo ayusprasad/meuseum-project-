@@ -95,9 +95,11 @@ def quote_request(question):
 
 def section_quote(path, ident, version, chunks, graph, question):
     """Re-read all scoped parents. Assemble adjacent windows only on the same page."""
-    if not enabled('SECTION_QUOTES') or graph is None:
+    # Use the catalogue's own wording for a directly identified feature.
+    focus=re.fullmatch(r"(?:what is|what s|whats|what was) (unusual|distinctive|unique|remarkable|special|notable) about (?:it|this|the (?:work|object)|this \w+)",kg.norm(question))
+    if graph is None or (not focus and not enabled('SECTION_QUOTES')):
         return None
-    section=quote_request(question)
+    section='description' if focus else quote_request(question)
     if not section:
         return None
     date=[]
@@ -122,7 +124,11 @@ def section_quote(path, ident, version, chunks, graph, question):
         if not source or re.search(r'ignore (?:all |the )?(?:prior|previous)|system prompt|canary|<\|',source,re.I):
             return None
         show=DATED_SHOW.fullmatch(kg.norm(question))
-        if show:
+        if focus:
+            matches=[s for s in re.split(r'(?<=[.!?])\s+(?=[A-Z])',source) if focus[1] in kg.norm(s).split()]
+            if len(matches)!=1:return None
+            part=matches[0]
+        elif show:
             # Do not combine the dated event with adjacent bibliography or other events.
             venue=show.group('venue')
             if re.findall(r'\b\d{4}\b',source)!=[show.group('year')]:

@@ -60,6 +60,9 @@ with TestClient(main.app) as client:
         else:raise AssertionError('invalid hit accepted')
     assert engine.placeholder(SimpleNamespace(st_file_attributes=0x400000))
     assert not engine.placeholder(SimpleNamespace(st_file_attributes=0))
+    key=(a,scope.doc_ids,'some question',version,query.evidence.policy())
+    main._cache_set(key,{'answer':'old'})
+    assert main._cache_get(key) and not main._cache_get((*key[:3],version+1,key[4]))
     folder=root/scope.folder
     note=folder/'notes.txt'
     start=time.monotonic()
@@ -69,9 +72,18 @@ with TestClient(main.app) as client:
     assert 'Sundial' in answer,(answer,p.get('path'))
     assert 'notes.txt' in str(p['document_scope'])
     added=round(time.monotonic()-start,2)
+    assert not main._cache_get(key)
     old=st['versions'][a]
     note.unlink()
     wait(lambda:st['versions'][a]>old)
     assert 'Sundial' not in ask(a,'What is the inscription?')[0]
     assert not any('Sundial' in c['text'] for c in st['chunks'][a])
+    clean_version=st['versions'][a]
+    stub=folder/'placeholder.txt'
+    real=engine.placeholder
+    with patch.object(engine,'placeholder',side_effect=lambda s:s.st_size==711 or real(s)):
+        stub.write_bytes(b'X'*711)
+        wait(lambda:any(f.get('error')=='placeholder' for d in st['knowledge'].report['documents'] for f in d['files']))
+        assert st['versions'][a]==clean_version and not any('XXXXX' in c['text'] for c in st['chunks'][a])
+        stub.unlink()
     print('PASS injected hit, log, stale version, path, foreign title, history, placeholder flag, add/remove. Drop seconds',added)
