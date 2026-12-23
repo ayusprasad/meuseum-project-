@@ -40,6 +40,24 @@ class Seed(unittest.TestCase):
         self.assertNotEqual(self.run_seed().returncode, 0)
         self.assertFalse((self.state / "museum.db").exists())
 
+    def test_unmarked_data_is_never_overwritten(self):
+        db = self.state / "museum.db"
+        db.write_bytes(b"existing")
+        self.assertNotEqual(self.run_seed().returncode, 0)
+        self.assertEqual(db.read_bytes(), b"existing")
+        self.assertFalse((self.state / ".content-initialized").exists())
+
+    def test_partial_seed_and_empty_database_do_not_start(self):
+        (self.state / "images").mkdir()
+        self.assertNotEqual(self.run_seed().returncode, 0)
+        self.assertFalse((self.state / "museum.db").exists())
+        (self.state / ".content-initialized").touch()
+        (self.state / "museum.db").touch()
+        self.assertNotEqual(self.run_seed().returncode, 0)
+
+    def test_access_logs_do_not_capture_qr_links(self):
+        self.assertIn("--no-access-log", self.run_seed().stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

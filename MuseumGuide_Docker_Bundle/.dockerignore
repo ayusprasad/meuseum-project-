@@ -3,6 +3,7 @@
 !backend/app/**/*.py
 !docker/*.requirements
 !docker/knowledge-*.py
+!docker/knowledge-entrypoint.sh
 !docker/knowledge-manifest.json
 !docker/install-paddle.sh
 !docker/health.py

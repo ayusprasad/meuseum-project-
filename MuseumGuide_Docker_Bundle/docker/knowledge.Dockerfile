@@ -40,6 +40,7 @@ COPY fixes/util.py backend/app/qr/util.py
 COPY --from=dashboard /src/MuseumGuide_Docker_Bundle/fixes/folder-dist/ frontend/dist/
 COPY --from=original /opt/museum/content/images/CMA-135180.webp frontend/dist/assets/
 COPY docker/health.py /usr/local/bin/museum-health.py
+COPY --chmod=755 docker/knowledge-entrypoint.sh /usr/local/bin/museum-entrypoint
 RUN python -B /tmp/knowledge-boundary.py /app/backend/app
 USER museum
 ENV KNOWLEDGE_DIR=/knowledge HF_HUB_OFFLINE=1 STORAGE_DIR=/state/storage
