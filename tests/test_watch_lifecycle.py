@@ -252,6 +252,25 @@ class JobLifecycle(WatchFixture):
         self.assertEqual(retry['index_epoch'], doc['index_epoch'] + 1)
         self.assertEqual(storage.pdf_path(retry).read_bytes(), self.data)
 
+    def test_queued_cancellation_targets_only_the_claimed_generation(self):
+        self.submit('Book7')
+        doc = reviews.decide(MANAGER, self.ident, 'Book7', 'approve')
+
+        def after_cancel(key, *, version=None):
+            # The next request may arrive between SQLite commit and vector cleanup.
+            documents.retry_document(self.ident, 'Book7', None)
+            self.assertEqual(key, doc['doc_id'])
+            self.assertIsNotNone(version)
+            self.assertEqual(version['sha256'], doc['sha256'])
+            self.assertEqual(version['index_epoch'], doc['index_epoch'])
+            self.assertGreater(self.current(key)['index_epoch'], version['index_epoch'])
+
+        self.remove_vectors.side_effect = after_cancel
+        self.assertEqual(documents.cancel_document(self.ident, 'book7', None),
+                         {'status': 'cancelled', 'doc_id': 'book7'})
+        self.remove_vectors.assert_called_once()
+        self.assertEqual(jobs.claim()['doc_id'], 'Book7')
+
     def test_cancellation_racing_publication_survives_restart(self):
         def close_call(job, pages, models, **kwargs):
             self.assertTrue(list(pages))

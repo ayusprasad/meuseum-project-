@@ -333,7 +333,8 @@ def cancel_document(folder_id: str, doc_id: str, request: Request):
             remove_vectors = True
         s.audit(db, folder_id, doc_id, reviews.name(actor), 'cancel ingestion')
     if remove_vectors:
-        pgvector.delete_document(doc_id)
+        # The SQLite ID is case-insensitive. A retry can already own a newer index.
+        pgvector.delete_document(row['doc_id'], version=row)
     return {'status': 'cancelling' if row['index_status'] == 'processing' else 'cancelled', 'doc_id': doc_id}
 
 
