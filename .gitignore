@@ -61,6 +61,14 @@ MuseumGuide_Docker_Bundle/scan-status/
 !/packaging/arm-wheel-index.json
 !/packaging/test-arm.yml
 !/packaging/context/arm-warmup.py
+!/packaging/portable/
+/packaging/portable/**
+!/packaging/portable/.gitattributes
+!/packaging/portable/README.md
+!/packaging/portable/backup/
+!/packaging/portable/backup/*.sh
+!/packaging/portable/backup/pgvector-init/
+!/packaging/portable/backup/pgvector-init/*.sh
 
 # LAN deployment. Runtime credentials remain untracked.
 !/docker-compose.yml
