@@ -241,13 +241,13 @@ def decide(actor: dict, ident: str, doc_id: str, action: str, reason: str = '') 
     if previous:
         try:
             cleanup(previous)
-        except Exception:
-            log.exception('Previous revision retired. Storage cleanup will retry.')
+        except Exception as exc:
+            log.error('Previous revision cleanup pending doc=%s cause=%s', previous['doc_id'], type(exc).__name__)
     if action != 'approve':
         try:
             cleanup(item)
         except Exception as exc:
-            log.exception('Cleanup queued for %s', item['doc_id'])
+            log.error('Cleanup queued doc=%s cause=%s', item['doc_id'], type(exc).__name__)
             raise HTTPException(503, 'Access revoked. Storage cleanup will retry automatically.') from exc
     with s.database() as db:
         return {'status': 'deleted'} if action == 'delete' else s.document(db, ident, doc_id)

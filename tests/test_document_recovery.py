@@ -350,6 +350,45 @@ class RecoveryTests(FolderFixture):
         self.assertEqual(self.vectors, {})
         self.assertEqual(engine.check(), [])
 
+    def test_one_unavailable_cleanup_does_not_block_startup_or_other_retries(self):
+        for key in ("a1", "a2"):
+            self.submit(key)
+            with patch.object(reviews, "cleanup", side_effect=OSError("fixture")), self.assertLogs(reviews.log):
+                self.denied(503, reviews.decide, MANAGER, self.ident, key, "reject")
+        original = reviews.cleanup
+
+        def cleanup(row):
+            if row["doc_id"] == "a1":
+                raise PermissionError("private path")
+            return original(row)
+
+        with patch.object(reviews, "cleanup", side_effect=cleanup), self.assertLogs(jobs.log) as logs:
+            jobs.recover()
+        self.assertNotIn("private path", str(logs.output))
+        self.assertIn("PermissionError", str(logs.output))
+        self.assertTrue(self.current("a1")["cleanup"])
+        self.assertFalse(self.current("a2")["cleanup"])
+        self.assertFalse(storage.snapshot(self.ident)[1])
+        jobs.retry_cleanup()
+        self.assertFalse(self.current("a1")["cleanup"])
+        self.assertEqual(engine.check(), [])
+
+    def test_startup_uses_cleanup_queue_for_revoked_vectors(self):
+        self.publish()
+        cleanup = self.remove_vectors.side_effect
+        self.remove_vectors.side_effect = ConnectionError("storage unavailable")
+        with self.assertLogs(reviews.log, level="ERROR"):
+            self.denied(503, reviews.decide, MANAGER, self.ident, "a1", "delete")
+        self.remove_vectors.reset_mock()
+        with self.assertLogs(jobs.log, level="WARNING"):
+            jobs.recover()
+        self.remove_vectors.assert_called_once_with("a1")
+        self.assertEqual(storage.snapshot(self.ident)[1], {})
+        self.assertIn("a1", self.vectors)
+        self.remove_vectors.side_effect = cleanup
+        jobs.retry_cleanup()
+        self.assertEqual(engine.check(), [])
+
     def test_committed_job_survives_restart_and_unknown_vectors_are_removed(self):
         job = self.publish()
         self.vectors["orphan"] = self.vectors["a1"].copy()

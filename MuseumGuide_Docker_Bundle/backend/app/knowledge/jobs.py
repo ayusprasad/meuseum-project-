@@ -231,7 +231,11 @@ def retry_cleanup():
     with s.database() as db:
         items = list(db.execute(s.DOCS + ' WHERE cleanup=1'))
     for row in items:
-        reviews.cleanup(dict(row))
+        try:
+            reviews.cleanup(dict(row))
+        except Exception as exc:
+            # SQLite already revoked access. Leave this row pending for the next sweep.
+            log.warning('Document cleanup pending doc=%s cause=%s', row['doc_id'], type(exc).__name__)
 
 
 def recover():
@@ -245,6 +249,7 @@ def recover():
         db.execute("""UPDATE documents SET graph_status='queued', graph_attempts=max(0,graph_attempts-1)
                       WHERE graph_status='processing' AND index_status='indexed'""")
         expected = {r['doc_id']: dict(r) for r in db.execute(s.DOCS + " WHERE status='approved'")}
+        pending_cleanup = {r[0] for r in db.execute('SELECT doc_id FROM documents WHERE cleanup=1')}
         actual = pgvector.inventory()
         for key, row in expected.items():
             if row['index_status'] != 'indexed':
@@ -266,7 +271,8 @@ def recover():
                 valid = False
             if not valid or not matches(row, actual.get(key)):
                 requeue(db, row, 'startup-index-repair')
-    for key in actual.keys() - expected.keys():
+    # Retired documents with a durable cleanup record get exactly one retry below.
+    for key in actual.keys() - expected.keys() - pending_cleanup:
         pgvector.delete_document(key)
     retry_cleanup()
     for path in (s.ROOT / '.incoming').glob('*.part'):
