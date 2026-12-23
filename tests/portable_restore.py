@@ -124,5 +124,61 @@ class Compatibility(Fixtures):
         self.assertIn("TO museum_app", (self.root / "grants.sql").read_text())
 
 
+class Catalogue(Fixtures):
+    def test_existing_site_with_uncheckpointed_wal_is_untouched(self):
+        db = self.state / "museum.db"
+        (self.state / ".content-initialized").touch()
+        with sqlite3.connect(db) as connection:
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute("CREATE TABLE local (id INTEGER)")
+            connection.commit()
+            wal = db.with_name("museum.db-wal")
+            before = wal.read_bytes()
+            self.invoke(APP)
+            self.assertEqual(wal.read_bytes(), before)
+            self.assertEqual(connection.execute("SELECT count(*) FROM local").fetchone(), (0,))
+        connection.close()
+
+    def test_unmarked_state_must_never_be_overwritten(self):
+        self.archive("app_state.tar.gz", self.app)
+        original = self.state / "museum.db"
+        original.write_bytes(b"existing site data")
+        self.invoke(APP, success=False)
+        self.assertEqual(original.read_bytes(), b"existing site data")
+        self.assertFalse((self.state / ".content-initialized").exists())
+
+    def test_marker_without_db_is_not_an_empty_install(self):
+        self.archive("app_state.tar.gz", self.app)
+        (self.state / ".content-initialized").touch()
+        self.invoke(APP, success=False)
+        self.assertFalse((self.state / "museum.db").exists())
+
+    def test_bad_archive_checksum_stops_before_publication(self):
+        archive = self.archive("app_state.tar.gz", self.app)
+        with archive.open("ab") as handle:
+            handle.write(b"changed")
+        self.invoke(APP, success=False)
+        self.assertFalse((self.state / "museum.db").exists())
+
+    def test_invalid_sqlite_never_publishes_seed_marker(self):
+        self.archive("app_state.tar.gz", {**self.app, "museum.db": b"broken"})
+        self.invoke(APP, success=False)
+        self.assertFalse((self.state / ".content-initialized").exists())
+        self.assertFalse((self.state / "museum.db").exists())
+
+    def test_interrupted_publication_retries_without_recopied_data(self):
+        self.archive("app_state.tar.gz", self.app)
+        self.fake("touch", "exit 1")
+        self.invoke(APP, success=False)
+        db = self.state / "museum.db"
+        self.assertEqual(db.read_bytes(), self.seed)
+        inode = db.stat().st_ino
+        self.assertFalse((self.state / ".content-initialized").exists())
+        self.fake("touch", 'exec /usr/bin/touch "$@"')
+        self.invoke(APP)
+        self.assertTrue((self.state / ".content-initialized").is_file())
+        self.assertEqual(db.stat().st_ino, inode)
+
+
 if __name__ == "__main__":
     unittest.main()
