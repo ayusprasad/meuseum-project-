@@ -4,6 +4,7 @@ Use real temporary files, SQLite and the isolated PDF parser. Only pgvector's
 external commit boundary is simulated here. test_folder_rag exercises real SQL.
 """
 
+import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 import unittest
@@ -67,6 +68,31 @@ class RecoveryTests(FolderFixture):
         self.assertEqual(storage.snapshot(self.ident)[1], {"a1": job["sha256"]})
         self.assertEqual(engine.check(), [])
         return job
+
+    def test_only_parser_settings_reach_validation_and_extraction(self):
+        private_keys = ("MYSQL_PASSWORD", "VECTOR_DB_PASSWORD", "LLM_API_KEY",
+                        "MUSEUM_RAG_TOKEN", "HTTPS_PROXY", "KNOWLEDGE_PRIVATE_KEY")
+        settings = {
+            "KNOWLEDGE_MAX_PAGES": "35", "KNOWLEDGE_ZIP_RATIO": "100",
+            "KNOWLEDGE_OCR_LANGUAGE": "eng+ben", "KNOWLEDGE_OCR_MARKER": str(self.root / "marker"),
+            "STORAGE_DIR": str(self.root), "KNOWLEDGE_PACE": "0",
+        }
+        with (patch.dict(os.environ, {**dict.fromkeys(private_keys, "sensitive"), **settings}),
+              patch.object(reviews.subprocess, "Popen", wraps=reviews.subprocess.Popen) as launch):
+            doc = self.claim()
+            jobs.process(doc, None)
+        self.assertEqual(self.current(doc["doc_id"])["index_status"], "indexed")
+        self.assertEqual(launch.call_count, 2)
+        validation, extraction = (call.kwargs.get("env") for call in launch.call_args_list)
+        for env in (validation, extraction):
+            self.assertIsNotNone(env)
+            self.assertFalse(set(private_keys).intersection(env))
+            self.assertEqual(env["KNOWLEDGE_ZIP_RATIO"], "100")
+        self.assertNotIn("KNOWLEDGE_OCR_MARKER", validation)
+        self.assertNotIn("STORAGE_DIR", validation)
+        self.assertEqual(extraction["KNOWLEDGE_PACE"], "1")
+        for key in ("KNOWLEDGE_MAX_PAGES", "KNOWLEDGE_OCR_LANGUAGE", "KNOWLEDGE_OCR_MARKER", "STORAGE_DIR"):
+            self.assertEqual(extraction[key], settings[key])
 
     def test_rollback_does_not_reserve_failed_upload(self):
         with (

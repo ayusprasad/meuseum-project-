@@ -24,6 +24,26 @@ PARSER = Path(__file__).with_name('parse.py')
 log = logging.getLogger('museum.documents')
 
 
+def parser_environment(*, extracting: bool = False) -> dict[str, str]:
+    """Give the document process only its runtime and format settings."""
+    allowed = {
+        'PATH', 'SYSTEMROOT', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TMPDIR', 'TEMP', 'TMP',
+        'OMP_NUM_THREADS', 'OMP_THREAD_LIMIT', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS',
+        'KNOWLEDGE_ZIP_MB', 'KNOWLEDGE_ZIP_RATIO',
+    }
+    if extracting:
+        allowed.update({
+            'KNOWLEDGE_MAX_MB', 'KNOWLEDGE_MAX_PAGES', 'KNOWLEDGE_OCR_LANGUAGE',
+            'KNOWLEDGE_OCR_MARKER', 'KNOWLEDGE_TESSDATA', 'STORAGE_DIR',
+            'KNOWLEDGE_PADDLE_PYTHON', 'KNOWLEDGE_PADDLE_LANG',
+            'KNOWLEDGE_PADDLE_VL', 'KNOWLEDGE_PADDLE_TIMEOUT',
+        })
+    env = {key: os.environ[key] for key in allowed if key in os.environ}
+    if extracting:
+        env['KNOWLEDGE_PACE'] = '1'
+    return env
+
+
 def name(actor):
     return actor.get('display_name') or actor['username']
 
@@ -110,6 +130,7 @@ def submit(actor: dict, ident: str, filename: str, stream: BinaryIO, doc_id: str
         try:
             result = subprocess.run(
                 [sys.executable, '-I', '-B', str(PARSER), temp.name, '--validate'],
+                env=parser_environment(),
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 timeout=90,

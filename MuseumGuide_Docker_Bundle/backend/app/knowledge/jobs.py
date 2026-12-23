@@ -58,7 +58,7 @@ def pages(paths: list[Path] | Path, meta: dict, start_page: int):
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
-        env={**os.environ, 'KNOWLEDGE_PACE': '1'},
+        env=reviews.parser_environment(extracting=True),
         text=True,
         encoding='utf8',
     ) as child:
