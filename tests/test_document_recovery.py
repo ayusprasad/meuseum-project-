@@ -39,6 +39,7 @@ class RecoveryTests(FolderFixture):
                     "sha256": row["sha256"],
                     "embed_model": "bge-m3",
                     "index_epoch": row["index_epoch"],
+                    "chunk_version": jobs.pgvector.CHUNK_VERSION,
                     "last_page": number,
                     "last_chunk": len(extracted)-1,
                     "chunk_count": len(extracted),
@@ -250,6 +251,16 @@ class RecoveryTests(FolderFixture):
         self.vectors["a1"]["last_chunk"] += 1
         jobs.reconcile()
         self.assertEqual(jobs.claim()["index_epoch"], 2)
+
+    def test_obsolete_chunking_is_requeued_once_and_keeps_the_source(self):
+        doc = self.publish()
+        self.vectors["a1"]["chunk_version"] -= 1
+        jobs.reconcile()
+        jobs.reconcile()
+        self.assertEqual(storage.snapshot(self.ident)[1], {})
+        self.assertEqual(jobs.claim()["index_epoch"], doc["index_epoch"] + 1)
+        self.assertIsNone(jobs.claim())
+        self.assertEqual(storage.pdf_path(doc).read_bytes(), self.data)
 
     def test_shutdown_preserves_retries_and_graph_defers_to_ingest(self):
         self.publish()

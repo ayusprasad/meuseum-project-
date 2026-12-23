@@ -254,6 +254,19 @@ class PgvectorTests(unittest.TestCase):
         self.assertEqual(store.prepare_resume(latest, self.models), 2)
         self.assertEqual(store.source("A", "a1", 1, DIGEST), SHARED)
 
+    def test_incompatible_chunking_restarts_a_partial_index(self):
+        doc = self.index("a1", "A", SHARED)
+        self.assertEqual(store.prepare_resume(doc, self.models), 1)
+        store.index_document_resumable(doc, [(1, SHARED)], self.models, start_page=1)
+        self.assertEqual(store.prepare_resume(doc, self.models), 2)
+        with store.connect() as db:
+            db.execute("UPDATE folder_documents SET chunk_version=%s WHERE doc_id=%s",
+                       (store.CHUNK_VERSION - 1, doc["doc_id"]))
+        self.assertEqual(store.prepare_resume(doc, self.models), 1)
+        current = store.inventory()[doc["doc_id"]]
+        self.assertEqual(current["chunk_version"], store.CHUNK_VERSION)
+        self.assertEqual((current["last_page"], current["chunk_count"]), (0, 0))
+
     def test_cleanup_is_logged_and_repeatable(self):
         with store.connect() as db:
             db.execute("""CREATE TABLE artifacts (artifact_id text, index_version int, qr_key text,

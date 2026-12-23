@@ -348,6 +348,7 @@ def matches(row, entry):
         entry
         and entry['chunk_count']
         and entry['chunk_count'] == row['chunk_count']
+        and entry.get('chunk_version') == pgvector.CHUNK_VERSION
         and entry.get('index_epoch', 0) == row.get('index_epoch', 0)
         and entry.get('last_chunk', row['chunk_count'] - 1) == row['chunk_count'] - 1
         and entry.get('last_page', row['page_count']) == row['page_count']

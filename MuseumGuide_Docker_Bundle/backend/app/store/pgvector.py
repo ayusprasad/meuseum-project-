@@ -350,26 +350,28 @@ def prepare_resume(document: Mapping[str, Any], models: Any) -> int:
     name = document["stored_filename"]
     validate_name(name, doc_id, document["folder_name"])
     model_name = getattr(models.embed, "model_name", os.getenv("EMBEDDING_MODEL", "bge-m3"))
+    epoch = document.get("index_epoch", 0)
     with connect() as db:
         _lock(db, doc_id)
         existing = db.execute(
-            "SELECT folder_id,folder_name,doc_name,sha256,embed_model,index_epoch FROM folder_documents WHERE doc_id=%s",
+            """SELECT folder_id,folder_name,doc_name,sha256,embed_model,chunk_version,index_epoch
+               FROM folder_documents WHERE doc_id=%s""",
             (doc_id,),
         ).fetchone()
         progress = db.execute(
             "SELECT last_page FROM folder_index_progress WHERE doc_id=%s", (doc_id,)
         ).fetchone()
         expected = (document["folder_id"], document["folder_name"], name, document["sha256"], model_name,
-                    document.get("index_epoch", 0))
-        if existing and existing[-1] > expected[-1]:
+                    CHUNK_VERSION, epoch)
+        if existing and existing[-1] > epoch:
             raise RuntimeError("Index generation superseded")
         if not existing or tuple(existing) != expected or not progress:
-            # A changed source/model or a pre-checkpoint index must start cleanly.
+            # Page checkpoints depend on the exact source, embedder and chunk boundaries.
             db.execute("DELETE FROM folder_documents WHERE doc_id=%s", (doc_id,))
             db.execute(
-                """INSERT INTO folder_documents(doc_id,folder_id,folder_name,doc_name,sha256,embed_model,index_epoch,chunk_version)
+                """INSERT INTO folder_documents(doc_id,folder_id,folder_name,doc_name,sha256,embed_model,chunk_version,index_epoch)
                    VALUES(%s,%s,%s,%s,%s,%s,%s,%s)""",
-                (doc_id, *expected, CHUNK_VERSION),
+                (doc_id, *expected),
             )
             db.execute("INSERT INTO folder_index_progress(doc_id,last_page) VALUES(%s,0)", (doc_id,))
             return 1
@@ -385,8 +387,8 @@ def _index_page(document: Mapping[str, Any], page: int, text: str, models: Any) 
         _lock(db, doc_id)
         last = db.execute(
             """SELECT last_page FROM folder_index_progress JOIN folder_documents USING(doc_id)
-               WHERE doc_id=%s AND sha256=%s AND index_epoch=%s""",
-            (doc_id, document["sha256"], document.get("index_epoch", 0))
+               WHERE doc_id=%s AND sha256=%s AND index_epoch=%s AND chunk_version=%s""",
+            (doc_id, document["sha256"], document.get("index_epoch", 0), CHUNK_VERSION)
         ).fetchone()
         if not last:
             raise RuntimeError("Index checkpoint disappeared")
@@ -479,7 +481,7 @@ def inventory() -> dict[str, dict]:
     with connect() as db:
         rows = db.execute("""
             SELECT d.doc_id,d.folder_id,d.folder_name,d.doc_name,d.sha256,d.embed_model,count(c.chunk_id),
-                   max(i.last_page),max(g.next_chunk),max(c.chunk_index),d.index_epoch
+                   max(i.last_page),max(g.next_chunk),max(c.chunk_index),d.index_epoch,d.chunk_version
               FROM folder_documents d LEFT JOIN folder_chunks_v2 c USING (doc_id)
               LEFT JOIN folder_index_progress i USING (doc_id)
               LEFT JOIN folder_graph_progress g USING (doc_id)
@@ -494,8 +496,9 @@ def inventory() -> dict[str, dict]:
             "embed_model": model,
             "chunk_count": count,
             "last_page": last, "graph_cursor": graph, "last_chunk": last_chunk, "index_epoch": epoch,
+            "chunk_version": chunk_version,
         }
-        for doc, folder, slug, name, sha, model, count, last, graph, last_chunk, epoch in rows
+        for doc, folder, slug, name, sha, model, count, last, graph, last_chunk, epoch, chunk_version in rows
     }
 
 

@@ -336,5 +336,6 @@ class JobLifecycle(WatchFixture):
         self.inventory.return_value = {ident: dict(
             folder_id=self.ident, folder_name=doc['folder_name'], sha256=doc['sha256'],
             doc_name=doc['stored_filename'], chunk_count=3, embed_model='bge-m3',
+            chunk_version=jobs.pgvector.CHUNK_VERSION,
         )}
         self.assertEqual(engine.check(), [])
