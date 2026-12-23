@@ -1,8 +1,9 @@
 """Characterize cross-cutting middleware without mounting private state."""
+import asyncio
 import gzip
 from types import SimpleNamespace
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from fastapi import HTTPException
 from starlette.requests import Request
@@ -45,6 +46,21 @@ class Middleware(unittest.IsolatedAsyncioTestCase):
                                headers={"content-length": str(len(data))})
         self.assertEqual(gzip.decompress(response.body), data)
         self.assertIn("museum_visitor", response.headers["set-cookie"])
+
+    async def test_unbounded_downloads_and_byte_ranges_remain_streams(self):
+        for headers in ({}, {"content-length": "50000000"},
+                        {"content-length": "600", "content-disposition": "inline"},
+                        {"content-length": "600", "content-range": "bytes 0-599/800"}):
+            with self.subTest(headers=headers):
+                parts = [b"x" * 300, b"y" * 300]
+                response = await serve(request(), parts, media_type="text/plain", headers=headers,
+                                       status_code=206 if "content-range" in headers else 200)
+                self.assertNotIn("content-encoding", response.headers)
+                self.assertEqual([part async for part in response.body_iterator], parts)
+
+    async def test_compression_preserves_other_vary_fields(self):
+        response = await serve(request(), [b"x" * 600], headers={"content-length": "600", "vary": "Origin"})
+        self.assertEqual(set(response.headers["vary"].split(", ")), {"Origin", "Accept-Encoding"})
 
     async def test_upload_disabled_and_limits(self):
         with patch.object(config, "UPLOAD_ENABLED", False):

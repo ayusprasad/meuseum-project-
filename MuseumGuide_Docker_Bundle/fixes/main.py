@@ -292,8 +292,14 @@ async def guard_and_headers(request: Request, call_next):
     if 'text/html' in ctype:
         response.headers.setdefault('Content-Security-Policy', DOCUMENT_POLICY)
 
+    # Preserve streaming, byte offsets and download headers on file responses.
+    length = response.headers.get('content-length', '')
     if (
-        response.status_code != 304
+        response.status_code not in (206, 304)
+        and request.method != 'HEAD'
+        and length.isdecimal() and 500 <= int(length) <= 2 * 1024 * 1024
+        and 'content-disposition' not in response.headers
+        and 'content-range' not in response.headers
         and request.url.path != '/api/chat'
         and not request.url.path.startswith('/api/auth/')
         and 'gzip' in request.headers.get('accept-encoding', '').lower()
@@ -302,18 +308,14 @@ async def guard_and_headers(request: Request, call_next):
         and not ctype.startswith('image/')
         and not ctype.startswith('application/pdf')
     ):
-        body = b''
-        async for chunk in response.body_iterator:
-            body += chunk
-        headers = dict(response.headers)
-        if len(body) >= 500:
-            compressed = gzip.compress(body)
-            headers['content-encoding'] = 'gzip'
-            headers['content-length'] = str(len(compressed))
-            headers['vary'] = 'Accept-Encoding'
-            return Response(content=compressed, status_code=response.status_code, headers=headers, media_type=response.media_type)
-        headers['content-length'] = str(len(body))
-        return Response(content=body, status_code=response.status_code, headers=headers, media_type=response.media_type)
+        body = b''.join([chunk async for chunk in response.body_iterator])
+        compressed = await asyncio.to_thread(gzip.compress, body, compresslevel=5)
+        response.headers['content-encoding'] = 'gzip'
+        response.headers['content-length'] = str(len(compressed))
+        response.headers.add_vary_header('Accept-Encoding')
+        result = Response(content=compressed, status_code=response.status_code)
+        result.raw_headers = response.raw_headers
+        return result
 
     return response
 
