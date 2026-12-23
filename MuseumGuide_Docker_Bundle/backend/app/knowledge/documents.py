@@ -246,10 +246,10 @@ def list_documents(folder_id: str, request: Request):
 @router.post(DOCS, status_code=201)
 def upload(folder_id: str, request: Request, file: UploadFile = File(...), doc_id: str | None = Form(None),
            replaces_doc_id: str | None = Form(None)):
-    from ..main import _upload_guard
+    from ..main import admit_upload
 
     actor = staff(request)
-    _upload_guard(request, 1)
+    admit_upload(request)
     ext = extension(file.filename or '')
     mime = (file.content_type or '').partition(';')[0].lower()
     if ext and mime not in ALLOWED_UPLOAD_MIMES[ext]:

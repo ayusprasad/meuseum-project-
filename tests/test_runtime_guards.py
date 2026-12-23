@@ -1,5 +1,6 @@
 """Characterize cross-cutting middleware without mounting private state."""
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 import gzip
 from types import SimpleNamespace
 import unittest
@@ -72,6 +73,46 @@ class Middleware(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(HTTPException) as exc:
                 main._upload_guard(request(), 1)
             self.assertEqual(exc.exception.status_code, 429)
+
+    async def test_upload_slots_are_released_on_failure(self):
+        gate = asyncio.BoundedSemaphore(1)
+        entered, proceed = asyncio.Event(), asyncio.Event()
+
+        async def handler(req):
+            entered.set()
+            await proceed.wait()
+            raise OSError("private filename")
+
+        with patch.dict(main.state, upload_slots=gate), patch.object(access, "authorize"):
+            path = "/api/folders/test/documents"
+            first = asyncio.create_task(main.guard_and_headers(request(path, "POST"), handler))
+            await entered.wait()
+            try:
+                self.assertTrue(gate.locked())
+                busy = await serve(request(path, "POST"), [b"ignored"])
+                self.assertEqual(busy.status_code, 429)
+                self.assertTrue(busy.headers["x-request-id"])
+            finally:
+                proceed.set()
+                self.assertEqual((await first).status_code, 500)
+            self.assertFalse(gate.locked())
+
+    async def test_expired_hosts_can_be_reclaimed_without_resetting_active_limits(self):
+        main.limits["old"].append(900)
+        main.limits["current"].append(999)
+        main._expire_buckets(main.limits, 940)
+        self.assertEqual(set(main.limits), {"current"})
+
+    def test_parallel_upload_limits_share_one_reservation(self):
+        def send(_):
+            try:
+                main.admit_upload(request())
+                return 201
+            except HTTPException as exc:
+                return exc.status_code
+        with patch.multiple(config, UPLOAD_ENABLED=True, UPLOAD_RATE_LIMIT_PER_HOUR=3), \
+                ThreadPoolExecutor(max_workers=10) as pool:
+            self.assertCountEqual(pool.map(send, range(10)), [201] * 3 + [429] * 7)
 
     async def test_guest_denied_staff_api_even_when_sessions_unavailable(self):
         with patch.object(access, "enabled", return_value=True), patch.object(access, "_session", side_effect=OSError):

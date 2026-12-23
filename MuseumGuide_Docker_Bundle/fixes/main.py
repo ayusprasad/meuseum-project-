@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import tempfile
+import threading
 import time
 from typing import Literal
 import uuid
@@ -36,6 +37,14 @@ state = {}
 limits = defaultdict(deque)
 stt_limits = defaultdict(deque)
 upload_limits = defaultdict(deque)
+_upload_lock = threading.Lock()
+_next_upload_sweep = 0.0
+
+
+def _expire_buckets(buckets, cutoff):
+    for key, events in list(buckets.items()):
+        if not events or events[-1] < cutoff:
+            del buckets[key]
 
 
 def _req_id(request: Request) -> str:
@@ -118,6 +127,7 @@ async def lifespan(app):
     state.update(
         records=records, models=None, index_error=None, stopping=False, chat_active=0,
         metrics={'chat_requests':0}, chat_slots=asyncio.Semaphore(config.MAX_CONCURRENT_LLM),
+        upload_slots=asyncio.BoundedSemaphore(max(1, int(os.getenv('MAX_CONCURRENT_UPLOADS', '4')))),
         readiness={'database':'ready','records':'ready','models':'warming','indexes':'warming',
                    'ollama':'warming','mysql':'disabled','stage_ms':{}},
         llm_state='warming', qa_logger=None, qa_session_salt=config.MYSQL_SESSION_SALT or uuid.uuid4().hex,
@@ -253,6 +263,10 @@ async def guard_and_headers(request: Request, call_next):
     if request.url.path.startswith('/api/') and not static:
         host = _client_ip(request)
         now = time.monotonic()
+        if now >= state.get('next_rate_sweep', 0):
+            state['next_rate_sweep'] = now + 60
+            _expire_buckets(limits, now - 60)
+            _expire_buckets(stt_limits, now - 60)
         queue = limits[(host, 'auth' if request.url.path.startswith('/api/auth/') else 'general')]
         while queue and queue[0] < now - 60:
             queue.popleft()
@@ -261,8 +275,16 @@ async def guard_and_headers(request: Request, call_next):
         queue.append(now)
 
     try:
-        if request.url.path in ('/api/chat', '/api/reports', '/api/stt', '/api/decode-qr') or (
-            request.method=='POST' and request.url.path.endswith('/documents')):
+        if request.method == 'POST' and request.url.path.endswith('/documents'):
+            # Backpressure before Starlette spools multipart data and starts
+            # parser subprocesses. The per-host policy still runs in upload().
+            slots = state.setdefault('upload_slots', asyncio.BoundedSemaphore(4))
+            if slots.locked():
+                return _error_json(429, 'rate_limited', 'Uploads are busy. Please retry shortly.', rid,
+                                   headers={'Retry-After': '2'})
+            async with slots:
+                response = await call_next(request)
+        elif request.url.path in ('/api/chat', '/api/reports', '/api/stt', '/api/decode-qr'):
             response = await call_next(request)
         else:
             response = await asyncio.wait_for(call_next(request), timeout=config.REQUEST_TIMEOUT_S)
@@ -636,9 +658,27 @@ async def browse_artifacts(request: Request, response: Response, search: str = '
     return {'total': len(rows), 'items': [card(r) for r in rows[offset:offset+limit]]}
 
 
+def admit_upload(request):
+    """Check and reserve one upload atomically across FastAPI worker threads."""
+    global _next_upload_sweep
+    with _upload_lock:
+        now = time.monotonic()
+        if now >= _next_upload_sweep:
+            _expire_buckets(upload_limits, now - 3600)
+            _next_upload_sweep = now + 60
+        _upload_guard(request, 1)
+
+
 def _upload_guard(request, count):
+    import os
+
     if not config.UPLOAD_ENABLED:
         raise HTTPException(404, 'Document uploads are disabled')
+    # Only legacy installations define a request-size policy. Folder uploads
+    # remain streamed without a new size cutoff.
+    maximum = getattr(config, 'UPLOAD_MAX_MB', None)
+    if maximum and int(request.headers.get('content-length', '0')) > maximum * 1024 * 1024:
+        raise HTTPException(413, 'Document exceeds the configured upload limit')
     host = _client_ip(request)
     queue = upload_limits[host]
     now = time.monotonic()
