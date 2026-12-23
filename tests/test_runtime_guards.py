@@ -2,6 +2,7 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 import gzip
+import json
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -122,6 +123,19 @@ class Middleware(unittest.IsolatedAsyncioTestCase):
                 await access.authorize(req)
             self.assertEqual(exc.exception.status_code, 401)
             self.assertTrue(req.state.principal["guest"])
+
+    async def test_error_log_uses_template_and_request_id_only(self):
+        async def handler(req):
+            req.scope["route"] = SimpleNamespace(path="/f/{token}")
+            raise ValueError("private content")
+
+        with patch.object(access, "authorize"), self.assertLogs(main.log, "ERROR") as captured:
+            response = await main.guard_and_headers(request("/f/privatevalue"), handler)
+        entry = json.loads(captured.records[0].getMessage())
+        self.assertEqual(entry["request_id"], response.headers["x-request-id"])
+        self.assertEqual(entry["route"], "/f/{token}")
+        self.assertEqual(entry["cause"], "ValueError")
+        self.assertNotIn("private", str(captured.output))
 
     async def test_first_manager_setup_is_local_only(self):
         req = request("/api/auth/bootstrap", "POST")

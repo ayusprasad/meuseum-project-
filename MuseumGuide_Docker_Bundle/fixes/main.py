@@ -171,8 +171,8 @@ async def lifespan(app):
                 state['index_error'] = None
                 state['knowledge_task'] = asyncio.create_task(jobs.run(state))
                 return
-            except Exception:
-                log.exception('Could not start folder indexer. Retrying.')
+            except Exception as exc:
+                log.error('Could not start folder indexer. Retrying (%s).', type(exc).__name__)
                 state['index_error'] = 'Search model unavailable'
                 state['readiness'].update(models='unavailable', indexes='unavailable')
                 await asyncio.sleep(delay)
@@ -239,10 +239,19 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     return _error_json(422, 'validation_error', msg, _req_id(request), detail=errs)
 
 
+def _log_failure(request, rid, exc, status):
+    # Raw paths may be QR secrets. Driver exceptions can include query parameters.
+    route = getattr(request.scope.get('route'), 'path', 'unmatched')
+    log.log(logging.WARNING if status == 504 else logging.ERROR, json.dumps({
+        'event': 'request_error', 'status': status, 'request_id': rid,
+        'route': route, 'cause': type(exc).__name__,
+    }, separators=(',', ':')))
+
+
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     rid = _req_id(request)
-    log.error('Unhandled error on %s [%s]: %s', request.url.path, rid, type(exc).__name__)
+    _log_failure(request, rid, exc, 500)
     return _error_json(500, 'internal_error', 'An unexpected server error occurred. Please retry.', rid)
 
 
@@ -288,11 +297,11 @@ async def guard_and_headers(request: Request, call_next):
             response = await call_next(request)
         else:
             response = await asyncio.wait_for(call_next(request), timeout=config.REQUEST_TIMEOUT_S)
-    except asyncio.TimeoutError:
-        log.warning('Request timeout on %s [%s]', request.url.path, rid)
+    except asyncio.TimeoutError as exc:
+        _log_failure(request, rid, exc, 504)
         return _error_json(504, 'request_timeout', 'The request timed out. Please retry.', rid)
     except Exception as exc:
-        log.error('Middleware caught error on %s [%s]: %s', request.url.path, rid, type(exc).__name__)
+        _log_failure(request, rid, exc, 500)
         return _error_json(500, 'internal_error', 'An unexpected server error occurred. Please retry.', rid)
 
     if 'X-Request-ID' not in response.headers:
@@ -845,8 +854,8 @@ async def chat(body: Chat, request: Request):
                         total_ms=round((time.perf_counter()-started)*1000,2), error=False,
                         session_salt=state['qa_session_salt'], user_id=who.get('id'), role=who.get('role','AUDIENCE'))
                     scores['qa_id'] = state['qa_logger'].enqueue_qa(entry, sources)
-            except Exception:
-                log.exception('Could not save chat analytics')
+            except Exception as exc:
+                log.warning('Could not save chat analytics request=%s cause=%s', rid, type(exc).__name__)
             yield event('sources', pages)
             yield event('result', dict(result, audio_ready=bool(citations),
                 validation={'crag_grade':'Correct' if citations else 'Incorrect',
