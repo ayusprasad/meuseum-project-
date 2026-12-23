@@ -5,6 +5,17 @@ from ..store import pgvector
 from . import jobs, storage as s, watcher
 
 
+def counts():
+    """Status probes need only totals, never filenames, OCR details or errors."""
+    with s.database() as db:
+        row = db.execute("""SELECT count(*) AS total,
+                         count(*) FILTER (WHERE index_status='indexed') AS indexed,
+                         count(*) FILTER (WHERE index_status='failed') AS errors
+                         FROM documents WHERE status='approved'""").fetchone()
+        return dict(indexed=row['indexed'], errors=row['errors'],
+                    queued=row['total'] - row['indexed'] - row['errors'])
+
+
 def report():
     with s.database() as db:
         rows = db.execute(s.DOCS + " WHERE status='approved' ORDER BY d.folder_id, d.id")

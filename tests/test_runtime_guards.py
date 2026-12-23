@@ -12,6 +12,8 @@ from starlette.requests import Request
 from starlette.responses import StreamingResponse
 
 from backend.app import access, config, main
+from backend.app.knowledge import engine, storage
+from test_document_reviews import FolderFixture
 
 
 def request(path="/api/artifacts", method="GET"):
@@ -182,3 +184,53 @@ class Credentials(unittest.TestCase):
                 access.change_password(body, req)
             self.assertEqual(exc.exception.status_code, 401)
             self.assertIn("FOR UPDATE", str(execute.call_args.args[0]))
+
+
+class Health(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.enterContext(patch.dict(main.state, {
+            "records": {}, "readiness": {}, "llm_state": "warm", "index_error": None,
+        }, clear=True))
+
+    async def test_simultaneous_probes_share_work_and_next_probe_is_fresh(self):
+        entered = asyncio.Event()
+        release = asyncio.Event()
+
+        async def sync():
+            entered.set()
+            await release.wait()
+
+        with patch.object(main, "_sync_catalog", side_effect=sync) as refresh, \
+                patch.object(main.engine, "counts", return_value=dict(indexed=2, errors=1, queued=3)) as counts:
+            tasks = [asyncio.create_task(main.health()) for _ in range(12)]
+            await entered.wait()
+            tasks[0].cancel()
+            release.set()
+            with self.assertRaises(asyncio.CancelledError):
+                await tasks[0]
+            results = await asyncio.gather(*tasks[1:])
+            self.assertEqual(refresh.await_count, 1)
+            self.assertEqual(counts.call_count, 1)
+            self.assertTrue(all(item["readiness"]["knowledge_errors"] == 1 for item in results))
+            counts.return_value = dict(indexed=4, errors=0, queued=2)
+            self.assertEqual((await main.health())["readiness"]["indexed"], 4)
+
+    async def test_broken_probe_is_not_cached(self):
+        with patch.object(main, "_sync_catalog", side_effect=[OSError(), None]), \
+                patch.object(main.engine, "counts", return_value=dict(indexed=0, errors=0, queued=0)):
+            with self.assertRaises(OSError):
+                await main.health()
+            self.assertEqual((await main.health())["readiness"]["queued"], 0)
+
+
+class ProbeCounts(FolderFixture):
+    def test_fast_counts_match_full_report_at_all_stages(self):
+        with storage.database(True) as db:
+            for i, status in enumerate((None, "queued", "processing", "indexed", "failed", "indexed")):
+                db.execute("""INSERT INTO documents(doc_id,folder_id,stored_filename,original_filename,size,
+                           sha256,status,index_status,uploaded_by,created_at,updated_at)
+                           VALUES(?,?,?,?,1,'hash','approved',?,'staff','now','now')""",
+                           (str(i), self.ident, f"{i}.txt", "example.txt", status))
+            db.execute("UPDATE documents SET status='pending' WHERE doc_id='0'")
+        full = engine.report()
+        self.assertEqual(engine.counts(), {k: full[k] for k in ("indexed", "queued", "errors")})

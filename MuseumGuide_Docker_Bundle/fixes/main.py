@@ -205,7 +205,7 @@ async def lifespan(app):
     state['llm_warm_task'] = asyncio.create_task(warm_language_model())
     yield
     state['stopping'] = True
-    tasks = [state[k] for k in ('model_task','llm_warm_task','knowledge_task','watch_task','graph_task','mail_task') if state.get(k)]
+    tasks = [state[k] for k in ('model_task','llm_warm_task','knowledge_task','watch_task','graph_task','mail_task','health_task') if state.get(k)]
     for task in tasks:
         task.cancel()
     await asyncio.gather(*tasks, return_exceptions=True)
@@ -387,8 +387,16 @@ class ChatFeedback(BaseModel):
 
 @app.get('/api/health')
 async def health():
+    # Coalesce overlapping probes only. A completed check is never reused.
+    task = state.get('health_task')
+    if task is None or task.done():
+        task = state['health_task'] = asyncio.create_task(_health_snapshot())
+    return await asyncio.shield(task)
+
+
+async def _health_snapshot():
     await _sync_catalog()
-    report = await asyncio.to_thread(engine.report)
+    report = await asyncio.to_thread(engine.counts)
     worker = state.get('knowledge_task')
     watch = state.get('watch_task')
     graph_worker = state.get('graph_task')
@@ -453,7 +461,7 @@ async def deep_health(request: Request):
         'sqlite': {'ok': sqlite_ok},
         'mysql': mysql_result,
         'ollama': ollama_result,
-        'indexes': {'status': readiness.get('indexes'), 'count': engine.report()['indexed']},
+        'indexes': {'status': readiness.get('indexes'), 'count': (await asyncio.to_thread(engine.counts))['indexed']},
         'readiness': readiness,
         'timings_ms': timings,
     }
