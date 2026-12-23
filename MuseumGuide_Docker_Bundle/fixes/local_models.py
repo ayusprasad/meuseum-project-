@@ -57,7 +57,7 @@ class OllamaEmbedder:
         body = json.dumps({'model': self.model_name, 'input': list(texts), 'truncate': False,
                            'keep_alive': '30m'}, ensure_ascii=False).encode()
         request = Request(self.base_url + '/api/embed', body, {'Content-Type': 'application/json'}, method='POST')
-        with urlopen(request, timeout=max(30, int(os.getenv('EMBEDDING_TIMEOUT', '180')))) as response:
+        with urlopen(request, timeout=max(30, int(os.getenv('EMBEDDING_TIMEOUT', '90')))) as response:
             result = json.loads(response.read())
         vectors = result.get('embeddings')
         if not isinstance(vectors, list) or len(vectors) != len(texts):

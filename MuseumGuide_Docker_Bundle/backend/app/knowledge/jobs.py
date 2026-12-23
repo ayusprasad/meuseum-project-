@@ -177,8 +177,11 @@ def process(doc: dict, models, state=None) -> None:
                 if meta['thumb']:
                     image.parent.mkdir(exist_ok=True)
                     temp = image.with_suffix('.part')
-                    temp.write_bytes(meta['thumb'])
-                    os.replace(temp, image)
+                    try:
+                        temp.write_bytes(meta['thumb'])
+                        os.replace(temp, image)
+                    finally:
+                        temp.unlink(missing_ok=True)
                 else:
                     image.unlink(missing_ok=True)
                 reviews.notify(db, doc, 'indexed', [doc['submitter_id']])

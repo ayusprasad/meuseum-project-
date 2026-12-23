@@ -251,6 +251,11 @@ def _invalidate_candidate_scope(scope: tuple[str, str]) -> None:
         _CANDIDATE_SCOPE_VERSIONS.pop(scope, None)
 
 
+def close_clients() -> None:
+    """Close shared synchronous HTTP clients cleanly on shutdown."""
+    _RUST_CLIENT.close()
+
+
 def _clear_candidate_cache() -> None:
     """Test hook for isolating retrieval cache cases."""
     with _CANDIDATE_CACHE_LOCK:

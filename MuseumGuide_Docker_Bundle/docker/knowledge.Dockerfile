@@ -34,7 +34,7 @@ COPY docker/knowledge-adapt.py docker/knowledge-boundary.py /tmp/
 RUN python -B /tmp/knowledge-adapt.py
 COPY backend/app/ backend/app/
 COPY docker/knowledge-manifest.json /app/knowledge-manifest.json
-COPY fixes/main.py fixes/dashboard.py fixes/dashboard_semantics.py fixes/access.py backend/app/
+COPY fixes/main.py fixes/dashboard.py fixes/dashboard_semantics.py fixes/access.py fixes/reports.py backend/app/
 COPY fixes/local_models.py fixes/generate.py fixes/structured.py fixes/integrity.py backend/app/rag/
 COPY fixes/util.py backend/app/qr/util.py
 COPY --from=dashboard /src/MuseumGuide_Docker_Bundle/fixes/folder-dist/ frontend/dist/

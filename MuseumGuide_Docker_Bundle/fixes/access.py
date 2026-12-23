@@ -57,6 +57,17 @@ def verify_password(stored_hash: str, password: str) -> bool:
 _attempts = defaultdict(deque)
 _recovery_attempts = defaultdict(deque)
 _attempt_lock = threading.Lock()
+_next_attempt_sweep = 0.0
+_MAX_ATTEMPT_KEYS = 4096
+
+
+def _sweep_attempts(buckets, cutoff):
+    for key, events in list(buckets.items()):
+        if not events or events[-1] < cutoff:
+            del buckets[key]
+    while len(buckets) > _MAX_ATTEMPT_KEYS:
+        oldest_key = min(buckets, key=lambda k: buckets[k][-1] if buckets[k] else 0.0)
+        del buckets[oldest_key]
 ROLES = ('AUDIENCE', 'CURATOR', 'MANAGER')
 
 
@@ -279,7 +290,12 @@ def login(body: LoginInput, request: Request):
     username = body.username.strip().casefold()
     key = digest(username)
     now = time.monotonic()
+    global _next_attempt_sweep
     with _attempt_lock:
+        if now >= _next_attempt_sweep:
+            _sweep_attempts(_attempts, now - 900)
+            _sweep_attempts(_recovery_attempts, now - 900)
+            _next_attempt_sweep = now + 60
         attempts = _attempts[key]
         while attempts and attempts[0] < now - 900:
             attempts.popleft()
@@ -464,7 +480,12 @@ async def recover_password(body: PasswordRecovery, request: Request):
     username = body.username.strip().casefold()
     key = digest(username)
     now_monotonic = time.monotonic()
+    global _next_attempt_sweep
     with _attempt_lock:
+        if now_monotonic >= _next_attempt_sweep:
+            _sweep_attempts(_attempts, now_monotonic - 900)
+            _sweep_attempts(_recovery_attempts, now_monotonic - 900)
+            _next_attempt_sweep = now_monotonic + 60
         attempts = _recovery_attempts[key]
         while attempts and attempts[0] < now_monotonic - 900:
             attempts.popleft()

@@ -107,7 +107,7 @@ def _load_local_resources():
 PERMISSIONS = 'camera=(self), microphone=(self)'
 DOCUMENT_POLICY = (
     "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; "
+    "style-src 'self' 'unsafe-inline'; font-src 'self'; "
     "connect-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'"
 )
 
@@ -131,7 +131,11 @@ async def lifespan(app):
         readiness={'database':'ready','records':'ready','models':'warming','indexes':'warming',
                    'ollama':'warming','mysql':'disabled','stage_ms':{}},
         llm_state='warming', qa_logger=None, qa_session_salt=config.MYSQL_SESSION_SALT or uuid.uuid4().hex,
-        client=httpx.AsyncClient(trust_env=False), mail_task=None,
+        client=httpx.AsyncClient(
+            trust_env=False,
+            timeout=httpx.Timeout(30.0, connect=5.0),
+            limits=httpx.Limits(max_connections=64, max_keepalive_connections=16),
+        ), mail_task=None,
     )
     state['watch_task'] = asyncio.create_task(watcher.run(state))
     state['graph_task'] = asyncio.create_task(graph.run(state))
@@ -212,6 +216,8 @@ async def lifespan(app):
     if state.get('qa_logger'):
         state['qa_logger'].stop()
     mysql_db.dispose_engines()
+    pgvector.close_pool()
+    folders.close_clients()
     await state['client'].aclose()
 
 
@@ -484,6 +490,10 @@ async def voice_config():
     return {'stt_backend': mode, 'server_available': mode != 'browser' and stt.available(), 'languages': ['en-IN', 'en-US']}
 
 
+MAX_STT_BYTES = int(os.getenv('MAX_STT_BYTES', str(10 * 1024 * 1024)))
+MAX_QR_IMAGE_BYTES = int(os.getenv('MAX_QR_IMAGE_BYTES', str(16 * 1024 * 1024)))
+
+
 @app.post('/api/stt')
 async def speech_to_text(request: Request):
     if config.STT_BACKEND not in ('auto', 'server'):
@@ -504,8 +514,16 @@ async def speech_to_text(request: Request):
     if mime not in {'audio/webm', 'audio/ogg', 'audio/wav', 'audio/x-wav', 'audio/wave', 'audio/mp4', 'audio/mpeg'}:
         raise HTTPException(415, 'Unsupported audio format')
 
+    declared = request.headers.get('content-length', '')
+    if declared and declared.isdigit() and int(declared) > MAX_STT_BYTES:
+        raise HTTPException(413, 'Audio upload exceeds maximum allowed size')
+
     with tempfile.TemporaryFile() as data:
+        received = 0
         async for chunk in request.stream():
+            received += len(chunk)
+            if received > MAX_STT_BYTES:
+                raise HTTPException(413, 'Audio upload exceeds maximum allowed size')
             await asyncio.to_thread(data.write, chunk)
         if not data.tell():
             raise HTTPException(400, 'Empty audio')
@@ -528,7 +546,12 @@ async def metrics(request: Request):
         _require_local_admin(request)
     await _sync_catalog()
     data = state.get('metrics', {}).copy()
-    data.update(artifacts=len(state.get('records', {})), uploaded_artifacts=state.get('uploaded_artifacts', 0))
+    data.update(
+        artifacts=len(state.get('records', {})),
+        uploaded_artifacts=state.get('uploaded_artifacts', 0),
+        chat_active=state.get('chat_active', 0),
+        chat_rejected=data.get('chat_rejected', 0),
+    )
     eligible = data.get('cache_eligible', 0)
     data['cache_hit_rate'] = data.get('cache_hits', 0) / eligible if eligible else None
     return data
@@ -694,8 +717,14 @@ def _upload_guard(request, count):
     # Only legacy installations define a request-size policy. Folder uploads
     # remain streamed without a new size cutoff.
     maximum = getattr(config, 'UPLOAD_MAX_MB', None)
-    if maximum and int(request.headers.get('content-length', '0')) > maximum * 1024 * 1024:
-        raise HTTPException(413, 'Document exceeds the configured upload limit')
+    if maximum:
+        raw_len = request.headers.get('content-length', '0')
+        try:
+            declared = int(raw_len)
+        except ValueError:
+            raise HTTPException(400, 'Invalid Content-Length header')
+        if declared > maximum * 1024 * 1024:
+            raise HTTPException(413, 'Document exceeds the configured upload limit')
     host = _client_ip(request)
     queue = upload_limits[host]
     now = time.monotonic()
@@ -711,10 +740,20 @@ async def decode(file: UploadFile = File(...)):
     if file.content_type not in {'image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/bmp'}:
         raise HTTPException(415, 'Please upload an image')
 
-    try:
-        payload = await asyncio.to_thread(decode_image, file.file)
-    except Exception:
-        raise HTTPException(400, 'Could not read image')
+    with tempfile.TemporaryFile() as spool:
+        received = 0
+        while chunk := await file.read(1024 * 1024):
+            received += len(chunk)
+            if received > MAX_QR_IMAGE_BYTES:
+                raise HTTPException(413, 'Image upload exceeds maximum allowed size')
+            await asyncio.to_thread(spool.write, chunk)
+        if not received:
+            raise HTTPException(400, 'Could not read image')
+        spool.seek(0)
+        try:
+            payload = await asyncio.to_thread(decode_image, spool)
+        except Exception:
+            raise HTTPException(400, 'Could not read image')
     if not payload:
         raise HTTPException(422, 'No QR code found in image')
     return {'payload': payload}
@@ -765,15 +804,16 @@ async def folder_answer(ident: str, question: str, history=None, answer_language
         prior = {key: version for key, version, _ in row['_search_revision']}
         if document_id and (document_id not in current or versions.get(document_id) != prior.get(document_id)):
             return False
-        pages = {}
+        needed = []
         for citation in result['citations']:
             key, page = citation['doc_id'], citation['page']
             if (citation['folder_id'] != ident or key not in current or current[key] != approved.get(key)
                     or versions.get(key) != prior.get(key)):
                 return False
-            if (key, page) not in pages:
-                pages[key, page] = pgvector.source(ident, key, page, current[key])
-            if not citation['text'] or citation['text'] not in pages[key, page]:
+            needed.append((key, page, current[key]))
+        pages = pgvector.sources_batch(ident, needed) if needed else {}
+        for citation in result['citations']:
+            if not citation['text'] or citation['text'] not in pages.get((citation['doc_id'], citation['page']), ''):
                 return False
         return True
 

@@ -519,7 +519,11 @@ async def select_excerpts(
         messages[1]["content"] = json.dumps(data, ensure_ascii=False)
         schema["properties"]["sources"]["items"]["maximum"] = low
     parsed = urlsplit(config.LLM_BASE_URL)
-    native = parsed.port == 11434 and parsed.path.rstrip("/") == "/v1"
+    native = (
+        parsed.hostname in {'127.0.0.1', 'localhost', '::1', 'ollama'}
+        and parsed.port == 11434
+        and parsed.path.rstrip("/") == "/v1"
+    )
     endpoint = (
         f"{parsed.scheme}://{parsed.netloc}/api/chat" if native else config.LLM_BASE_URL + "/chat/completions"
     )
@@ -609,7 +613,11 @@ async def translate_selected(client, question, excerpts, language):
     if not fits_context(messages, 500):
         return []
     parsed = urlsplit(config.LLM_BASE_URL)
-    native = parsed.port == 11434 and parsed.path.rstrip('/') == '/v1'
+    native = (
+        parsed.hostname in {'127.0.0.1', 'localhost', '::1', 'ollama'}
+        and parsed.port == 11434
+        and parsed.path.rstrip('/') == '/v1'
+    )
     endpoint = (f'{parsed.scheme}://{parsed.netloc}/api/chat' if native
                 else config.LLM_BASE_URL + '/chat/completions')
     _require_local_endpoint(endpoint)
