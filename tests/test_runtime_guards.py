@@ -1,9 +1,8 @@
 """Characterize cross-cutting middleware without mounting private state."""
-import asyncio
 import gzip
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from fastapi import HTTPException
 from starlette.requests import Request
@@ -72,3 +71,43 @@ class Middleware(unittest.IsolatedAsyncioTestCase):
         req.scope["client"] = ("192.0.2.3", 8080)
         self.assertFalse(access._localhost_setup(req))
         self.assertTrue(access._localhost_setup(request("/api/auth/bootstrap", "POST")))
+
+
+class Credentials(unittest.TestCase):
+    def test_setup_lock_survives_until_commit_or_rollback(self):
+        for count, action in [(0, "commit"), (1, "rollback")]:
+            with self.subTest(count=count), patch.object(access, "enabled", return_value=True), \
+                    patch.object(access.mysql_db, "get_rw_engine") as engine, \
+                    patch.object(access, "hash_password", return_value="fixture"), patch.object(access, "audit"):
+                conn = engine.return_value.connect.return_value.__enter__.return_value
+                conn.dialect.name = "mysql"
+                calls = []
+
+                def execute(stmt):
+                    sql = str(stmt)
+                    calls.append("release" if "RELEASE_LOCK" in sql else "sql")
+                    return SimpleNamespace(scalar=lambda: 1 if "GET_LOCK" in sql else count, lastrowid=7)
+
+                conn.execute.side_effect = execute
+                conn.commit.side_effect = lambda: calls.append("commit")
+                conn.rollback.side_effect = lambda: calls.append("rollback")
+                body = access.LoginInput(username="fixture", password="one")
+                if count:
+                    with self.assertRaises(HTTPException) as exc:
+                        access.bootstrap(body, request())
+                    self.assertEqual(exc.exception.status_code, 404)
+                else:
+                    self.assertTrue(access.bootstrap(body, request())["created"])
+                self.assertEqual(calls[-2:], [action, "release"])
+
+    def test_change_locks_credentials_before_verifying(self):
+        req = request()
+        req.state.principal = {"id": 7, "username": "fixture", "role": "CURATOR"}
+        body = access.PasswordChange(current_password="old", new_password="new")
+        with patch.object(access.mysql_db, "rw_connection") as db, patch.object(access, "hash_password"), \
+                patch.object(access, "verify_password", return_value=False):
+            execute = db.return_value.__enter__.return_value.execute
+            with self.assertRaises(HTTPException) as exc:
+                access.change_password(body, req)
+            self.assertEqual(exc.exception.status_code, 401)
+            self.assertIn("FOR UPDATE", str(execute.call_args.args[0]))
