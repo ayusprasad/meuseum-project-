@@ -69,6 +69,14 @@ class PhotoBooks(unittest.TestCase):
                     self.assertTrue(row["text"].startswith(edge))
                     self.assertFalse(row["text"].endswith(f"Page {row['page']}"))
 
+    def test_resumed_photo_still_checks_the_next_source_size(self):
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, KNOWLEDGE_MAX_MB="1"):
+            photo = Path(temp) / "Book_page_2.png"
+            with photo.open("wb") as raw:
+                raw.truncate(1024 * 1024 + 1)
+            with self.assertRaisesRegex(ValueError, "file_limit"):
+                next(parse.extract_source(photo, first_page=2, resume_page=2))
+
     def test_group_resume_skips_unreadable_committed_photos_and_streams_next_page(self):
         with tempfile.TemporaryDirectory() as temp:
             files = [Path(temp) / f"Book_page_{n}.png" for n in (1, 2, 10, 11)]

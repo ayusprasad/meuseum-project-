@@ -243,6 +243,17 @@ class PgvectorTests(unittest.TestCase):
                 db.execute("SELECT last_page FROM folder_index_progress WHERE doc_id='resumebook'").fetchone()[0], 2
             )
 
+    def test_stale_worker_cannot_reset_or_delete_a_newer_checkpoint(self):
+        doc = self.index("a1", "A", SHARED)
+        latest = dict(doc, index_epoch=1)
+        self.assertEqual(store.prepare_resume(latest, self.models), 1)
+        store.index_document_resumable(latest, [(1, SHARED)], self.models, start_page=1)
+        with self.assertRaisesRegex(RuntimeError, "superseded"):
+            store.prepare_resume(doc, self.models)
+        store.delete_document(doc["doc_id"], version=doc)
+        self.assertEqual(store.prepare_resume(latest, self.models), 2)
+        self.assertEqual(store.source("A", "a1", 1, DIGEST), SHARED)
+
     def test_cleanup_is_logged_and_repeatable(self):
         with store.connect() as db:
             db.execute("""CREATE TABLE artifacts (artifact_id text, index_version int, qr_key text,

@@ -238,6 +238,20 @@ class JobLifecycle(WatchFixture):
         retry = jobs.claim()
         self.assertEqual((retry['attempts'], retry['priority']), (1, 30))
 
+    def test_queued_cancel_and_retry_keep_the_same_source_and_change_generation(self):
+        self.submit('Book7')
+        doc = reviews.decide(MANAGER, self.ident, 'Book7', 'approve')
+        self.assertEqual(documents.cancel_document(self.ident, 'Book7', None),
+                         {'status': 'cancelled', 'doc_id': 'Book7'})
+        self.assertIsNone(jobs.claim())
+        self.assertFalse(storage.snapshot(self.ident)[1])
+        self.assertEqual(documents.retry_document(self.ident, 'Book7', None),
+                         {'status': 'queued', 'doc_id': 'Book7'})
+        retry = jobs.claim()
+        self.assertEqual(retry['sha256'], doc['sha256'])
+        self.assertEqual(retry['index_epoch'], doc['index_epoch'] + 1)
+        self.assertEqual(storage.pdf_path(retry).read_bytes(), self.data)
+
     def test_cancellation_racing_publication_survives_restart(self):
         def close_call(job, pages, models, **kwargs):
             self.assertTrue(list(pages))

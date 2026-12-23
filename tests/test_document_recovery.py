@@ -107,6 +107,14 @@ class RecoveryTests(FolderFixture):
         self.assertFalse(self.vectors)
         self.assertIsNone(jobs.claim())
 
+    def test_recovery_preserves_unrelated_files_in_staging(self):
+        self.submit("a1")
+        path = self.root / ".incoming" / "staff-note.txt"
+        path.write_bytes(b"keep")
+        jobs.recover()
+        self.assertEqual(path.read_bytes(), b"keep")
+        self.assertEqual(storage.pdf_path(self.current("a1")).read_bytes(), self.data)
+
     def test_uncommitted_label_cleanup_preserves_active_labels(self):
         with self.assertRaisesRegex(OSError, "rolled back"), storage.database(True) as db:
             row = storage.create(db, "Folder C", "", "curator")
