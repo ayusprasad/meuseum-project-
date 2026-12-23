@@ -5,13 +5,16 @@ import base64
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 
 from ..store import pgvector
 from . import legacy, reviews, storage as s
+from .naming import SUPPORTED_EXTENSIONS
 
 log = logging.getLogger('museum.jobs')
 
@@ -238,6 +241,25 @@ def retry_cleanup():
             log.warning('Document cleanup pending doc=%s cause=%s', row['doc_id'], type(exc).__name__)
 
 
+def _quarantine(path: Path, folder: str) -> None:
+    """Preserve an interrupted upload for inspection during single-writer startup."""
+    try:
+        if path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(s.ROOT):
+            return
+        root = s.ROOT / 'recovered'
+        directory = root / folder
+        if root.is_symlink() or directory.is_symlink():
+            raise ValueError('Unsafe recovery directory')
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        target = directory / path.name
+        if target.is_symlink() or target.exists():
+            target = directory / (uuid.uuid4().hex + path.suffix)
+        path.rename(target)
+        log.warning('Quarantined interrupted upload in recovered storage')
+    except (OSError, ValueError) as exc:
+        log.warning('Upload quarantine pending cause=%s', type(exc).__name__)
+
+
 def recover():
     """Run once on startup with a single writer. Repair crashes at cross-store boundaries."""
     repair_legacy_fonts()
@@ -275,8 +297,14 @@ def recover():
     for key in actual.keys() - expected.keys() - pending_cleanup:
         pgvector.delete_document(key)
     retry_cleanup()
-    for path in (s.ROOT / '.incoming').glob('*.part'):
-        path.unlink(missing_ok=True)
+    incoming = s.ROOT / '.incoming'
+    if not incoming.is_symlink():
+        for path in incoming.glob('*'):
+            # Preflight requires the real extension. Recognize both old tempfile
+            # names and the explicit upload prefix, leaving unrelated files alone.
+            if path.suffix == '.part' or (path.suffix in SUPPORTED_EXTENSIONS
+                    and re.fullmatch(r'(?:tmp|museum-upload-)[a-z0-9_]{8}', path.stem)):
+                _quarantine(path, '.incoming')
     # A process may die after a filesystem rename but before the SQLite commit.
     # Quarantine rather than erase anything not owned by the committed catalogue.
     with s.database() as db:
@@ -294,19 +322,9 @@ def recover():
         if label.parent.parent.name not in slugs and label.resolve().is_relative_to(s.ROOT):
             log.warning('Removing uncommitted folder label %s', label)
             label.unlink(missing_ok=True)
-    from .naming import SUPPORTED_EXTENSIONS
     for path in (s.ROOT / 'folders').glob('*/documents/doc-*.*'):
-        if (
-            path.suffix.casefold() in SUPPORTED_EXTENSIONS
-            and path.relative_to(s.ROOT).as_posix() not in owned
-            and not path.is_symlink()
-            and path.resolve().is_relative_to(s.ROOT)
-        ):
-            dest = s.ROOT / 'recovered' / path.parent.parent.name / path.name
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            if not dest.exists():
-                log.warning('Recovering interrupted upload %s to %s', path, dest)
-                path.rename(dest)
+        if path.suffix.casefold() in SUPPORTED_EXTENSIONS and path.relative_to(s.ROOT).as_posix() not in owned:
+            _quarantine(path, path.parent.parent.name)
 
 
 def repair_legacy_fonts():

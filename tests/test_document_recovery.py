@@ -4,6 +4,8 @@ Use real temporary files, SQLite and the isolated PDF parser. Only pgvector's
 external commit boundary is simulated here. test_folder_rag exercises real SQL.
 """
 
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 import unittest
 from unittest.mock import patch
 
@@ -115,6 +117,49 @@ class RecoveryTests(FolderFixture):
         jobs.recover()
         self.assertEqual(path.read_bytes(), b"keep")
         self.assertEqual(storage.pdf_path(self.current("a1")).read_bytes(), self.data)
+
+    def test_recovery_quarantines_interrupted_validation_without_overwriting(self):
+        incoming = self.root / ".incoming"
+        incoming.mkdir()
+        for suffix in (".docx", ".pdf", ".png", ".txt"):
+            prefix = "tmp" if suffix in (".pdf", ".txt") else "museum-upload-"
+            with NamedTemporaryFile(dir=incoming, prefix=prefix, suffix=suffix, delete=False) as staged:
+                staged.write(b"unfinished")
+            name = Path(staged.name).name
+            previous = self.root / "recovered" / ".incoming" / name
+            previous.parent.mkdir(exist_ok=True, parents=True)
+            previous.write_bytes(b"previous")
+            with self.assertLogs(jobs.log, level="WARNING"):
+                jobs.recover()
+            jobs.recover()
+            self.assertFalse((incoming / name).exists())
+            self.assertEqual(previous.read_bytes(), b"previous")
+            self.assertCountEqual([p.read_bytes() for p in previous.parent.glob("*" + suffix)],
+                                  [b"previous", b"unfinished"])
+        self.assertIsNone(jobs.claim())
+
+    def test_recovery_and_submission_never_follow_a_staging_link(self):
+        outside = self.root.parent / "unmanaged"
+        outside.mkdir()
+        (outside / "pending.part").write_bytes(b"keep")
+        (self.root / ".incoming").symlink_to(outside, target_is_directory=True)
+        jobs.recover()
+        self.assertEqual((outside / "pending.part").read_bytes(), b"keep")
+        self.denied(503, self.submit, "a1")
+        self.assertIsNone(jobs.claim())
+
+    def test_recovery_refuses_a_linked_destination(self):
+        outside = self.root.parent / "unmanaged"
+        outside.mkdir()
+        (self.root / "recovered").symlink_to(outside, target_is_directory=True)
+        incoming = self.root / ".incoming"
+        incoming.mkdir()
+        source = incoming / "pending.part"
+        source.write_bytes(b"preserve")
+        with self.assertLogs(jobs.log, level="WARNING"):
+            jobs.recover()
+        self.assertEqual(source.read_bytes(), b"preserve")
+        self.assertFalse(list(outside.iterdir()))
 
     def test_uncommitted_label_cleanup_preserves_active_labels(self):
         with self.assertRaisesRegex(OSError, "rolled back"), storage.database(True) as db:

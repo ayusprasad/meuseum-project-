@@ -99,10 +99,12 @@ def submit(actor: dict, ident: str, filename: str, stream: BinaryIO, doc_id: str
         raise HTTPException(422, str(exc)) from exc
     location = s.directory(folder['folder_name']) / 'documents' / stored
     incoming = s.ROOT / '.incoming'
-    incoming.mkdir(exist_ok=True)
+    if incoming.is_symlink():
+        raise HTTPException(503, 'Upload staging unavailable.')
+    incoming.mkdir(mode=0o700, exist_ok=True)
     installed = False
     try:
-        with NamedTemporaryFile(dir=incoming, suffix=ext, delete=False) as temp:
+        with NamedTemporaryFile(dir=incoming, prefix='museum-upload-', suffix=ext, delete=False) as temp:
             size, sha = stage(stream, temp, ext)
         # Structural preflight only. Never run extraction on a pending document.
         try:
