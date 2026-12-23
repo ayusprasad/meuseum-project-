@@ -187,6 +187,7 @@ def health():
 def serve(mode):
  if mode=='backend':
   db_env()
+  E['MUSEUM_RAG_TOKEN']=key('MUSEUM_RAG_TOKEN')
   app,port='backend.app.main:app','8000'
  else:
   E['BRIDGE_MODE']=mode
