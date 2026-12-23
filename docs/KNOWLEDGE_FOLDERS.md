@@ -1,48 +1,102 @@
-# Knowledge folders
+# Museum folders and document search
 
-The source root defaults to `MuseumGuide_Docker_Bundle/knowledge`. Set KNOWLEDGE_DIR to a path relative to that bundle or an absolute path. Spaces are allowed. Use one ordinary directory per document. No derived files go into those directories.
+Start with the [upgrade commands](../README_WORKSPACE.md), [staff workflow](DOCUMENT_WORKFLOW.md) and [Android guide](MOBILE_AND_QR.md).
 
-Run `node scripts/migrate.cjs` for a dry run and append `--copy` to copy without overwriting. The migration manifest in `docker/knowledge-manifest.json` records both paths and SHA-256. The original dataset remains untouched. Do not migrate again after intentionally moving or editing the new sources.
+## Storage and identity
 
-A QR-bearing primary or an explicit QR override establishes an identity. The immutable registry in the state volume preserves the original ID and accession number, assigns new KN numbers and reserves retired identities. Normalized QR values must be unique. A folder may contain multiple primary files. Supplemental notes use an explicit file directive, then an artifact-ID filename such as `artifact-CMA-94979-notes.docx`, then the sole primary. A folder with multiple primaries requires an explicit note owner. Ambiguous notes are excluded. No shared retrieval tier is used. See [isolation](ISOLATION.md) for checks and OneDrive instructions.
+`STORAGE_DIR` defaults to `/state/storage` in the `app_state` volume. One folder represents one artifact. Create folders and add documents through the API. The server generates the directories and filenames.
 
-Optional meta.yaml
-
-```yaml
-title: Garden study
-aliases: [Garden portrait]
-files:
-  garden.pdf:
-    qr: "museum:garden:01"
-    title: Garden study
-    aliases: [Garden study]
-  notes.docx:
-    artifact: KN-000201
+```text
+storage/
+  folders/
+    <folder_name>/
+      documents/
+        doc-<uniqueId>-<folder_name>.pdf
+      qr/
+        folder_qr.png
+      images/
+        <uniqueId>.png
 ```
 
+Only documents with an extracted image have a thumbnail. A folder has at most one cover, chosen from approved, indexed documents. A missing cover has `image_url: null`. Cameras and dashboards use the folder label independently of cover availability.
 
-## Everyday use
+- `folder_id` is stable. A display name can use Unicode. The unique `folder_name` slug is fixed at creation. `knowledge/naming.py` normalizes to lowercase ASCII words separated by underscores and uses a digest for names that lack an ASCII representation, are reserved or are too long. A slug collision on creation returns 409. Editing the display name preserves paths and links.
+- The document name uses a strict full match of `doc-([A-Za-z0-9]{1,64})-([a-z0-9]+(?:_[a-z0-9]+)*)\.pdf` and must match the selected folder and ID. The server assigns a random hex ID unless one is supplied. SQLite reserves IDs case-insensitively across all folders, even after deletion. An existing ID returns 409. Original upload names are metadata.
+- Every folder has one unique 32-byte random token. Its image encodes `PUBLIC_BASE_URL/f/{qr_token}`. Rotation replaces the token and image. Old document codes are invalid. Print replacement labels after upgrading. These public links identify a scope. Staff actions require a separate authenticated session.
+- Uploading the same file to two folders produces independent PDF copies, document IDs, approvals and vectors. This uses more space but permits independent review, revocation and deletion. No shared index entry needs to be reassigned.
 
-1. Open MuseumGuide_Docker_Bundle/knowledge in VS Code or Explorer. Use an ordinary folder such as garden-study. Avoid nested trees and cloud-only placeholders.
-2. Finish copying the primary document into it. Prefer a text PDF with one unique QR, ideally on the last page. Embedded DOCX QR images are supported by the parser. For text files or absent codes, use the explicit override shown above. The scanner must see the same QR payload. A QR can be a short opaque museum ID. A normal phone camera needs a reachable link, while the in-app scanner can resolve an opaque code.
-3. Wait for the folder in **Manager → Knowledge**. Scan the QR on [the museum PC](http://localhost:8000/). Add notes to the same folder and ask a new question. An existing open transcript is historical. Refresh to read the new summary.
+## Migration and recovery
 
-Use one key per line in short source records. Title, Date, Maker, Material, Culture or place, Object type and Dimensions work well. Use a separate paragraph for a fact such as "Inscription: Morning light". Keep contradictory notes separate until a curator resolves them. A header or file name cannot grant access to another folder. Unassigned multi-primary notes are withheld. Internal page keys keep supplements separate. The chat shows each source filename and its original page number.
+Back up first. On first boot the app imports the existing SQLite catalogue, or the bundled seed for an empty state volume. The app saves `/state/before-folders.sqlite` before converting the old tables. It preserves published IDs, imports indexed companions and pending reviews, and queues approved PDFs for a fresh index. Superseded and retired history stays in the backup. Former artifact IDs remain folder IDs in bookmarks, scan events and chat logs.
 
-The original 200 folders are copies. Do not replace the whole root with an incomplete collection. An empty mount is guarded when more than five files existed, but missing individual folders represent deletions. Preserve backups. Remove a supplement to retire its facts. Removing a primary retires its artifact, preserves analytics and reserves the code. Renames within the watched root retain identity. Never reuse a historical QR for a different object. Original scanner accession numbers and dashboard record IDs are retained.
+The input `KNOWLEDGE_DIR` is mounted read-only at `/knowledge`. The migration copies originals to managed storage, removing only recognized trailing label sheets generated by the old application. It preserves other content, including QR codes printed as part of an original page. Private legacy label files are removed after the catalogue commits. `/state/folder-migration.log` records paths and cleanup. PostgreSQL logs replaced legacy vector tables in `folder_index_cleanup`. The version marker prevents a repeat import or new tokens on a rerun.
 
-## Terminal and limits
+Restore missing managed inputs and retry if the migration stops. A fresh seed with a removed specimen logs the missing entry and skips it. An empty seed mount fails. Files without an existing record or index link are never auto-approved. Review such files through the dashboard. Keep old downloads and backups private. They can contain invalid labels.
 
-From the VS Code project root use ./scripts/knowledge.ps1 status, watch, verify, ingest or rebuild. Watch prints snapshots every three seconds. Ingest queues a hash rescan and rebuild queues fresh indexes for all active records. Neither command waits for completion. Migrate is a dry run unless -Copy is supplied. Use the original manifest only for the initial copy. Check ./doctor.ps1 for an end-to-end diagnosis.
+Use these PowerShell commands at the workspace root while the stack is running.
 
-Set KNOWLEDGE_DIR in the terminal before launching Compose to use another complete source root. Relative paths resolve from the bundle. The internal mount is /knowledge. The worker uses watchdog polling on Docker and native notifications with a polling fallback elsewhere. The parser and file locking run in the Linux app image. Windows runs the launcher. Default KNOWLEDGE_POLL is 3 seconds, followed by a 280 ms stability check. A single low-priority worker waits for chat activity to subside, with a 650 ms quiet interval and batches of three embeddings. Continuous chat traffic can delay publication.
+```powershell
+.\scripts\knowledge.ps1 status
+.\scripts\knowledge.ps1 watch
+# Stop watching with Ctrl+C. For a single folder, copy its ID from the dashboard or API.
+.\scripts\knowledge.ps1 reindex -FolderId $folderId
+.\scripts\knowledge.ps1 reindex
+.\scripts\knowledge.ps1 check
+```
 
-Defaults are KNOWLEDGE_MAX_MB 32, KNOWLEDGE_MAX_PAGES 100, KNOWLEDGE_TIMEOUT 25 seconds per parse, KNOWLEDGE_ZIP_MB 48 expanded, KNOWLEDGE_ZIP_RATIO 120 and 400,000 extracted characters. DOCX archives are limited to 1,024 entries. Macros, external entities, encrypted files, invalid containers and symlinks are rejected. No OCR is installed. Give image-only documents a text layer or supply typed notes. Filtering instruction-like lines is heuristic. Review every flagged source.
+`reindex` queues approved sources. They are unavailable until indexed again. Wait for zero queued and zero errors before the final check. `check` exits nonzero for mismatched labels, unrecognized files, missing or changed sources, pending cleanup or vector inventory errors. During outages, removal is enforced immediately by the catalogue even if downstream deletion needs a retry. On restart the single worker repairs interrupted states and checks document hashes and vector inventory. Recovered uncommitted uploads are isolated under `storage/recovered`.
 
-## Troubleshooting and recovery
+## Retrieval and evidence
 
-The manager list shows file errors, flags, version, artifact IDs and counts. Queued or processing means work is pending. A duplicate QR requires correcting the duplicate, not deleting the good copy. A missing QR needs a primary or override. Invalid replacements leave the previous published version available. Recheck errors after dropping a corrected file and use Rescan now if timestamps did not change. Status and event counts are under /state/logs. The CLI reads the last completed snapshot. The manager endpoint shows in-progress status.
+SQLite holds folder identity, joined document metadata, review timestamps, notifications and audit records. The durable queue uses the document status, index status and revision to prevent a stale job from publishing. Extraction runs in a subprocess. PostgreSQL stores `folder_documents` and `folder_chunks` with source hash, folder ID and slug, document ID and stored name, page, chunk index, text and embeddings.
 
-On first start Docker initializes the original catalogue and the version-1 graph seed. Later SQLite commits point to immutable version directories under /state/index. Old and interrupted stages may consume disk space. Do not manually remove indexes that a database backup might still reference.
+Search restricts the SQL candidates to the selected folder and current approved, indexed document IDs and hashes. It ranks with vector similarity and PostgreSQL full-text scoring, then sends up to 20 candidates to the multilingual mMARCO MiniLM cross-encoder (the search stage can return 32 and reserves up to four reranking slots for graph evidence). It selects up to eight diverse passages. Exact, unambiguous catalogue fields can be quoted directly. Otherwise the local model receives the folder display name and chooses numbered passages at temperature zero, followed by a support check. Server code emits verbatim text with document and page citations and rechecks the active source before streaming. An unsupported question returns “This information is not available in the documents of this folder.” with an empty citations array.
 
-Use STOP.bat before BACKUP.bat. The timestamped private archive contains the source tree and both volumes. Protect it as staff data. Environment files are excluded. Keep credentials independently protected. RESTORE.bat verifies hashes and targets an empty installation with the matching Docker image already built. It refuses to overwrite existing volumes or source folders. The restore path has not been exercised against live data.
+## HTTP contract
+
+The running app serves `/docs` and `/openapi.json`. Staff means curator or manager on the primary guide. Reuse the login cookie and send `X-CSRF-Token` on staff mutations. List results use `items`. Invalid input returns 422, authorization failures 401 or 403, missing or revoked resources 404, and conflicts 409. Upload frequency limits may return 429.
+
+| Method and path | Access and use |
+|---|---|
+| `GET /api/folders`, `POST /api/folders` | Staff list or create with `display_name` and optional `description` |
+| `GET /api/folders/{folder_id}` | Staff folder detail |
+| `PATCH /api/folders/{folder_id}`, `DELETE /api/folders/{folder_id}` | Manager updates display name and description or deletes an empty folder |
+| `GET /api/folders/{folder_id}/qr?download=true` | Public PNG. Omit the query for inline viewing |
+| `POST /api/folders/{folder_id}/qr/regenerate` | Manager revokes the old label |
+| `GET /api/qr/resolve?code=…`, `GET /f/{token}` | Public token or encoded URL lookup and direct browser redirect |
+| `POST /api/scan`, `POST /api/match`, `POST /api/decode-qr` | Public scanner, lookup and image decoding |
+| `GET /api/folders/{folder_id}/documents`, `POST /api/folders/{folder_id}/documents` | Staff list or submit one multipart `file` with optional `doc_id` |
+| `GET /api/folders/{folder_id}/documents/{doc_id}/pdf` | Staff PDF preview |
+| `GET /api/folders/{folder_id}/documents/{doc_id}/image`, `GET /api/folders/{folder_id}/documents/{doc_id}/source?page=1` | Public image or cited text for an approved, indexed source |
+| `POST /api/folders/{folder_id}/documents/{doc_id}/approve`, `POST /api/folders/{folder_id}/documents/{doc_id}/reject` | Manager decision. Rejection accepts JSON `{"reason":"…"}` |
+| `DELETE /api/folders/{folder_id}/documents/{doc_id}` | Manager removes a document and its index entries |
+| `POST /api/folders/{folder_id}/reindex`, `POST /api/manager/knowledge/rescan` | Manager requeues one folder or all approved sources |
+| `GET /api/manager/knowledge` | Manager indexing progress and errors |
+| `GET /api/curator/documents`, `POST /api/curator/documents/notifications/{nid}/read` | Staff submissions, review queue and notifications |
+| `GET /api/artifacts`, `GET /api/artifacts/{ident}` | Public folder gallery and detail, preserving existing bookmarks |
+| `POST /api/chat` | Public JSON `{"folder_id":"…","question":"…"}`. Read the event stream's `result.citations` or `done.pipeline.citations` |
+
+A citation contains `folder_id`, `folder_name`, `doc_id`, `doc_name`, `page`, `chunk_index` and `text`. The former PDF QR routes have been removed.
+
+## Verification on a disposable stack
+
+The test override uses its own app and database volumes and port 18148. It mounts an existing `museum_guide_ollama_models` volume read-only. These steps assume the installed base images, credentials, model, Node, Playwright and Edge are available. Run from the workspace root.
+
+```powershell
+Push-Location .\MuseumGuide_Docker_Bundle
+$test = @('compose','--env-file','.env.docker','-p','museum_foldertest','-f','compose.yaml','-f','../tests/compose.folder-test.yaml')
+docker @test build app
+docker @test up -d --wait --no-build
+docker @test run --rm --no-deps -T -v "$PWD/../tests:/tests:ro" -e TEST_PGVECTOR=1 --entrypoint python app -B -m unittest discover -s /tests -p 'test_*.py'
+Pop-Location
+node tests/document-workflow.cjs --project museum_foldertest
+Get-Content -Raw tests/folder_chat_live.py | docker exec -i museum_foldertest-app-1 python -B -u -
+Get-Content -Raw tests/qr_live.py | docker exec -i museum_foldertest-app-1 python -B -
+.\tests\served.ps1 -Project museum_foldertest
+.\scripts\knowledge.ps1 check -Project museum_foldertest
+Push-Location .\MuseumGuide_Docker_Bundle
+docker @test stop
+Pop-Location
+```
+
+Allow initial indexing to finish before running the public catalogue and consistency checks. The live workflow creates temporary staff credentials and disposable fixtures in the test project. Keep that volume private.

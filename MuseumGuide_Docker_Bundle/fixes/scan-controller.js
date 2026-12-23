@@ -1,7 +1,7 @@
 // Embedded by build-ui.cjs. No permission prompt or camera open during mount.
 function useScanner(React, loadDecoder, request, navigate, onBackendState) {
   const video = React.useRef(null), capture = React.useRef(null), upload = React.useRef(null)
-  const active = React.useRef(null), last = React.useRef({}), clicked = React.useRef(0)
+  const active = React.useRef(null), clicked = React.useRef(0)
   const [phase,setPhase] = React.useState('idle')
   const [status,setStatus] = React.useState('Choose Scan QR code to start.')
   const [problem,setProblem] = React.useState('')
@@ -23,7 +23,9 @@ function useScanner(React, loadDecoder, request, navigate, onBackendState) {
     OverconstrainedError:'This camera cannot use the requested settings. Try another camera or upload an image.',
     SecurityError:'Browser security settings blocked camera access. Check this site’s permissions.',
     PolicyError:'Camera blocked by site policy (Permissions-Policy). Contact museum staff or upload a QR image.',
-    InsecureContext:'Live camera needs HTTPS or localhost. Use a QR photo on this connection.',
+    InsecureContext:'Live video is blocked on this HTTP address. '+(touch
+      ? 'Take a photo of the QR code or upload an image.'
+      : 'Upload a QR image or use a trusted HTTPS connection for live scanning.'),
     TimeoutError:'The camera timed out. Check the permission prompt and try again.',
     NoCode:'No QR code was detected. Keep the code centered and well lit.',
     BadImage:'Could not read this image. Choose a clear QR photo.',
@@ -63,6 +65,7 @@ function useScanner(React, loadDecoder, request, navigate, onBackendState) {
     setStatus(messages[name] || 'The camera could not start. Try again or upload a QR image.')
   }
   function cancel(paused=false) {
+    clicked.current=0
     stop()
     setProblem('')
     setPhase(paused?'paused':'idle')
@@ -71,26 +74,23 @@ function useScanner(React, loadDecoder, request, navigate, onBackendState) {
   // Resolve decoded text through our own published catalogue, never as a redirect.
   async function match(task,payload,source) {
     if (active.current!==task || task.matching) return
-    if (task.stream && last.current.payload===payload && Date.now()-last.current.at<3000) return
-    last.current={payload,at:Date.now()}
     task.matching=true
-    if (!task.stream) setPhase('matching')
+    setPhase('matching')
     setStatus('Finding this artifact…')
     try {
       const response=await museumApi.scan(request,{payload,source},task.abort.signal)
       if (active.current!==task) return
       onBackendState?.(response.status<500)
-      if (response.status===404 && task.stream) {
-        setStatus(messages.UnknownQR)
-        return
-      }
-      if (!response.record) return fail(task,response.status===404?'UnknownQR':response.status===409?'Pending':'Offline')
+      if (!response.record) return fail(task,[400,404,422].includes(response.status)?'UnknownQR':response.status===409?'Pending':'Offline')
       const record=response.record
       if (active.current!==task) return
-      if (!record.artifact_id) return fail(task,'UnknownQR')
+      if (!record.folder_id) return fail(task,'UnknownQR')
+      setPhase('success'); setStatus('Artwork found. Opening…')
+      await new Promise(resolve=>setTimeout(resolve,220))
+      if(active.current!==task)return
       stop()
-      try { sessionStorage.removeItem('museum-chat-'+record.artifact_id) } catch {}
-      navigate('/artifact/'+encodeURIComponent(record.artifact_id),{state:{fromScan:true}})
+      try { sessionStorage.removeItem('museum-session:'+record.folder_id) } catch {}
+      navigate('/artifact/'+encodeURIComponent(record.folder_id),{state:{fromScan:true}})
     } catch { fail(task,'Offline') }
     finally { task.matching=false }
   }
@@ -122,7 +122,7 @@ function useScanner(React, loadDecoder, request, navigate, onBackendState) {
     if (!file) return
     const task=begin('reading','Reading QR code…',20000,'BadImage')
     try {
-      if (!file.size||file.size>32*1024*1024||!file.type.startsWith('image/')||file.type==='image/svg+xml') return fail(task,'BadImage')
+      if (!file.type.startsWith('image/')||file.type==='image/svg+xml') return fail(task,'BadImage')
       let code
       try {
         const image=await createImageBitmap(file)
@@ -134,7 +134,7 @@ function useScanner(React, loadDecoder, request, navigate, onBackendState) {
       } catch { /* Explicit uploads can use the server image decoder. */ }
       if (active.current!==task) return
       if (code) return match(task,code,source)
-      if (source==='camera'||file.size>8*1024*1024) return fail(task,'BadImage')
+      if (source==='camera') return fail(task,'BadImage')
       const form=new FormData()
       form.append('file',file)
       const response=await museumApi.decode(request,form,task.abort.signal)
@@ -146,16 +146,17 @@ function useScanner(React, loadDecoder, request, navigate, onBackendState) {
   }
   async function scan(deviceId) {
     if (active.current?.mode==='starting' || (phase!=='failed' && Date.now()-clicked.current<350)) return
-    clicked.current=Date.now()
-    const task=begin('starting','Starting camera…',20000,'TimeoutError')
-    if (blocked) return fail(task,'PolicyError')
-    if (insecure) {
-      fail(task,'InsecureContext')
-      if (touch) {
-        try {capture.current.value='';capture.current.click()} catch {}
-      }
+    if (/MuseumLens\/2/.test(navigator.userAgent) && insecure) {
+      location.assign('/_lens/scan')
       return
     }
+    clicked.current=Date.now()
+    const task=begin('starting','Starting camera…',20000,'TimeoutError')
+    if (insecure) {
+      fail(task,'InsecureContext')
+      return
+    }
+    if (blocked) return fail(task,'PolicyError')
     if (!navigator.mediaDevices?.getUserMedia) return fail(task,'NoSupport')
     try {
       let stream
@@ -251,6 +252,6 @@ function useScanner(React, loadDecoder, request, navigate, onBackendState) {
       window.removeEventListener('paste',paste)
     }
   },[])
-  return {video,upload,capture,phase,status,photo,scan,cancel,problem,blocked,insecure,offline,
+  return {video,upload,capture,phase,status,photo,scan,cancel,problem,blocked,insecure,touch,offline,
           permission,torch,toggleTorch,changeCamera,multiple:devices.length>1,known:!!messages[problem]}
 }

@@ -2,6 +2,8 @@
 
 Open [Museum Guide on this computer](http://127.0.0.1:8000/artifact/CMA-165154). Plain HTTP over the LAN IP cannot request a microphone or camera. For other devices use the bundle's HTTPS profile with a certificate trusted by that device. Keep browser security enabled.
 
+If you opened an artwork through the LAN HTTP address on the museum PC, use the **Open this artwork on the museum PC to enable the microphone** link below the question box. The link keeps the current artwork open through localhost. Windows must also list a connected microphone under Settings → System → Sound → Input.
+
 ## Manual test in Brave
 
 1. Open **Test voice** beside the question box. Check the permission line and local voice count.

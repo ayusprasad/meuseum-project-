@@ -1,60 +1,149 @@
-# Museum project in VS Code
+# Museum Guide
 
-Open `MuseumGuide.code-workspace` in VS Code. Its Explorer shows every project folder together. Use **Terminal → Run Task → Start Museum + Visitor** to start the local services, then choose **Museum: Open in browser** or **Visitor: Open in browser**.
+## Windows LAN installation
 
-## Add a document
+Double-click **start-museum.bat** in this folder. It starts Docker Desktop if necessary,
+checks the Ethernet or Wi-Fi address, builds and starts the stack, verifies each
+service and opens the guide. The console can close once the browser opens.
+Double-click **stop-museum.bat** to stop this installation and keep its containers.
+Use these two files together. The older **Start Museum Guide.bat** and the installer
+under `MuseumGuide_Docker_Bundle` have separate port and lifecycle settings.
 
-1. Open [the knowledge folder](MuseumGuide_Docker_Bundle/knowledge) and create a subfolder.
-2. Drop a readable PDF with one unique QR code into it. Put related DOCX, TXT and Markdown notes beside it.
-3. Wait for **Manager → Knowledge → Ready**, then scan the QR. Use **Rescan now** after correcting a file.
-4. In the VS Code terminal run `./scripts/knowledge.ps1 status` or `./doctor.ps1` to check the service.
-5. See [folder rules](docs/KNOWLEDGE_FOLDERS.md), [the graph review](docs/kg_review.html) and [measured results](docs/eval_report.md).
+The root `.env` supplies `MUSEUM_LAN_IP` and existing database and bridge credentials.
+Keep it private and back it up with the volumes. The main guide, dashboard, API,
+printable labels and redirects use `http://<MUSEUM_LAN_IP>`. The separate Expo
+visitor app uses port 8767 on that address. MySQL, pgvector, Ollama, Rust search
+and the authenticated worker bridge stay on the Docker network. No public tunnel
+is started. Use HTTP only on a trusted LAN. Browsers require trusted HTTPS for
+live camera and microphone access on a LAN address. QR image upload, phone
+photo capture where supported, and the Android scanner remain available.
 
-The app now uses `museum-guide-knowledge:local`, built from the supplied local base image with `docker/knowledge.Dockerfile`. The refreshed images.tar contains the ready-to-run knowledge image and original base images. Only rebuilding dependencies from scratch needs internet. Normal operation runs locally. The host source mount is read-only inside Docker. SQLite, the QR registry, graph and indexes stay on the application volume. Keep the source folder with your backup.
+The start script uses `--no-recreate` so it never replaces existing containers.
+After a change to the IP, first stop the guide, change only `MUSEUM_LAN_IP` in
+`.env`, then run `docker compose up -d --build` from this folder to apply the new
+port bindings and environment. Use that same manual command to deploy image
+or service changes. It can replace affected containers and retains the four
+external volumes. Check the new QR codes and reprint labels after an IP change.
 
-## RAG pipeline
-
-**Isolation v1** covers the [local preview](http://127.0.0.1:8001) and [LAN app](http://10.240.13.95:8000). The LAN override keeps the four earlier tuning switches off. The preview defaults below remain on. Both enforce artifact isolation. See [scope checks](docs/ISOLATION.md), [coverage](docs/index_coverage_report.md), [storage](docs/vector_db_decision.md) and [voice](docs/VOICE.md).
-
-| Symptom | Action |
-|---|---|
-| Mic unavailable in Brave | Open [localhost](http://127.0.0.1:8000) or the trusted HTTPS profile. Click **Test voice**, grant mic access and try the 3-second recording. |
-| No voices | Install a Windows speech voice, restart Brave and play the test sentence. Check output and tab mute. |
-| OneDrive placeholder | Select **Always keep on this device**, wait for sync and rerun the start task or placeholder scan. Use a folder outside OneDrive if sync is unreliable. |
-| Incorrect QR or missing evidence | Check Manager → Knowledge, verify the PDF's embedded QR and review **How was this checked?**. The guide refuses unverified evidence. |
-
-See the [measured changes](docs/rag_improvement_report.md), [20 comparisons](docs/rag_before_after.html) and [pre-change audit](docs/rag_gap_analysis.md). Each QR resolves to one artifact. The app checks the stored version and evidence before using field answers or bounded section excerpts. Other questions use the existing expansion, local BGE and BM25 retrieval, reciprocal rank fusion, MiniLM reranking and CRAG. The Ollama model remains `museum-guide:1.5b`. The source lives in [query](MuseumGuide_Docker_Bundle/backend/app/rag/query), [knowledge](MuseumGuide_Docker_Bundle/backend/app/knowledge) and the [API](MuseumGuide_Docker_Bundle/fixes/main.py).
-
-|Compose environment variable|Default|Effect when enabled|
-|---|---|---|
-|`RAG_FIELD_ALIASES`|true|Match more field phrases, including date questions with the current object's exact accession. Requires the existing query and graph routes.|
-|`RAG_SECTION_QUOTES`|true|Quote verified opening lines or a short matching dated exhibition entry.|
-|`RAG_SECTION_PRIOR`|true|Add 0.10 for an evidence or heading match when ordering results. CRAG grades original probabilities.|
-|`RAG_SEED_V2`|true|Activate the rebuilt offline index on unchanged catalogue records.|
-
-For rollback, put the desired setting in `MuseumGuide_Docker_Bundle/.env.docker`, for example `RAG_SEED_V2=false`. Set all four to false for the former retrieval behavior. Recreate just the app using the same Compose project and files as the running instance. For the current LAN stack, run these commands from the VS Code workspace root.
+The following commands show status and logs from the root directory.
 
 ```powershell
-Push-Location MuseumGuide_Docker_Bundle
-docker compose --env-file .env.docker -p museum_guide -f compose.yaml -f compose.lan.yaml up -d --wait --no-deps --pull never --no-build app
-Pop-Location
-./doctor.ps1
+docker compose ps
+docker compose logs --tail 80 app retrieval ollama
+docker compose exec -T app python -B -m backend.app.knowledge status
 ```
 
-To opt into v2 on the LAN, explicitly set all four to true after reviewing the release criteria. Removing overrides restores each stack's own defaults. Switching back selects the original vectors and increments the version to invalidate cached answers. The previous index remains on disk. Changes to files managed by the watcher retain their own index. The base image archive is unchanged. The local Git and Docker references are `rag-baseline`, `rag-v2`, `museum-guide-rag-baseline:local` and `museum-guide-rag-v2:local`. Use the flags for live rollback since the Compose project mounts source files.
+The first start after an index upgrade re-embeds approved documents in the
+background. Search results expand as pages finish. The guide can serve visitors
+while the queue drains. A normal stop preserves committed pages. When indexing
+finishes, the background graph worker processes citations and yields to chat.
+Use `docker compose exec -T app python -B -m backend.app.knowledge check` after
+the queue empties to check the catalogue, labels and vector records together.
 
-The [offline build](MuseumGuide_Docker_Bundle/docker/knowledge.Dockerfile) uses the watcher's staging implementation on existing catalogue parents. The PDF parser, chunker, models and revisions are unchanged. Use `./scripts/knowledge.ps1 rebuild` for an explicit full watcher reindex after changing indexing rules. When changing model or chunk formats in future, update the pinned revisions, rebuild the seed and migrate edited records before serving. There is no automatic format migration for a future model.
+For a local verification, use Node.js 24 with Playwright and Microsoft Edge.
+`node tests/lan-smoke.cjs` checks both sites, staff access gates, the API and QR
+links with external requests blocked. Once the bird manuscript is indexed,
+`node tests/lan-chat.cjs` checks answers on both sites against that document.
+These requests create normal visitor analytics and chat history.
+
+For a rebuild after an image cleanup, keep the original `museum_guide_app_state`,
+`museum_guide_mysql_state`, `museum_guide_pgvector_state` and `museum_guide_ollama_models`
+volumes together. The supplied `images.tar` contains the base Python runtime, original
+Vite export, collection and MySQL image. The Dockerfiles compile the dashboard
+overlays, Expo site and Rust service and prepare the local model server. The
+reranker installer checks the seven local files in `tmp/multilingual-reranker-*`
+against the packaging manifest. It is only needed if the model cache is missing.
+
+```powershell
+docker load -i .\MuseumGuide_Docker_Bundle\images.tar
+.\scripts\seed-reranker.ps1
+docker compose build --no-cache
+docker compose up -d
+```
+
+The instructions below describe the original bundle and development workflows.
+
+The primary dashboard and Android app use one QR per artifact folder. A folder can hold any number of PDFs. Scans open a chat that searches that folder's approved, indexed documents. [Architecture](docs/ARCHITECTURE.md) · [Staff workflow](docs/DOCUMENT_WORKFLOW.md) · [API, migration and recovery](docs/KNOWLEDGE_FOLDERS.md) · [Phone setup](docs/MOBILE_AND_QR.md)
+
+## Upgrade an existing installation first
+
+The first start of this version upgrades the catalogue and replaces the previous document index and labels. Keep a private copy of `MuseumGuide_Docker_Bundle/.env.docker` and the previous release. Make the original knowledge tree available locally. Allow disk space for a backup, copied PDFs and a rebuilt vector index. Run once from the workspace root with PowerShell and Docker Desktop in Linux container mode.
+
+For the existing private LAN setup, verify `PUBLIC_BASE_URL` in `.env.docker` points to this PC's private HTTP address and includes the correct `HOST_PORT`. Inspect the origin and listeners in the first command. Use the second command during a maintenance window.
+
+```powershell
+.\scripts\upgrade-folders.ps1 -Lan -ValidateOnly
+.\scripts\upgrade-folders.ps1 -Lan
+```
+
+For loopback or an existing HTTPS reverse proxy, omit `-Lan` and set the reachable public origin in `PUBLIC_BASE_URL`. The base Compose listener uses `MUSEUM_BIND` or 127.0.0.1. HTTPS proxies must forward `/f/` and `/api/` to the app without request body limits. Only expose the private LAN listener on a trusted network.
+
+The helper builds the UI and app, stops `museum_guide`, backs up the three data volumes and original sources under `MuseumGuide_Docker_Bundle/backups`, starts the stack, waits for background indexing and runs the consistency check. Source files and old bookmarks are retained. Replace **all previous printed labels** with the PNG for each folder. Old per-document codes no longer work.
+
+For an installation already running this release, these commands safely repeat migration and report progress. Wait for zero queued and zero errors before checking. To rebuild from managed PDFs, run `.\scripts\knowledge.ps1 reindex` or use `-FolderId` for a single folder.
+
+```powershell
+.\scripts\knowledge.ps1 migrate
+.\scripts\knowledge.ps1 status
+.\scripts\knowledge.ps1 check
+```
+
+On first installation use `MuseumGuide_Docker_Bundle/INSTALL_AND_RUN.bat`. After setup, **Start Museum Guide.bat** starts the dashboard and prints the phone address. Keep the loopback URL or trusted HTTPS for staff sign-in. Read [phone setup](docs/MOBILE_AND_QR.md) for the debug APK and signing commands.
+
+## Add a folder and PDFs
+
+Create or select a folder in **Folders**. Upload PDFs with **Add document**. A manager reviews each submission. After **Indexed** appears, scan the folder QR and check a source citation. Changing documents preserves the existing label. Regenerating a label invalidates the previous token.
+
+The default managed layout in the app state volume is
+
+```text
+/state/storage/
+  folders/
+    <folder_name>/
+      documents/
+        doc-<uniqueId>-<folder_name>.pdf
+      qr/
+        folder_qr.png
+      images/
+        <uniqueId>.png       (optional)
+```
+
+The lowercase folder slug is stable, including after a display-name edit. The original upload name is metadata. `knowledge/` is now a read-only migration source. Use the dashboard to add files. A label is never inserted into an uploaded PDF.
+
+## Optional visitor deployment
+
+The separate Expo visitor frontend and local Worker bridge need their own rebuild. Run these commands from the workspace root if this installation uses the visitor service.
+
+```powershell
+Push-Location .\github-source\app\mobile
+pnpm run build:web
+Pop-Location
+Push-Location .\github-source\integration
+docker compose up -d --force-recreate worker_bridge visitor_web
+Pop-Location
+```
+
+For an old Worker label export, run the first command to inventory the PNGs. The second verifies each backup before removing its corresponding old export.
+
+```powershell
+.\.venv\Scripts\python.exe .\github-source\scripts\archive_cloudflare_qr.py
+.\.venv\Scripts\python.exe .\github-source\scripts\archive_cloudflare_qr.py --archive "$env:USERPROFILE\legacy-worker-labels.zip"
+```
+
+## Development
+
+Open `MuseumGuide.code-workspace` in VS Code. The [dashboard guide](MuseumGuide_Docker_Bundle/fixes/README.md) describes rebuilding the frontend. The [folder tests](docs/KNOWLEDGE_FOLDERS.md#verification-on-a-disposable-stack) use a separate Compose project. Older RAG reports and benchmark runs describe the previous release.
 
 ## Where the files are
 
 | Folder | Contents | What runs from it |
 | --- | --- | --- |
-| `MuseumGuide_Docker_Bundle` | Docker Compose files, Windows run scripts, `.env.docker`, checksums and the offline `images.tar` archive | The existing museum app on `http://127.0.0.1:8000`, MySQL and Ollama |
+| `MuseumGuide_Docker_Bundle` | Docker Compose files, Windows run scripts, `.env.docker`, checksums and the offline `images.tar` archive | The existing museum app on `http://127.0.0.1:8000`, MySQL, pgvector and Ollama |
 | `github-source` | Git checkout of `ayusprasad/meuseum-project-`: visitor mobile source, exhibit catalogue, Cloudflare Worker and tests | The local visitor frontend and bridge on `http://127.0.0.1:8767` |
 | `github-source/integration` | Adapter code, its Compose file and local bearer-token file | Connects the GitHub visitor app to the existing Docker app without changing the bundle |
 | `docker-image-source` | A readable snapshot copied from the running `museum-guide-app:local` image: Python backend, ingestion, database helpers, built frontend, requirements and manifest | Reference copy only; edits here do not change a running container |
 
-Docker keeps live app and MySQL data in the named volumes `museum_guide_app_state` and `museum_guide_mysql_state`. The model and original app are also inside the Docker images. `images.tar` is the offline image archive; it is not a source file to open in an editor.
+The named volumes `museum_guide_app_state`, `museum_guide_mysql_state` and `museum_guide_pgvector_state` store live files, accounts and retrieval data. The model and original app are also inside the Docker images. `images.tar` is the offline image archive; it is not a source file to open in an editor.
 
 ## Background security checks
 
@@ -74,6 +163,6 @@ The background log is in `github-source/vapt/.local/watch/watch.log`. Checks can
 4. Edit the GitHub visitor source under `github-source/app/mobile`, then run **Visitor: Rebuild web after source edits**. Restart the integration containers after changing `github-source/integration/bridge.py`.
 5. Use the **Status** and **Stop** tasks from VS Code as needed. Stopping containers preserves the named data volumes.
 
-The original editable React source and `docker/build-content` directory used to build the existing museum image were **not included** in the supplied Docker bundle or the public GitHub repository. `docker-image-source/frontend/dist` is the compiled frontend recovered from the image. The existing app runs from its loaded image; rebuilding that app from source would require those missing original files. The GitHub visitor frontend is fully editable here.
+The original Vite export is available in `docker-image-source/frontend/dist`. The workspace provides editable React overlays and a derived Docker image build. Keep both the original export and the base image available for rebuilds.
 
-`MuseumGuide_Docker_Bundle/.env.docker` and `github-source/integration/.env.local` contain local credentials. Keep them private. The public Cloudflare tunnel remains blocked by outbound port 7844 on this PC's current network; the local apps work without it.
+Keep local credentials in `MuseumGuide_Docker_Bundle/.env.docker` and `github-source/integration/.env.local` private.

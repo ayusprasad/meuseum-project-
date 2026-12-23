@@ -1,0 +1,200 @@
+name: museum_guide
+
+x-service: &service
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  networks: [private]
+  logging: {driver: json-file, options: {max-size: '10m', max-file: '3'}}
+x-health: &health
+  interval: 15s
+  start_interval: 3s
+  start_period: 45s
+  timeout: 12s
+  retries: 5
+x-models: &models
+  LLM_MODEL: ${LLM_MODEL:?Set LLM_MODEL in .env}
+  LLM_FAST_MODEL: ${LLM_FAST_MODEL:-${LLM_MODEL}}
+  EMBEDDING_MODEL: ${EMBEDDING_MODEL:-bge-m3}
+  EMBEDDING_COMPARE_ENABLED: "${EMBEDDING_COMPARE_ENABLED:-true}"
+  EMBEDDING_COMPARE_MODEL: ${EMBEDDING_COMPARE_MODEL:-qwen3-embedding:0.6b}
+x-search: &search
+  VECTOR_DB_HOST: postgres
+  VECTOR_DB_PORT: '5432'
+  VECTOR_DB_NAME: museum_vectors
+  VECTOR_DB_USER: museum_app
+  VECTOR_DB_PASSWORD: ${VECTOR_DB_PASSWORD:?Restore VECTOR_DB_PASSWORD in .env}
+  EMBEDDING_MODEL: ${EMBEDDING_MODEL:-bge-m3}
+  EMBEDDING_DIMENSIONS: "${EMBEDDING_DIMENSIONS:-1024}"
+  MUSEUM_RAG_TOKEN: ${MUSEUM_RAG_TOKEN:?Restore MUSEUM_RAG_TOKEN in .env}
+
+services:
+  db:
+    <<: *service
+    image: mysql:8.4.7
+    command: ['--bind-address=0.0.0.0']
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+      MYSQL_DATABASE: ${MYSQL_DB:-museum_logs}
+      MYSQL_USER: ${MYSQL_USER:-museum_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Restore MYSQL_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Restore MYSQL_ROOT_PASSWORD in .env}
+    volumes: [mysql_state:/var/lib/mysql]
+    healthcheck:
+      <<: *health
+      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$$MYSQL_USER" "$$MYSQL_DATABASE" -Nse "SELECT 1"']
+  postgres:
+    <<: *service
+    image: pgvector/pgvector:1.0.0-pg16-trixie
+    command: [postgres, -c, listen_addresses=0.0.0.0]
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+      POSTGRES_DB: museum_vectors
+      POSTGRES_USER: museum_owner
+      POSTGRES_PASSWORD: ${VECTOR_DB_ADMIN_PASSWORD:?Restore VECTOR_DB_ADMIN_PASSWORD in .env}
+      VECTOR_DB_PASSWORD: ${VECTOR_DB_PASSWORD:?Restore VECTOR_DB_PASSWORD in .env}
+    volumes:
+      - pgvector_state:/var/lib/postgresql/data
+      - ./MuseumGuide_Docker_Bundle/docker/postgres-init.sh:/docker-entrypoint-initdb.d/01-museum-vector.sh:ro
+    healthcheck:
+      <<: *health
+      test: [CMD-SHELL, 'PGPASSWORD="$$VECTOR_DB_PASSWORD" psql -h 127.0.0.1 -U museum_app -d "$$POSTGRES_DB" -Atc "SELECT vector_dims(ARRAY[1,2]::vector)"']
+  ollama:
+    <<: *service
+    image: museum-guide-ollama:local
+    build:
+      context: ./MuseumGuide_Docker_Bundle
+      dockerfile: docker/ollama.Dockerfile
+    entrypoint: ["/bin/sh", "/usr/local/bin/ollama-start"]
+    environment:
+      <<: *models
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_CONTEXT_LENGTH: "${LLM_NUM_CTX:-8192}"
+    volumes: [ollama_models:/models]
+    healthcheck:
+      <<: *health
+      start_period: 15m
+      test: [CMD-SHELL, 'test -f /tmp/museum-models-ready && ollama list >/dev/null']
+  retrieval:
+    <<: *service
+    image: museum-guide-retrieval:local
+    build: ./MuseumGuide_Docker_Bundle/retrieval-rs
+    stop_signal: SIGINT
+    environment:
+      <<: *search
+      RETRIEVAL_BIND: 0.0.0.0:8080
+      RETRIEVAL_POOL_SIZE: "${RETRIEVAL_POOL_SIZE:-16}"
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: [CMD, /usr/local/bin/museum-retrieval, --healthcheck]
+  app:
+    <<: *service
+    image: museum-guide-folders:local
+    build:
+      context: ./MuseumGuide_Docker_Bundle
+      dockerfile: docker/knowledge.Dockerfile
+      args:
+        PADDLE_OCR: ${PADDLE_OCR:-required}
+    environment:
+      <<: [*models, *search]
+      TZ: ${TZ:-Asia/Kolkata}
+      MUSEUM_STACK: museum_guide
+      PUBLIC_BASE_URL: http://${MUSEUM_LAN_IP:?Set MUSEUM_LAN_IP in .env}:8000
+      ALLOWED_ORIGINS: http://${MUSEUM_LAN_IP}:8000
+      LAN_MODE: 'true'
+      DOCKER_CONTAINER: 'true'
+      SERVE_FRONTEND: 'true'
+      AUTH_ENABLED: 'true'
+      MYSQL_ENABLED: 'true'
+      MYSQL_HOST: db
+      MYSQL_DB: ${MYSQL_DB:-museum_logs}
+      MYSQL_USER: ${MYSQL_USER:-museum_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Restore MYSQL_PASSWORD in .env}
+      MYSQL_SESSION_SALT: ${MYSQL_SESSION_SALT:?Restore MYSQL_SESSION_SALT in .env}
+      MYSQL_READONLY_USER: ${MYSQL_READONLY_USER:-museum_readonly}
+      MYSQL_READONLY_PASSWORD: ${MYSQL_READONLY_PASSWORD:?Restore MYSQL_READONLY_PASSWORD in .env}
+      LLM_BASE_URL: http://ollama:11434/v1
+      LLM_NUM_CTX: "${LLM_NUM_CTX:-8192}"
+      FIRST_TOKEN_TIMEOUT_S: "${FIRST_TOKEN_TIMEOUT_S:-90}"
+      ENABLE_LOCAL_MODELS: 'true'
+      EMBEDDING_BASE_URL: http://ollama:11434
+      RERANK_MODEL: ${RERANK_MODEL:-cross-encoder/mmarco-mMiniLMv2-L12-H384-v1}
+      RERANK_MAX_LENGTH: "${RERANK_MAX_LENGTH:-256}"
+      RERANK_CANDIDATE_LIMIT: "${RERANK_CANDIDATE_LIMIT:-20}"
+      GRAPH_RETRIEVAL: "${GRAPH_RETRIEVAL:-1}"
+      RUST_RETRIEVAL_URL: http://retrieval:8080
+      RAG_FIELD_ALIASES: "${RAG_FIELD_ALIASES:-true}"
+      RAG_SECTION_QUOTES: "${RAG_SECTION_QUOTES:-true}"
+      RAG_SECTION_PRIOR: "${RAG_SECTION_PRIOR:-true}"
+      RAG_SEED_V2: "${RAG_SEED_V2:-true}"
+      KNOWLEDGE_DIR: /knowledge
+      STORAGE_DIR: /state/storage
+      PENDING_UPLOAD_DIR: /state/document-reviews
+      UPLOAD_ENABLED: "${UPLOAD_ENABLED:-true}"
+      UPLOAD_REQUIRE_ADMIN_APPROVAL: 'true'
+      UPLOAD_RATE_LIMIT_PER_HOUR: "${UPLOAD_RATE_LIMIT_PER_HOUR:-30}"
+      UPLOAD_RATE_LIMIT_PER_MINUTE: "${UPLOAD_RATE_LIMIT_PER_MINUTE:-10}"
+      KNOWLEDGE_OCR_LANGUAGE: ${KNOWLEDGE_OCR_LANGUAGE:-eng+hin+mar+ben+spa}
+      KNOWLEDGE_MAX_PAGES: "${KNOWLEDGE_MAX_PAGES:-10000}"
+      DOCS_DIR: /documents
+      DOCS_POLL_SECONDS: "${DOCS_POLL_SECONDS:-5}"
+      DOCS_REQUIRE_MOUNT: 'true'
+      STT_BACKEND: ${STT_BACKEND:-server}
+      STT_MODEL: ${STT_MODEL:-tiny.en}
+      STRICT_RECORD_ONLY: "${STRICT_RECORD_ONLY:-false}"
+      ROAMING_RAG: 'false'
+      ENABLE_WEB_FALLBACK: 'false'
+    volumes:
+      - app_state:/state
+      - ${KNOWLEDGE_DIR:-./MuseumGuide_Docker_Bundle/knowledge}:/knowledge:ro
+      - ${DOCS_DIR:-./MuseumGuide_Docker_Bundle/documents}:/documents:ro
+      - ./MuseumGuide_Docker_Bundle/scan-status:/scan-status:ro
+    ports: ["${MUSEUM_LAN_IP}:8000:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+      ollama: {condition: service_healthy}
+      retrieval: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      start_period: 10m
+      timeout: 15s
+      test: [CMD, python, -B, /usr/local/bin/museum-health.py]
+  visitor_web:
+    <<: *service
+    image: museum-visitor-web:local
+    build: {context: ., dockerfile: Dockerfile.visitor}
+    environment:
+      BRIDGE_MODE: web
+      GUIDE_URL: http://app:8000
+    ports: ["${MUSEUM_LAN_IP}:8767:8767"]
+    depends_on:
+      app: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8767/api/health', timeout=8).close()"]
+  worker_bridge:
+    <<: *service
+    image: museum-visitor-web:local
+    pull_policy: never
+    environment:
+      BRIDGE_MODE: worker
+      GUIDE_URL: http://app:8000
+      MUSEUM_RAG_TOKEN: ${MUSEUM_RAG_TOKEN:?Restore MUSEUM_RAG_TOKEN in .env}
+    depends_on:
+      app: {condition: service_healthy}
+      visitor_web: {condition: service_started}
+    healthcheck:
+      <<: *health
+      test: [CMD, python, -c, "import os, urllib.request; req=urllib.request.Request('http://127.0.0.1:8766/health',headers={'Authorization':'Bearer '+os.environ['MUSEUM_RAG_TOKEN']}); urllib.request.urlopen(req,timeout=8).close()"]
+
+networks:
+  private: {}
+
+# Require the existing installation. A typo must never start an empty catalogue.
+volumes:
+  app_state: {external: true, name: museum_guide_app_state}
+  mysql_state: {external: true, name: museum_guide_mysql_state}
+  pgvector_state: {external: true, name: museum_guide_pgvector_state}
+  ollama_models: {external: true, name: museum_guide_ollama_models}

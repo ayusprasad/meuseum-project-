@@ -3,7 +3,7 @@ import re
 from collections import defaultdict
 from rapidfuzz import fuzz
 
-ID=re.compile(r'(?<!\w)(?:CMA|WAM|UPL|KN)[- ‐‑–—][a-z0-9]+(?:-[a-z0-9]+)*\b',re.I)
+ID=re.compile(r'(?<!\w)(?:CMA|WAM|UPL|KN|DOC)[- ‐‑–—][a-z0-9]+(?:-[a-z0-9]+)*\b',re.I)
 ACCESSION=re.compile(r'(?<![\w.])\d{4}\.\d+(?:\.[a-z0-9]+)*\b',re.I)
 def norm(s):return ' '.join(re.findall(r'\w+',s.casefold()))
 

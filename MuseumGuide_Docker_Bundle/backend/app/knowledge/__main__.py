@@ -1,30 +1,31 @@
-import json, sys
-from .. import config
-from ..db.sqlite_util import connect_db
-cmd=sys.argv[1]
-db=connect_db(config.DATA/'museum.db')
-if cmd in ('ingest','rebuild','watch'):
-    with db:db.execute('update knowledge_control set request=?',('rebuild' if cmd=='rebuild' else 'rescan',))
-    print('Queued on the running watcher')
-elif cmd=='verify':
-    from .. import kg
-    from ..store import scoped
-    for a,g in kg.load(db).items():
-        assert kg.verify(db,a,g.graph['version'],kg.facts(g)),a
-    from .seed_v2 import check_models
-    check_models(config.DATA)
-    n,lo,hi=db.execute("select count(*),min(version),max(version) from knowledge_state").fetchone()
-    chunks=scoped.count(db)
-    assert n and chunks and lo>=1
-    assert not scoped.missing(db)
-    assert not scoped.unmapped(db)
-    for ident,version,path in db.execute('select artifact_id,version,vector_path from knowledge_state'):
-        scope=scoped.resolve(db,ident,version)
-        vector=config.DATA/path/'vectors.faiss' if path else config.DATA/'vectors'/(ident+'.faiss')
-        corpus=config.DATA/path/'bm25.json' if path else config.DATA/'vectors'/(ident+'.bm25.json')
-        assert scoped.load_index(vector).ntotal==len(scope.hashes),ident
-        assert json.loads(corpus.read_text())['hashes']==[h for _,_,h in scope.hashes],ident
-    print(f'Graph evidence and model files verified. {n} records, {chunks} chunks, index_version {lo} to {hi}')
-else:
-    print((config.DATA/'logs'/'knowledge.json').read_text())
+"""Operator commands for the same SQLite volume and pgvector service as FastAPI."""
 
+import argparse
+import json
+
+from ..store import pgvector
+from . import engine, migration, reviews
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        'command', choices=['migrate', 'check', 'verify', 'status', 'reindex', 'rebuild', 'ingest']
+    )
+    parser.add_argument('--folder-id')
+    args = parser.parse_args()
+    if args.command == 'migrate':
+        migration.migrate()
+        pgvector.initialize()
+    elif args.command in ('reindex', 'rebuild', 'ingest'):
+        print(json.dumps({'queued': reviews.reindex(args.folder_id)}))
+        return
+    elif args.command in ('check', 'verify'):
+        issues = engine.check()
+        print(json.dumps({'ok': not issues, 'issues': issues}, indent=2))
+        raise SystemExit(int(bool(issues)))
+    print(json.dumps(engine.report(), indent=2))
+
+
+if __name__ == '__main__':
+    main()

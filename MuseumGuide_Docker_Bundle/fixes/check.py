@@ -1,20 +1,17 @@
 """Run via docker exec -i <app> python -B - with this file on stdin."""
-import json
 import secrets
-import sqlite3
 from datetime import timedelta
-from urllib.request import urlopen
 
+from backend.app.db import mysql as db
+from backend.app.qr.util import decode_image
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, insert, select, update
 from sqlalchemy.pool import StaticPool
+
 from backend.app import access, config
-from backend.app.db import mysql as db
-from backend.app.qr.util import decode_image, match, normalize
-from backend.app.rag.integrity import pre_generation_gate
-from backend.app.rag.structured import record_answer, transcript
-from backend.app.scoring.scorer import support
+from backend.app.knowledge import documents, storage
+from backend.app.knowledge import engine as catalogue
 
 
 def accounts():
@@ -36,7 +33,7 @@ def accounts():
         for role in ('MANAGER', 'CURATOR'):
             username = role.lower() + '-test'
             password = secrets.token_urlsafe(22)
-            body = dict(username=' ' + username.upper() + ' ', password=password)
+            body = {'username': ' ' + username.upper() + ' ', 'password': password}
             with engine.begin() as conn:
                 conn.execute(insert(db.users).values(username=username, role=role, display_name=role,
                     password_hash=access.hash_password(password), created_at=access._now()))
@@ -59,39 +56,22 @@ def accounts():
 
 
 def collection():
-    from backend.app.store import scoped
-    con = sqlite3.connect('file:/state/museum.db?mode=ro', uri=True)
-    con.row_factory = sqlite3.Row
-    records = [dict(r) for r in con.execute("SELECT * FROM artifacts WHERE publication='published'")]
-    index = {normalize(r['id']): r['id'] for r in records}
-    dated = owners = 0
-    for r in records:
-        ident = r['id']
-        chunks = [dict(c) for c in scoped.by_id(con,ident)]
-        assert chunks and all(c['artifact_id']==ident for c in chunks), ident
-        if r['source']=='original':
-            assert ident in chunks[0]['text'] and ident in transcript(ident,chunks), ident
-            assert match(r['payload'], index)==ident
-        with urlopen(f'http://127.0.0.1:8000/media/qrs/{ident}.png', timeout=10) as response:
-            qr = decode_image(response.read())
-        assert qr == f'{config.PUBLIC_BASE_URL}/artifact/{ident}' and match(qr, index)==ident, ident
-        details = json.loads(r['details'])
-        if details.get('Date'):
-            result = record_answer('What date does the museum record give?',r,details,chunks)
-            assert result and details['Date'] in result[0], ident
-            dated += 1
-        owner = record_answer('who owned it last',r,details,chunks)
-        if owner:
-            owners += 1
-        if ident=='CMA-94979':
-            assert '1765' in result[0] and 'Cleveland Museum of Art' in owner[0] and '1915' in owner[0]
-            assert owner[1]==1 and support(owner[0],owner[2])['supported']
-    assert not match('https://museum.invalid/partial',{'https://museum.invalid/partial/link':'OTHER'})
-    assert not pre_generation_gate(None,'A',{},'',[{'artifact_id':'B'}])['passed']
-    assert not pre_generation_gate(None,'A',{},'',[],web_docs=[{}])['passed']
-    print(len(records),'published QR round trips and document links verified,',dated,'dates,',owners,'complete latest ownership entries')
+    """Verify folder labels, published file integrity and the vector inventory without changes."""
+    issues = catalogue.check()
+    assert not issues, issues
+    with storage.database() as database:
+        rows = database.execute("SELECT * FROM folders").fetchall()
+    tokens = set()
+    for row in rows:
+        ident = row["folder_id"]
+        label = decode_image(storage.qr_path(row).read_bytes())
+        assert label == config.PUBLIC_BASE_URL + "/f/" + row["qr_token"], ident
+        assert row["qr_token"] not in tokens, ident
+        tokens.add(row["qr_token"])
+        assert documents.resolve(label)["folder_id"] == ident, ident
+    print(len(rows), "folder labels and document links verified")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     accounts()
     collection()

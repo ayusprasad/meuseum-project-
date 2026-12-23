@@ -1,0 +1,6 @@
+artifacts|artifact_id,index_version,aliases,accession_number,title,filename,unique_name,qr_key,qr_payload,source_sha256,document_id,is_active,approved,approved_at,ingested_at
+chunks|chunk_id,artifact_id,index_version,embedding_index,filename,page,section,chunk_type,parent_section_id,text,embedding,tsv,qr_key,qr_payload,unique_name,folder,pdf_name,source_sha256,document_id,is_active
+document_chunk_metadata|artifact_id,artifact_name,document_id,document_version,pdf_filename,relative_path,page,chunk_id,chunk_index,approved,approval_status,approved_at,ingested_at,is_active
+kg_edges|id,artifact_id,index_version,subject_id,predicate,object_id,source_chunk_id,page,section,source_start,source_end,source_sha256,statement,confidence,source,tsv,is_active
+kg_nodes|id,artifact_id,index_version,label,type,aliases,properties,tsv,is_active
+museum_embeddings|artifact_id,index_version,embedding_index,qr_key,qr_payload,unique_name,folder,pdf_name,source_sha256,document_id,page,section,content,embedding,is_active

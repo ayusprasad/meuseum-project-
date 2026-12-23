@@ -2,7 +2,7 @@ name: museum-guide
 services:
   db:
     image: mysql:8.4.7
-    env_file: .env.docker
+    env_file: .env.docker.app
     environment:
       MYSQL_DATABASE: ${MYSQL_DB:-museum_logs}
       MYSQL_USER: ${MYSQL_USER:-museum_app}
@@ -24,47 +24,130 @@ services:
   ollama:
     image: museum-guide-ollama:local
     build: {context: ., dockerfile: docker/ollama.Dockerfile}
-    volumes: []
+    volumes:
+      - ollama_models:/models
     networks: [private]
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     logging: {driver: json-file, options: {max-size: '10m', max-file: '3'}}
     healthcheck:
-      test: [CMD-SHELL, 'ollama list | grep -q museum-guide:1.5b']
+      test: [CMD, ollama, list]
       interval: 20s
       timeout: 10s
       retries: 30
+  models:
+    image: museum-guide-ollama:local
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        ollama pull "$$LLM_MODEL"
+        if [ "$$LLM_FAST_MODEL" != "$$LLM_MODEL" ]; then ollama pull "$$LLM_FAST_MODEL"; fi
+        ollama pull "$$EMBEDDING_MODEL"
+        if [ "$$EMBEDDING_COMPARE_ENABLED" = "true" ]; then ollama pull "$$EMBEDDING_COMPARE_MODEL"; fi
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      LLM_MODEL: ${LLM_MODEL:-qwen3.5:9b}
+      LLM_FAST_MODEL: ${LLM_FAST_MODEL:-qwen3.5:9b}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-bge-m3}
+      EMBEDDING_COMPARE_MODEL: ${EMBEDDING_COMPARE_MODEL:-qwen3-embedding:0.6b}
+      EMBEDDING_COMPARE_ENABLED: ${EMBEDDING_COMPARE_ENABLED:-true}
+    volumes:
+      - ollama_models:/models
+    networks: [private]
+    depends_on: {ollama: {condition: service_healthy}}
+    restart: "no"
+    security_opt: [no-new-privileges:true]
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg16-trixie
+    environment:
+      POSTGRES_DB: museum_vectors
+      POSTGRES_USER: museum_owner
+      POSTGRES_PASSWORD: ${VECTOR_DB_ADMIN_PASSWORD:?Set VECTOR_DB_ADMIN_PASSWORD in .env.docker}
+      VECTOR_DB_PASSWORD: ${VECTOR_DB_PASSWORD:?Set VECTOR_DB_PASSWORD in .env.docker}
+      TZ: ${TZ:-Asia/Kolkata}
+    volumes:
+      - pgvector_state:/var/lib/postgresql/data
+      - ./docker/postgres-init.sh:/docker-entrypoint-initdb.d/01-museum-vector.sh:ro
+    networks: [private]
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    logging: {driver: json-file, options: {max-size: '10m', max-file: '3'}}
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U museum_app -d museum_vectors']
+      interval: 10s
+      timeout: 5s
+      retries: 30
+  retrieval:
+    image: museum-guide-retrieval:local
+    build:
+      context: ./retrieval-rs
+      dockerfile: Dockerfile
+    environment:
+      VECTOR_DB_HOST: postgres
+      VECTOR_DB_PORT: '5432'
+      VECTOR_DB_NAME: museum_vectors
+      VECTOR_DB_USER: museum_app
+      VECTOR_DB_PASSWORD: ${VECTOR_DB_PASSWORD:?Set VECTOR_DB_PASSWORD in .env.docker}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-bge-m3}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1024}
+      RERANK_MODEL: ${RERANK_MODEL:-cross-encoder/mmarco-mMiniLMv2-L12-H384-v1}
+      RERANK_MAX_LENGTH: ${RERANK_MAX_LENGTH:-256}
+      RERANK_CANDIDATE_LIMIT: ${RERANK_CANDIDATE_LIMIT:-20}
+      RETRIEVAL_POOL_SIZE: ${RETRIEVAL_POOL_SIZE:-16}
+    networks: [private]
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    logging: {driver: json-file, options: {max-size: '10m', max-file: '3'}}
+    healthcheck:
+      test: [CMD, /usr/local/bin/museum-retrieval, --healthcheck]
+      interval: 10s
+      timeout: 3s
+      retries: 20
   app:
-    image: museum-guide-knowledge:local
+    image: museum-guide-folders:local
     build:
       context: .
       dockerfile: docker/knowledge.Dockerfile
       args:
+        PADDLE_OCR: "${PADDLE_OCR:-auto}"
         GIT_COMMIT: ${GIT_COMMIT:-unknown}
         BUILD_DATE: ${BUILD_DATE:-unknown}
-    env_file: .env.docker
+    env_file: .env.docker.app
     environment:
       LLM_BASE_URL: http://ollama:11434/v1
       LLM_API_KEY: ollama
-      LLM_MODEL: museum-guide:1.5b
-      LLM_FAST_MODEL: museum-guide:1.5b
+      LLM_MODEL: ${LLM_MODEL:-qwen3.5:9b}
+      LLM_FAST_MODEL: ${LLM_FAST_MODEL:-qwen3.5:9b}
+      LLM_NUM_CTX: ${LLM_NUM_CTX:-8192}
+      EMBEDDING_BASE_URL: http://ollama:11434
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-bge-m3}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1024}
       MYSQL_ENABLED: 'true'
       MYSQL_HOST: db
+      VECTOR_DB_HOST: postgres
+      VECTOR_DB_PORT: '5432'
+      VECTOR_DB_NAME: museum_vectors
+      VECTOR_DB_USER: museum_app
+      VECTOR_DB_PASSWORD: ${VECTOR_DB_PASSWORD:?Set VECTOR_DB_PASSWORD in .env.docker}
+      GRAPH_RETRIEVAL: "${GRAPH_RETRIEVAL:-1}"
+      RUST_RETRIEVAL_URL: http://retrieval:8080
       AUTH_ENABLED: 'true'
       ENABLE_LOCAL_MODELS: 'true'
       KNOWLEDGE_DIR: /knowledge
-      RAG_FIELD_ALIASES: ${RAG_FIELD_ALIASES:-true}
-      RAG_SECTION_QUOTES: ${RAG_SECTION_QUOTES:-true}
-      RAG_SECTION_PRIOR: ${RAG_SECTION_PRIOR:-true}
-      RAG_SEED_V2: ${RAG_SEED_V2:-true}
-      KNOWLEDGE_MODE: ${KNOWLEDGE_MODE:-both}
-      KNOWLEDGE_PROPOSALS: ${KNOWLEDGE_PROPOSALS:-false}
-      KNOWLEDGE_POLL: ${KNOWLEDGE_POLL:-3}
-      KNOWLEDGE_MAX_MB: ${KNOWLEDGE_MAX_MB:-32}
-      KNOWLEDGE_TIMEOUT: ${KNOWLEDGE_TIMEOUT:-25}
-      KNOWLEDGE_MAX_PAGES: ${KNOWLEDGE_MAX_PAGES:-100}
-      KNOWLEDGE_ZIP_MB: ${KNOWLEDGE_ZIP_MB:-48}
-      KNOWLEDGE_ZIP_RATIO: ${KNOWLEDGE_ZIP_RATIO:-120}
+      # The legacy tree is read-only. Keep all new files with the SQLite catalogue.
+      STORAGE_DIR: /state/storage
+      PENDING_UPLOAD_DIR: /state/document-reviews
+      UPLOAD_ENABLED: ${UPLOAD_ENABLED:-true}
+      UPLOAD_REQUIRE_ADMIN_APPROVAL: 'true'
+      UPLOAD_RATE_LIMIT_PER_HOUR: ${UPLOAD_RATE_LIMIT_PER_HOUR:-30}
+      UPLOAD_RATE_LIMIT_PER_MINUTE: ${UPLOAD_RATE_LIMIT_PER_MINUTE:-10}
+      KNOWLEDGE_OCR_LANGUAGE: ${KNOWLEDGE_OCR_LANGUAGE:-eng+hin+mar+ben+spa}
+      KNOWLEDGE_MAX_PAGES: ${KNOWLEDGE_MAX_PAGES:-10000}
+      DOCS_DIR: /documents
+      DOCS_POLL_SECONDS: ${DOCS_POLL_SECONDS:-5}
+      DOCS_REQUIRE_MOUNT: ${DOCS_REQUIRE_MOUNT:-true}
       SERVE_FRONTEND: 'true'
       STT_BACKEND: ${STT_BACKEND:-server}
       STT_MODEL: ${STT_MODEL:-tiny.en}
@@ -75,27 +158,31 @@ services:
       MUSEUM_STACK: ${COMPOSE_PROJECT_NAME}
       TZ: ${TZ:-Asia/Kolkata}
     ports:
-      - '127.0.0.1:${HOST_PORT:-8000}:8000'
+      - '${MUSEUM_BIND:-127.0.0.1}:${HOST_PORT:-8000}:8000'
     volumes:
       - app_state:/state
       - '${KNOWLEDGE_DIR:-./knowledge}:/knowledge:ro'
+      - '${DOCS_DIR:-./documents}:/documents:ro'
       - ./scan-status:/scan-status:ro
     networks: [private]
     depends_on:
       db: {condition: service_healthy}
       ollama: {condition: service_healthy}
+      models: {condition: service_completed_successfully}
+      postgres: {condition: service_healthy}
+      retrieval: {condition: service_healthy}
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     logging: {driver: json-file, options: {max-size: '10m', max-file: '3'}}
     healthcheck:
-      test: [CMD-SHELL, "curl -fsS http://127.0.0.1:8000/api/health | python -c 'import json,sys; h=json.load(sys.stdin); sys.exit(0 if h.get(\"status\")==\"ok\" and h.get(\"llm_state\")==\"warm\" and h.get(\"readiness\",{}).get(\"indexes\")==\"ready\" else 1)'"]
+      test: [CMD-SHELL, "curl -fsS http://127.0.0.1:8000/api/health | python -c 'import json,sys; h=json.load(sys.stdin); r=h.get(\"readiness\",{}); sys.exit(0 if h.get(\"status\")==\"ok\" and h.get(\"llm_state\")==\"warm\" and r.get(\"indexes\")==\"ready\" and r.get(\"knowledge\")==\"ready\" else 1)'"]
       interval: 15s
       timeout: 10s
       retries: 30
   readonly_init:
     image: mysql:8.4.7
     profiles: [init]
-    env_file: .env.docker
+    env_file: .env.docker.app
     environment:
       MYSQL_HOST: db
     volumes:
@@ -108,5 +195,7 @@ services:
 networks:
   private: {}
 volumes:
+  ollama_models: {}
   mysql_state: {}
   app_state: {}
+  pgvector_state: {}

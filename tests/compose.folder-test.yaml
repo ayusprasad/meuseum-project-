@@ -1,0 +1,19 @@
+# Disposable project only. Never use a production Compose project name.
+services:
+  app:
+    image: museum-guide-folders:check
+    environment:
+      PUBLIC_BASE_URL: http://127.0.0.1:18148
+      UPLOAD_RATE_LIMIT_PER_HOUR: '300'
+      UPLOAD_RATE_LIMIT_PER_MINUTE: '100'
+      MODEL_CPU_THREADS: '3'
+      MUSEUM_STACK: museum_foldertest
+    ports: !override
+      - "127.0.0.1:18148:8000"
+  ollama:
+    volumes:
+      - "existing_model:/models:ro"
+volumes:
+  existing_model:
+    external: true
+    name: museum_guide_ollama_models

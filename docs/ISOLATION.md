@@ -1,3 +1,5 @@
+> Historical pre-migration checks. Use [folder isolation and current verification](KNOWLEDGE_FOLDERS.md) for the active application.
+
 # One QR, one record
 
 The scan API matches the normalized QR to a published ID. The chat handler resolves that ID again from the active registry. A client cannot send a filename, choose a vector partition or supply evidence through conversation history.

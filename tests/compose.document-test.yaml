@@ -1,0 +1,21 @@
+# Use from MuseumGuide_Docker_Bundle after preparing a private copy of the knowledge tree.
+# Keep every writable service volume isolated by using -p museum_reviewtest.
+services:
+  app:
+    image: museum-guide-folders:check
+    environment:
+      UPLOAD_RATE_LIMIT_PER_HOUR: "300"
+      UPLOAD_RATE_LIMIT_PER_MINUTE: "100"
+      PUBLIC_BASE_URL: http://127.0.0.1:18134
+      MUSEUM_STACK: museum_reviewtest
+    ports: !override
+      - "127.0.0.1:18134:8000"
+    volumes:
+      - "../tmp/document-check/knowledge:/knowledge:ro"
+  ollama:
+    volumes:
+      - "existing_model:/models:ro"
+volumes:
+  existing_model:
+    external: true
+    name: museum_guide_ollama_models

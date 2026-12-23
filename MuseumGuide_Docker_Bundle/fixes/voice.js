@@ -4,7 +4,7 @@ function Ge(options) {
   callbacks.current=options
   const [ui,set]=a.useState({phase:'idle',permission:'unknown',level:0})
   const update=patch=>set(old=>({...old,...patch}))
-  const reason=!window.isSecureContext?'Microphone needs localhost or the HTTPS profile.':
+  const reason=!window.isSecureContext?'Voice input needs a secure connection.':
     !navigator.mediaDevices?.getUserMedia||!window.MediaRecorder?'Recording is unavailable in this browser.':''
   a.useEffect(()=>{
     let done=false, permission
@@ -26,19 +26,29 @@ function Ge(options) {
     const j=job.current
     job.current=null
     if(j){j.abort.abort();release(j)}
-    update({phase:'idle',level:0,status:'',retry:false})
+    update({phase:'idle',level:0,status:'',retry:false,error:'',test:false,transcript:''})
   }
+  a.useEffect(()=>{
+    const leave=()=>{if(job.current)cancel()}
+    const visibility=()=>{if(document.hidden)leave()}
+    document.addEventListener('visibilitychange',visibility)
+    window.addEventListener('pagehide',leave)
+    return ()=>{
+      document.removeEventListener('visibilitychange',visibility)
+      window.removeEventListener('pagehide',leave)
+    }
+  },[])
   function stop(){
     const r=job.current?.recorder
     if(r?.state==='recording')r.stop()
   }
   async function start(draft='',test=false){
-    if(reason||job.current)return
+    if(reason||job.current||document.hidden)return
     callbacks.current.stopSpeech()
     const j={abort:new AbortController()}
     job.current=j
     const current=()=>job.current===j
-    update({phase:'starting',test,status:'Allow microphone access to begin.',retry:false,...(test?{transcript:''}:{})})
+    update({phase:'starting',test,status:'Allow microphone access to begin.',retry:false,error:'',transcript:''})
     function fail(code,message){
       if(!current())return
       cancel()
@@ -48,15 +58,14 @@ function Ge(options) {
       const stream=await navigator.mediaDevices.getUserMedia({audio:true})
       if(!current()){stream.getTracks().forEach(t=>t.stop());return}
       j.stream=stream
-      const mimeType=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t))
+      const mimeType=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(t=>MediaRecorder.isTypeSupported?.(t))
       const recorder=j.recorder=new MediaRecorder(stream,{...(mimeType?{mimeType}:{}),audioBitsPerSecond:96000})
       const parts=[]
       let size=0
       recorder.ondataavailable=({data})=>{
         if(!current())return
         size+=data.size
-        if(size>2097152)fail('size','Recording too large. Speak for a shorter time.')
-        else if(data.size)parts.push(data)
+        if(data.size)parts.push(data)
       }
       recorder.onerror=()=>fail('recording','Could not record. Check your microphone.')
       recorder.onstop=async()=>{
@@ -88,13 +97,17 @@ function Ge(options) {
         }catch{fail('connection','Cannot reach local speech service.')}
       }
       if(test&&window.AudioContext){
-        const context=j.context=new AudioContext(), analyser=context.createAnalyser()
-        context.createMediaStreamSource(stream).connect(analyser)
-        const levels=new Uint8Array(analyser.fftSize)
-        j.meter=setInterval(()=>{
-          analyser.getByteTimeDomainData(levels)
-          if(current())update({level:Math.min(1,Math.max(...levels.map(n=>Math.abs(n-128)))/70)})
-        },80)
+        // Only the meter needs an analyser. Some browsers allow recording but
+        // restrict Web Audio. Never route the microphone to the speakers.
+        try{
+          const context=j.context=new AudioContext(), analyser=context.createAnalyser()
+          context.createMediaStreamSource(stream).connect(analyser)
+          const levels=new Uint8Array(analyser.fftSize)
+          j.meter=setInterval(()=>{
+            analyser.getByteTimeDomainData(levels)
+            if(current())update({level:Math.min(1,Math.max(...levels.map(n=>Math.abs(n-128)))/70)})
+          },80)
+        }catch{}
       }
       recorder.start(250)
       update({phase:'listening',permission:'granted',status:test?'Recording a 3-second test…':'Listening. Tap the mic again to finish.'})
@@ -109,6 +122,7 @@ function Ge(options) {
 }
 function Ke(text){
   return text.replace(/!?\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/https?:\/\/\S+/gi,' ')
+    .replace(/\[[^\]\n]+\s+p\.\s*\d+\]/gi,' ')
     .replace(/\[W\d+\]|[\[(]?\s*\bp(?:age)?\.?\s*\d+(?:\s*[,–-]\s*\d+)*\s*[\])]?(?=\s|[.,;!?]|$)/gi,' ')
     .replace(/(?:Backed by the museum record|Faithfulness|Est\. accuracy|Integrity Passed|Hallucination check)[^\n]*/gi,' ')
     .replace(/[\x60*_#>~|]/g,' ').replace(/\s+/g,' ').trim()
@@ -131,14 +145,22 @@ function Xe(language){
   const synth=window.speechSynthesis
   const [voices,setVoices]=a.useState([]), [status,set]=a.useState({state:'idle'})
   const ticket=a.useRef(0), current=a.useRef(null)
+  const authorized=a.useRef(new Set())
   const list=()=>synth?.getVoices().filter(v=>v.localService)||[]
   const choose=items=>[language,'en-IN','en-GB','en-US'].map(code=>items.find(v=>v.lang.replace('_','-')===code)).find(Boolean)||items[0]
   const selected=choose(voices)
   a.useEffect(()=>{
     const refresh=()=>setVoices(list())
+    const visibility=()=>{if(document.hidden)stop()}
     refresh()
     synth?.addEventListener('voiceschanged',refresh)
-    return ()=>synth?.removeEventListener('voiceschanged',refresh)
+    document.addEventListener('visibilitychange',visibility)
+    window.addEventListener('pagehide',stop)
+    return ()=>{
+      synth?.removeEventListener('voiceschanged',refresh)
+      document.removeEventListener('visibilitychange',visibility)
+      window.removeEventListener('pagehide',stop)
+    }
   },[synth])
   function stop(){
     ticket.current++
@@ -146,7 +168,15 @@ function Xe(language){
     current.current=null
     set(s=>({state:'idle',error:s.error}))
   }
+  function authorize(id,result){
+    const valid=result?.audio_ready===true&&result?.validation?.hallucination_check==='Passed'&&
+      Array.isArray(result?.validation?.claim_checks)&&result.validation.claim_checks.every(x=>x.supported===true)
+    if(valid)authorized.current.add(id)
+    else authorized.current.delete(id)
+    return valid
+  }
   function speak(id,text){
+    if(document.hidden||(id!=='test'&&!authorized.current.has(id)))return false
     const delay=!!(current.current||synth?.pending||synth?.speaking)
     stop()
     const n=ticket.current, parts=Ye(text), voice=choose(list())
@@ -157,7 +187,7 @@ function Xe(language){
     }
     if(!voice||!window.SpeechSynthesisUtterance)return fail('no-voices')
     function next(){
-      if(n!==ticket.current)return
+      if(n!==ticket.current||document.hidden)return
       if(!parts.length){current.current=null;set({state:'idle'});return}
       const u=current.current=new SpeechSynthesisUtterance(parts.shift())
       u.voice=voice;u.lang=voice.lang
@@ -175,23 +205,41 @@ function Xe(language){
     else synth.pause()
     set({...status,state:resume?'playing':'paused'})
   }
-  return {...status,speak,pause,stop,selected,voices}
+  return {...status,speak,pause,stop,authorize,selected,voices}
 }
 function VoicePanel({mic,speaker,busy,draft}){
   const [open,toggle]=a.useState(false)
+  const testing=mic.test&&mic.phase!=='idle'
+  const playing=speaker.active==='test'
+  const permission={prompt:'Permission needed',denied:'Access blocked',granted:'Access allowed'}[mic.permission]
+  function toggleTest(){
+    if(open&&testing)mic.cancel()
+    if(open&&playing)speaker.stop()
+    toggle(!open)
+  }
   const button=(label,onClick,disabled=false)=>e.jsx('button',{type:'button',className:'page-chip',onClick,disabled,children:label})
   return e.jsxs('div',{className:'voice-test',children:[
-    button('Test voice',()=>toggle(!open)),
-    mic.retry&&button('Try again',()=>mic.start(mic.test?'':draft,mic.test),busy),
-    open&&e.jsxs('div',{children:[
-      e.jsxs('p',{children:['Local server transcription · Microphone permission ',mic.permission]}),
-      button('Record 3 seconds',()=>mic.start('',true),!!mic.reason||busy||mic.phase!=='idle'),
-      e.jsx('meter',{min:0,max:1,value:mic.level,'aria-label':'Microphone level'}),
-      e.jsx('p',{'aria-live':'polite',children:mic.transcript||'Test recordings stay out of the chat.'}),
-      e.jsxs('p',{children:[speaker.voices.length,' local voices · ',speaker.selected?.name||'No local voice available']}),
-      button('Play test sentence',()=>speaker.speak('test','Welcome to the museum. Your audio test is complete.'),mic.phase!=='idle'),
-      speaker.active==='test'&&button('Stop test',speaker.stop),
-      e.jsxs('p',{children:['Last error · ',mic.error||speaker.error||'None']})
+    e.jsx('button',{type:'button',className:'page-chip voice-toggle','aria-expanded':open,
+      'aria-controls':open?'voice-test-panel':undefined,onClick:toggleTest,children:'Test voice'}),
+    mic.retry&&!mic.test&&button('Try again',()=>mic.start(draft),busy),
+    !mic.test&&mic.phase!=='idle'&&button('Cancel recording',mic.cancel),
+    open&&e.jsxs('div',{id:'voice-test-panel',children:[
+      e.jsxs('section',{children:[
+        e.jsx('strong',{children:'Microphone'}),
+        e.jsx('p',{children:mic.reason||permission||'Ready to test'}),
+        e.jsxs('div',{className:'voice-test-actions',children:[
+          testing?button('Cancel test',mic.cancel):
+            button('Record 3 seconds',()=>mic.start('',true),!!mic.reason||busy||mic.phase!=='idle'),
+          e.jsx('meter',{min:0,max:1,value:mic.level,'aria-label':'Microphone level'})
+        ]}),
+        e.jsx('p',{role:'status',children:mic.transcript||(mic.test&&mic.status)||'Your test stays out of the chat.'})
+      ]}),
+      e.jsxs('section',{children:[
+        e.jsx('strong',{children:'Speaker'}),
+        e.jsx('p',{children:speaker.selected?.name||'No local voice available'}),
+        playing?button('Stop test',speaker.stop):
+          button('Play test sentence',()=>speaker.speak('test','Welcome to the museum. Your audio test is complete.'),mic.phase!=='idle'||!speaker.selected||busy)
+      ]})
     ]})
   ]})
 }

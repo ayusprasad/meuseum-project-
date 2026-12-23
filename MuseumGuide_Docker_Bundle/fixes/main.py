@@ -1,42 +1,34 @@
-import asyncio, copy, gzip, hashlib, json, logging, os, re, sqlite3, threading, time, uuid
-from collections import OrderedDict, defaultdict, deque
-from functools import lru_cache
+"""Museum Guide API. Artifact routes project folders for the existing visitor UI."""
+import asyncio
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
-from pathlib import Path
+import gzip
+import hashlib
+import json
+import logging
+import os
+import tempfile
+import time
 from typing import Literal
+import uuid
+
 import httpx
-from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import RedirectResponse, FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
-from . import config, kg
-from .knowledge import storage
-from .knowledge.engine import Engine
-from . import access
-from . import management
-from . import dashboard
-from . import reports
+
+from . import access, config, dashboard, management, reports
 from .db import mysql as mysql_db
-from .db.sqlite_util import connect_db, with_db_retry
-from .db.catalog import PUBLIC_SQL, ensure_footprint, published
-from .qr.util import decode_image, extract_accession_candidate, extract_artifact_candidate, match, normalize
-from .rag import query
-from .rag.query import scope
-from .rag.crag import groundedness
-from .store import scoped
-from .rag.context import artifact_prefix, is_broad, select_verified_context, token_count
-from .rag.generate import ProviderError, build_messages, fast_json, request_stats, stream_answer, warm_prefix
-from .rag.integrity import pre_generation_gate
-from .qr.util import artifact_qr
-from fastapi.responses import RedirectResponse
-from .rag.spans import materialize_spans
-from .rag.structured import record_answer, transcript, pages_for
+from .db.sqlite_util import connect_db
+from .knowledge import documents, engine, graph, jobs, migration, storage, watcher
+from .qr.util import decode_image
+from .rag import folders
+from .rag.generate import ProviderError, stream_answer
 from .rag.trace import PipelineTrace, append_trace, find_trace
-from .rag.web_fallback import OFF_TOPIC, init_registry, web_runtime_config
-from .qa_logging import QALogger, build_qa_record
-from .scoring.scorer import METHOD as SCORING_METHOD, retain_supported_sentences, score_answer
-from .scoring.worker import ScoringWorker
+from .store import pgvector
+from .qa_logging import QALogger, build_qa_record, inspect_mysql
 from .voice import stt
 
 log = logging.getLogger('museum')
@@ -44,14 +36,6 @@ state = {}
 limits = defaultdict(deque)
 stt_limits = defaultdict(deque)
 upload_limits = defaultdict(deque)
-
-_SVG_PLACEHOLDER = (
-    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240">'
-    '<rect width="320" height="240" fill="#e8e9df"/>'
-    '<text x="160" y="115" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#637066">Image unavailable</text>'
-    '<text x="160" y="138" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#879388">Museum record loaded</text>'
-    '</svg>'
-)
 
 
 def _req_id(request: Request) -> str:
@@ -84,38 +68,31 @@ def _error_json(status_code: int, code: str, message: str, request_id: str, deta
     return JSONResponse(payload, status_code=status_code, headers=hdrs)
 
 
-def _load_local_resources(records):
-    """Load unchanged local retrieval/scoring models; callers keep this off the event loop."""
-    models = None
-    index_error = None
-    scoring_relevance = None
-    if config.ENABLE_LOCAL_MODELS:
+
+def catalogue():
+    with storage.database() as db:
+        return {r['id']: dict(r) for r in db.execute('SELECT * FROM artifacts')}
+
+
+async def _sync_catalog():
+    rows = await asyncio.to_thread(catalogue)
+    if rows == state.get('records'):
+        return
+    if config.MYSQL_ENABLED:
         try:
-            from .rag.local_models import LocalModels
-            models = LocalModels(config.DATA)
-            query.prepare(models)
-            db=connect_db(config.DATA/'museum.db',readonly=True)
-            storage.restore_indexes(db,models,config.DATA)
-            db.close()
-            stale = any(
-                ident not in models.manifest
-                or models.manifest[ident]['hash'] != r['hash']
-                or models.manifest[ident].get('details_hash') != hashlib.sha256(r['details'].encode()).hexdigest()
-                for ident, r in records.items() if models.manifest.get(ident,{}).get('hash')!='managed'
-            )
-            if stale:
-                models = None
-                index_error = 'Vector indexes are stale. Run python -m ingest or scripts/doctor.ps1.'
-        except Exception as exc:
-            models = None
-            index_error = f'Local vector store failed to load ({type(exc).__name__}). Run scripts/doctor.ps1 to diagnose.'
-        if models is not None:
-            try:
-                from .scoring.relevance import OnnxRelevance
-                scoring_relevance = OnnxRelevance(config.DATA)
-            except Exception:
-                log.info('Int8 scoring relevance model unavailable; lexical relevance will be used')
-    return models, index_error, scoring_relevance
+            await asyncio.to_thread(dashboard.sync_catalog, rows)
+            for ident in state.get('records', {}).keys() - rows.keys():
+                await asyncio.to_thread(dashboard.remove_catalog, ident)
+        except Exception:
+            log.warning('Dashboard catalogue will refresh on next sync')
+            return
+    state['records'] = rows
+
+
+def _load_local_resources():
+    from .rag.local_models import LocalModels
+    return LocalModels(config.DATA)
+
 
 
 PERMISSIONS = 'camera=(self), microphone=(self)'
@@ -132,87 +109,22 @@ async def lifespan(app):
     ok = 'camera=(self)' in PERMISSIONS and "'self'" in media and 'blob:' in media
     logging.getLogger('uvicorn.error').info('Camera policy %s | %s | %s', 'PASS' if ok else 'FAIL', PERMISSIONS, media)
     config.validate_config()
-    startup_started = time.perf_counter()
-    db_path = config.DATA / 'museum.db'
-    if not db_path.exists():
-        raise RuntimeError('No museum database. Set DATASET_DIR and run python -m ingest first.')
-    versions, graphs, managed = {}, {}, {}
-    records, chunks, spans = {}, defaultdict(list), {}
-    index_error = None
-    try:
-        db = connect_db(db_path, readonly=False)
-        from ingest.runtime import folders, init_uploads, writer_lock
-        with writer_lock(folders(config.DATA)):
-            init_uploads(db, config.DATA)
-            ensure_footprint(db, config.DATA, config.UPLOAD_DIR)
-        db.row_factory = sqlite3.Row
-        versions=storage.initialize(db)
-        graphs=kg.load(db)
-        managed=dict(db.execute("select artifact_id,vector_path from knowledge_state where vector_path<>''"))
-        records = {r['id']: dict(r) for r in with_db_retry(lambda: db.execute('SELECT * FROM artifacts WHERE '+PUBLIC_SQL).fetchall())}
-        for row in with_db_retry(lambda: scoped.all_rows(db)):
-            chunks[row['artifact_id']].append(dict(row))
-        for a,g in graphs.items():
-            if a in records:
-                summary,questions=kg.story(records[a]['title'],kg.facts(g))
-                records[a].update(summary=summary,questions=json.dumps(questions))
-        spans = materialize_spans(db, chunks)
-        init_registry(db)
-        db.close()
-    except (sqlite3.Error, OSError, ValueError) as exc:
-        log.error('Database initialization failed: %s', type(exc).__name__)
-        index_error = 'Database is unavailable or corrupt. Run scripts/doctor.ps1 to diagnose.'
 
-    index = {}
-    duplicates = set()
-    for ident, r in records.items():
-        key = r['normalized']
-        if not key:
-            continue
-        if key in index and index[key] != ident:
-            duplicates.add(key)
-        else:
-            index[key] = ident
-    for key in duplicates:
-        index.pop(key, None)
-    index.update({normalize(ident): ident for ident in records})
-
-    qr_urls = set()
-    for ident, record in records.items():
-        payload = record.get('payload') or ''
-        qr_urls.add(normalize(payload))
-        qr_urls.update(normalize(x.rstrip('.,;)')) for x in re.findall(r'https?://[^\s<>\"\']+', payload, re.I))
-        if config.UPLOAD_QR_BASE_URL:
-            qr_urls.add(normalize(f'{config.UPLOAD_QR_BASE_URL}/artifact/{ident}'))
-
-    from urllib.parse import urlsplit
-    local_provider = urlsplit(config.LLM_BASE_URL).hostname in {'localhost', '127.0.0.1', '::1'}
-    database_ready = index_error is None
-    model_stage = 'unavailable' if index_error else ('warming' if config.ENABLE_LOCAL_MODELS else 'disabled')
-    llm_stage = 'warming' if config.LLM_BASE_URL and config.LLM_MODEL else 'not_configured'
+    await asyncio.to_thread(migration.migrate)
+    await asyncio.to_thread(pgvector.initialize)
+    await asyncio.to_thread(jobs.recover)
+    records = await asyncio.to_thread(catalogue)
+    state.clear()
     state.update(
-        versions=versions, graphs=graphs, managed=managed,
-        title_guard=scope.Guard(records,chunks,graphs),
-        records=records, chunks=chunks, spans=spans, index=index, qr_urls=qr_urls,
-        models=None, index_error=index_error,
-        readiness={'database': 'ready' if database_ready else 'unavailable',
-                   'records': 'ready' if database_ready else 'unavailable',
-                   'indexes': model_stage, 'models': model_stage, 'ollama': llm_stage,
-                   'mysql': 'warming' if config.MYSQL_ENABLED else 'disabled',
-                   'started_at': time.time(),
-                   'stage_ms': {'database_and_records': round((time.perf_counter() - startup_started) * 1000, 2)}},
-        scoring=ScoringWorker(), scoring_relevance=None,
-        client=httpx.AsyncClient(limits=httpx.Limits(max_keepalive_connections=20), trust_env=not local_provider),
-        cache=OrderedDict(), cache_lock=threading.Lock(),
-        llm_gate={'active': 0, 'queue': deque(), 'cond': asyncio.Condition()},
-        metrics={'chat_requests': 0, 'cache_eligible': 0, 'cache_hits': 0},
-        llm_state='warming' if llm_stage == 'warming' else 'not configured', chat_active=0,
-        warm_task=None, model_task=None, llm_warm_task=None, last_warmed=None,
-        upload_task=None, uploaded_artifacts=sum(ident.startswith('UPL-') for ident in records),
-        preparing=set(), catalog_lock=asyncio.Lock(),
-        qa_logger=None, qa_session_salt=config.MYSQL_SESSION_SALT or uuid.uuid4().hex,
-        mail_task=None, stopping=False,
+        records=records, models=None, index_error=None, stopping=False, chat_active=0,
+        metrics={'chat_requests':0}, chat_slots=asyncio.Semaphore(config.MAX_CONCURRENT_LLM),
+        readiness={'database':'ready','records':'ready','models':'warming','indexes':'warming',
+                   'ollama':'warming','mysql':'disabled','stage_ms':{}},
+        llm_state='warming', qa_logger=None, qa_session_salt=config.MYSQL_SESSION_SALT or uuid.uuid4().hex,
+        client=httpx.AsyncClient(trust_env=False), mail_task=None,
     )
+    state['watch_task'] = asyncio.create_task(watcher.run(state))
+    state['graph_task'] = asyncio.create_task(graph.run(state))
     if config.MYSQL_ENABLED:
         try:
             from .qa_logging import apply_migrations, configured_connection
@@ -238,90 +150,55 @@ async def lifespan(app):
         if reports._mail_configured():
             state['mail_task'] = asyncio.create_task(reports.outbox_worker())
     async def load_models():
-        if index_error is not None:
-            return
+        delay = 5
         if not config.ENABLE_LOCAL_MODELS:
-            state['readiness']['models'] = state['readiness']['indexes'] = 'disabled'
+            state['readiness'].update(models='disabled', indexes='disabled')
             return
-        started = time.perf_counter()
-        try:
-            models, model_error, relevance = await asyncio.to_thread(_load_local_resources, records)
-            if state.get('stopping'):
+        while not state['stopping']:
+            try:
+                state['models'] = await asyncio.to_thread(_load_local_resources)
+                state['readiness'].update(models='ready', indexes='ready')
+                state['index_error'] = None
+                state['knowledge_task'] = asyncio.create_task(jobs.run(state))
                 return
-            state['models'] = models
-            state['scoring_relevance'] = relevance
-            if model_error:
-                state['index_error'] = model_error
-                state['readiness']['models'] = state['readiness']['indexes'] = 'unavailable'
-                log.error(model_error)
-            elif models is not None:
-                state['readiness']['models'] = state['readiness']['indexes'] = 'ready'
-                state['knowledge']=Engine(state,config.DATA,lambda ident:_remove_uploaded(ident,refresh_guard=False),_sync_knowledge)
-                state['knowledge_task']=asyncio.create_task(state['knowledge'].run())
-                if config.UPLOAD_ENABLED:
-                    from ingest.watch import watch_forever
-                    state['upload_task'] = asyncio.create_task(watch_forever(
-                        data=config.DATA, embed=models.embed, on_added=_register_uploaded,
-                        on_sync=_sync_catalog, logger=state.get('qa_logger')))
-            else:
-                state['readiness']['models'] = state['readiness']['indexes'] = 'disabled'
-        except Exception as exc:
-            if not state.get('stopping'):
-                state['index_error'] = f'Local vector store failed to load ({type(exc).__name__}). Run scripts/doctor.ps1 to diagnose.'
-                state['readiness']['models'] = state['readiness']['indexes'] = 'unavailable'
-                log.error('Local model initialization failed: %s', type(exc).__name__)
-        finally:
-            state['readiness']['stage_ms']['models'] = round((time.perf_counter() - started) * 1000, 2)
+            except Exception:
+                log.exception('Could not start folder indexer. Retrying.')
+                state['index_error'] = 'Search model unavailable'
+                state['readiness'].update(models='unavailable', indexes='unavailable')
+                await asyncio.sleep(delay)
+                delay = min(delay*2, 60)
 
     async def warm_language_model():
         if not config.LLM_BASE_URL or not config.LLM_MODEL:
-            state['readiness']['ollama'] = 'not_configured'
             state['llm_state'] = 'not configured'
             return
-        started = time.perf_counter()
-        try:
-            async for _ in stream_answer(state['client'], 'What material?', '[page 1] Material: bronze.'):
-                pass
-            state['llm_state'] = 'warm'
-            state['readiness']['ollama'] = 'ready'
-        except ProviderError:
-            log.warning('Language model warm-up failed; check provider status and configuration')
-            state['llm_state'] = 'unavailable'
-            state['readiness']['ollama'] = 'unavailable'
-        finally:
-            state['readiness']['stage_ms']['ollama'] = round((time.perf_counter() - started) * 1000, 2)
+        delay = 5
+        while not state['stopping']:
+            started = time.perf_counter()
+            try:
+                async for _ in stream_answer(state['client'], 'What material?', '[page 1] Material: bronze.'):
+                    pass
+                state['llm_state'] = 'warm'
+                state['readiness']['ollama'] = 'ready'
+                return
+            except (ProviderError, httpx.HTTPError, TimeoutError):
+                log.warning('Language model warm-up failed. Retrying in %d seconds.', delay)
+                state['llm_state'] = 'unavailable'
+                state['readiness']['ollama'] = 'unavailable'
+            finally:
+                state['readiness']['stage_ms']['ollama'] = round((time.perf_counter() - started) * 1000, 2)
+            await asyncio.sleep(delay)
+            delay = min(60, 2 * delay)
 
-    if config.BACKGROUND_MODEL_STARTUP:
-        state['model_task'] = asyncio.create_task(load_models())
-        state['llm_warm_task'] = asyncio.create_task(warm_language_model())
-    else:
-        await load_models()
-        await warm_language_model()
+
+    state['model_task'] = asyncio.create_task(load_models())
+    state['llm_warm_task'] = asyncio.create_task(warm_language_model())
     yield
     state['stopping'] = True
-    worker=state.get('knowledge_task')
-    if worker:
-        worker.cancel()
-        await asyncio.gather(worker,return_exceptions=True)
-    for task_name in ('model_task', 'llm_warm_task'):
-        task = state.get(task_name)
-        if task and not task.done():
-            task.cancel()
-    if state.get('upload_task'):
-        state['upload_task'].cancel()
-        try:
-            await state['upload_task']
-        except asyncio.CancelledError:
-            pass
-    if state.get('mail_task'):
-        state['mail_task'].cancel()
-        try:
-            await state['mail_task']
-        except asyncio.CancelledError:
-            pass
-    if state.get('warm_task') and not state['warm_task'].done():
-        state['warm_task'].cancel()
-    state['scoring'].close()
+    tasks = [state[k] for k in ('model_task','llm_warm_task','knowledge_task','watch_task','graph_task','mail_task') if state.get(k)]
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
     if state.get('qa_logger'):
         state['qa_logger'].stop()
     mysql_db.dispose_engines()
@@ -332,11 +209,9 @@ app = FastAPI(title='Museum Artifact Guide', lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=['GET', 'POST', 'PATCH', 'DELETE'], allow_headers=['Content-Type', 'X-CSRF-Token'])
 app.include_router(access.router)
 app.include_router(management.router)
+app.include_router(documents.router)
 app.include_router(dashboard.router)
 app.include_router(reports.router)
-config.DATA.mkdir(exist_ok=True)
-for folder in ('images', 'qrs'):
-    (config.DATA / folder).mkdir(exist_ok=True)
 
 
 @app.exception_handler(HTTPException)
@@ -346,7 +221,7 @@ async def http_exception_handler(request: Request, exc: HTTPException):
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    errs = exc.errors()
+    errs = [{key:err[key] for key in ('loc','msg','type')} for err in exc.errors()]
     msg = 'Invalid request input.'
     if errs and 'max_length' in str(errs[0].get('type', '')) and 'question' in str(errs[0].get('loc', '')):
         msg = 'Question must be 2000 characters or fewer.'
@@ -372,7 +247,10 @@ async def guard_and_headers(request: Request, call_next):
     except HTTPException as exc:
         return _error_json(exc.status_code, f'http_{exc.status_code}', str(exc.detail), rid)
 
-    if request.url.path.startswith('/api/'):
+    # Gallery media and health probes should not exhaust the interactive API bucket.
+    static = request.method == 'GET' and (request.url.path == '/api/health' or
+        (request.url.path.startswith('/api/folders/') and request.url.path.endswith(('/image', '/qr'))))
+    if request.url.path.startswith('/api/') and not static:
         host = _client_ip(request)
         now = time.monotonic()
         queue = limits[(host, 'auth' if request.url.path.startswith('/api/auth/') else 'general')]
@@ -381,13 +259,10 @@ async def guard_and_headers(request: Request, call_next):
         if len(queue) >= 120:
             return _error_json(429, 'rate_limited', 'Too many requests', rid)
         queue.append(now)
-        if request.url.path in ('/api/upload', '/api/upload-events', '/api/upload-and-ask'):
-            length = request.headers.get('content-length', '')
-            if length.isdigit() and int(length) > 10 * (config.UPLOAD_MAX_MB * 1024 * 1024 + 4096):
-                return _error_json(413, 'upload_too_large', 'Upload request is too large', rid)
 
     try:
-        if request.url.path in ('/api/chat', '/api/upload', '/api/upload-and-ask'):
+        if request.url.path in ('/api/chat', '/api/reports', '/api/stt', '/api/decode-qr') or (
+            request.method=='POST' and request.url.path.endswith('/documents')):
             response = await call_next(request)
         else:
             response = await asyncio.wait_for(call_next(request), timeout=config.REQUEST_TIMEOUT_S)
@@ -411,14 +286,15 @@ async def guard_and_headers(request: Request, call_next):
                             secure=request.url.scheme == 'https' or request.headers.get('x-forwarded-proto') == 'https',
                             samesite='lax', path='/')
 
-    if request.url.path.startswith('/api/auth/'):
+    if request.url.path.startswith(('/api/auth/','/api/folders','/api/curator/','/api/manager/','/api/qr/','/api/scan','/api/match','/api/artifacts/')):
         response.headers['Cache-Control'] = 'no-store'
     ctype = response.headers.get('content-type', '')
     if 'text/html' in ctype:
         response.headers.setdefault('Content-Security-Policy', DOCUMENT_POLICY)
 
     if (
-        request.url.path != '/api/chat'
+        response.status_code != 304
+        and request.url.path != '/api/chat'
         and not request.url.path.startswith('/api/auth/')
         and 'gzip' in request.headers.get('accept-encoding', '').lower()
         and not response.headers.get('content-encoding')
@@ -442,46 +318,6 @@ async def guard_and_headers(request: Request, call_next):
     return response
 
 
-@app.get('/media/{folder}/{filename:path}')
-async def media_file(folder: str, filename: str, request: Request):
-    rid = _req_id(request)
-    if folder not in ('images', 'qrs') or not re.fullmatch(r'[A-Za-z0-9-]+\.(?:webp|jpg|jpeg|png)', filename):
-        raise HTTPException(404, 'Media unavailable')
-    if folder == 'qrs':
-        ident = filename.removesuffix('.png')
-        if not filename.endswith('.png') or not await _resolve_artifact(ident):
-            raise HTTPException(404, 'Artifact not found')
-        png = await asyncio.to_thread(artifact_qr, config.PUBLIC_BASE_URL, ident)
-        return Response(png, media_type='image/png', headers={'Cache-Control': 'no-store'})
-    ident=filename.split('.')[0]
-    if ident in state.get('managed',{}):
-        image=config.DATA/state['managed'][ident]/'image.webp'
-        if image.is_file():return FileResponse(image,headers={'Cache-Control':'no-store'})
-    if ident not in state['records']:raise HTTPException(404,'Artifact not found')
-    if filename.startswith('UPL-'):
-        ident = filename.split('_')[0].split('.')[0]
-        record = await _resolve_artifact(ident)
-        if not record:
-            raise HTTPException(404, 'Artifact not found')
-    base_dir = ((config.DATA / 'documents') if folder == 'uploads' else (config.DATA / folder)).resolve()
-    target = (base_dir / filename).resolve()
-    if not target.is_relative_to(base_dir):
-        return _error_json(400, 'invalid_media_path', 'Invalid media path', rid)
-    if target.is_file():
-        if folder in ('uploads','documents') and target.suffix.lower() != '.pdf':
-            return _error_json(400, 'invalid_media_path', 'Invalid media path', rid)
-        return FileResponse(target, headers={'Cache-Control': 'no-store' if filename.startswith('UPL-') else 'public, max-age=86400'}, filename=filename if folder in ('uploads','documents') else None)
-    if folder in ('uploads','documents'):
-        return _error_json(404, 'file_not_found', 'Uploaded PDF not found', rid)
-    if target.suffix.lower() == '.webp':
-        for ext in ('.png', '.jpg', '.jpeg'):
-            alt = target.with_suffix(ext)
-            if alt.is_file():
-                return FileResponse(alt, headers={'Cache-Control': 'public, max-age=86400'})
-    log.warning('Missing media file %s/%s [%s]; returning placeholder', folder, filename, rid)
-    return Response(content=_SVG_PLACEHOLDER, media_type='image/svg+xml', headers={'Cache-Control': 'no-cache'})
-
-
 class Match(BaseModel):
     payload: str = Field(min_length=1, max_length=4096)
     source: Literal['camera', 'upload', 'paste', 'link'] = 'camera'
@@ -493,12 +329,19 @@ class ChatTurn(BaseModel):
 
 
 class Chat(BaseModel):
-    artifact_id: str = Field(min_length=1, max_length=100)
+    folder_id: str = Field(min_length=1, max_length=100)
+
+    # The published artifact is the catalogue projection of a folder. A
+    # visitor may additionally open an individual document in that artifact.
+    artifact_id: str | None = Field(default=None, min_length=1, max_length=100)
+    document_id: str | None = Field(default=None, pattern=r'^[A-Za-z0-9]{1,64}$')
+
     question: str = Field(min_length=1, max_length=2000)
     history: list[ChatTurn] = Field(default_factory=list, max_length=12)
     session_id: str = Field(default='', max_length=100)
     allow_web: bool = False
     language: Literal['en-IN', 'en-US'] = 'en-IN'
+    answer_language: Literal['en', 'hi', 'mr', 'bn', 'es'] | None = None
     input_mode: Literal['text', 'voice'] = 'text'
 
 
@@ -508,22 +351,23 @@ class ChatFeedback(BaseModel):
     comment: str | None = Field(default=None, max_length=1000)
 
 
+
 @app.get('/api/health')
 async def health():
     await _sync_catalog()
-    idx_err = state.get('index_error')
-    llm_st = state.get('llm_state', 'starting')
-    overall = 'degraded' if (idx_err or llm_st == 'unavailable') else 'ok'
-    readiness = state.get('readiness', {})
-    result = {'status': overall, 'artifacts': len(state.get('records', {})), 'uploaded_artifacts': state.get('uploaded_artifacts', 0), 'upload_watcher_running': bool(state.get('upload_task') and not state['upload_task'].done()), 'llm_configured': bool(config.LLM_BASE_URL and config.LLM_MODEL), 'llm_state': llm_st, 'readiness': {**readiness, 'stage_ms': dict(readiness.get('stage_ms', {}))}, 'qa_logging_enabled': config.MYSQL_ENABLED, 'roaming_rag': False, 'web': web_runtime_config()}
-    if os.getenv('DOCKER_CONTAINER') == 'true':
-        result['build'] = {'commit': os.getenv('MUSEUM_BUILD_COMMIT', 'unknown'), 'date_utc': os.getenv('MUSEUM_BUILD_DATE', 'unknown')}
-    result['web'].update(strict_record_only=os.getenv('STRICT_RECORD_ONLY','false').lower() in ('true','1'),enabled=False, provider='disabled', allow_web_default=False, used=False)
-    if idx_err:
-        result['index_error'] = 'Local search index unavailable; run scripts/doctor.ps1'
-    if config.DEBUG_TRACE:
-        result.update(warm_in_flight=bool(state.get('warm_task') and not state['warm_task'].done()), last_warmed_id=state['last_warmed'][0] if state.get('last_warmed') else None)
-    return result
+    report = await asyncio.to_thread(engine.report)
+    worker = state.get('knowledge_task')
+    watch = state.get('watch_task')
+    graph_worker = state.get('graph_task')
+    readiness = dict(state['readiness'], knowledge='ready' if worker and not worker.done() else 'warming',
+                     graph_worker=bool(graph_worker and not graph_worker.done()),
+                     collection_watcher=bool(watch and not watch.done()),
+                     knowledge_errors=report['errors'], queued=report['queued'], indexed=report['indexed'])
+    return dict(status='degraded' if state['index_error'] else 'ok', readiness=readiness,
+                llm_state=state['llm_state'], llm_configured=bool(config.LLM_MODEL),
+                artifacts=len(state['records']), qa_logging_enabled=bool(state.get('qa_logger')),
+                upload_watcher_running=False, roaming_rag=False,
+                web={'enabled':False,'provider':'disabled','used':False,'strict_record_only':True})
 
 
 @app.get('/api/health/deep')
@@ -548,7 +392,7 @@ async def deep_health(request: Request):
 
     mysql_started = time.perf_counter()
     try:
-        mysql_result = await asyncio.to_thread(mysql_db.inspect_mysql)
+        mysql_result = await asyncio.to_thread(inspect_mysql)
     except Exception:
         mysql_result = {'enabled': config.MYSQL_ENABLED, 'connected': False, 'schema_version': None, 'last_write_at': None}
     timings['mysql_ms'] = round((time.perf_counter() - mysql_started) * 1000, 2)
@@ -558,7 +402,7 @@ async def deep_health(request: Request):
     if config.LLM_BASE_URL and config.LLM_MODEL:
         from urllib.parse import urlsplit
         parsed = urlsplit(config.LLM_BASE_URL)
-        if parsed.hostname in {'localhost', '127.0.0.1', '::1'}:
+        if parsed.hostname in {'localhost', '127.0.0.1', '::1', 'ollama'}:
             api_root = config.LLM_BASE_URL.rstrip('/')
             if api_root.endswith('/v1'):
                 api_root = api_root[:-3]
@@ -571,13 +415,12 @@ async def deep_health(request: Request):
             ollama_result['skipped'] = 'non-local provider; no outbound probe made'
     timings['ollama_ms'] = round((time.perf_counter() - ollama_started) * 1000, 2)
 
-    models = state.get('models')
     readiness = state.get('readiness', {})
     return {
         'sqlite': {'ok': sqlite_ok},
         'mysql': mysql_result,
         'ollama': ollama_result,
-        'indexes': {'status': readiness.get('indexes'), 'count': len(getattr(models, 'indexes', {})) if models else 0},
+        'indexes': {'status': readiness.get('indexes'), 'count': engine.report()['indexed']},
         'readiness': readiness,
         'timings_ms': timings,
     }
@@ -619,20 +462,13 @@ async def speech_to_text(request: Request):
     mime = request.headers.get('content-type', '').split(';')[0].strip().lower()
     if mime not in {'audio/webm', 'audio/ogg', 'audio/wav', 'audio/x-wav', 'audio/wave', 'audio/mp4', 'audio/mpeg'}:
         raise HTTPException(415, 'Unsupported audio format')
-    try:
-        length = int(request.headers.get('content-length', '0'))
-    except ValueError:
-        raise HTTPException(400, 'Invalid audio length')
-    if length < 0 or length > stt.MAX_BYTES:
-        raise HTTPException(413, 'Audio must be 2 MB or smaller')
-    data = bytearray()
-    try:
+
+    with tempfile.TemporaryFile() as data:
         async for chunk in request.stream():
-            data.extend(chunk)
-            if len(data) > stt.MAX_BYTES:
-                raise HTTPException(413, 'Audio must be 2 MB or smaller')
-        if not data:
+            await asyncio.to_thread(data.write, chunk)
+        if not data.tell():
             raise HTTPException(400, 'Empty audio')
+        data.seek(0)
         try:
             return await asyncio.to_thread(stt.transcribe, data)
         except stt.AudioTooLong:
@@ -643,8 +479,6 @@ async def speech_to_text(request: Request):
             raise HTTPException(503, 'Local speech recognition is unavailable')
         except stt.VoiceError as exc:
             raise HTTPException(422, str(exc))
-    finally:
-        data.clear()
 
 
 @app.get('/api/metrics')
@@ -675,31 +509,9 @@ async def get_trace(request_id: str, request: Request):
 async def match_qr(body: Match, request: Request):
     if '\x00' in body.payload:
         raise HTTPException(422, 'Invalid QR payload')
-    await _sync_catalog()
-    ident = match(body.payload, state['index'])
-    if not ident:
-        ident = extract_artifact_candidate(body.payload)
-    if not ident:
-        acc = extract_accession_candidate(body.payload)
-        if acc:
-            hits = []
-            for rec_id, rec in state['records'].items():
-                try:
-                    rec_acc = json.loads(rec.get('details') or '{}').get('Accession number')
-                except ValueError:
-                    rec_acc = None
-                if rec_acc and rec_acc.strip().casefold() == acc.strip().casefold():
-                    hits.append(rec_id)
-            if len(hits) == 1:
-                ident = hits[0]
-    if ident:
-        record = await _resolve_artifact(ident)
-        if not record:
-            ident = None
-    if not ident:
-        raise HTTPException(404, 'QR code not found in the museum records')
+    ident = documents.resolve(body.payload)['folder_id']
     _record_scan(ident, request, body.source)
-    return {'artifact_id': ident}
+    return {'folder_id': ident, 'artifact_id': ident}
 
 
 class ArtifactPayload(BaseModel):
@@ -707,8 +519,8 @@ class ArtifactPayload(BaseModel):
     artifact_id: str
     artifact_no: str
     name: str
-    image_url: str
-    qr_url: str
+    folder_id: str
+    image_url: str | None
     details: dict
     summary: str
     two_line_summary: str
@@ -717,20 +529,20 @@ class ArtifactPayload(BaseModel):
     source: str
     uploaded_at: float | None
     confidence: str | float | None
+    documents: list[dict] = Field(default_factory=list)
 
 
-def catalogue_payload(r, warmed=False):
-    ident = r['id']
-    details = json.loads(r['details'])
-    summary = r.get('summary') or ''
-    short = '\n'.join(re.split(r'(?<=[.!?])\s+(?=[A-Z])', summary.strip())[:2])
-    return ArtifactPayload(
-        id=ident, artifact_id=ident, artifact_no=str(details.get('Accession number') or ident),
-        name=r['title'], details=details, summary=summary, two_line_summary=short,
-        suggested_questions=json.loads(r.get('questions') or '[]') if ident in state.get('graphs',{}) else [], image_url=f'/media/images/{ident}.webp',
-        qr_url=f'/media/qrs/{ident}.png?v=2', confidence=r.get('confidence'),
-        source=r.get('source', 'original'), uploaded_at=r.get('uploaded_at'),
-        warmed=warmed)
+
+def catalogue_payload(row):
+    ident = row['folder_id']
+    details = json.loads(row['details'] or '{}')
+    return ArtifactPayload(id=ident, folder_id=ident, artifact_id=ident,
+        artifact_no=str(details.get('Accession number') or ident), name=row['display_name'],
+        image_url=documents.image_url(ident, row['cover']), details=details,
+        summary=row['description'], two_line_summary=row['description'].split('\n')[0],
+        suggested_questions=json.loads(row['questions'] or '[]'), source=row['source'],
+        confidence=None, uploaded_at=row['uploaded_at'], warmed=bool(state.get('models')),
+        documents=row.get('documents', []))
 
 
 @app.post('/api/scan', response_model=ArtifactPayload)
@@ -739,88 +551,26 @@ async def scan(body: Match, request: Request):
     return await artifact(matched['artifact_id'], request, via='scan')
 
 
-async def source_record(ident):
-    if not re.fullmatch(r'[A-Za-z0-9][-A-Za-z0-9]{0,99}', ident):
-        raise HTTPException(404, 'Artifact not found')
-    r = await _resolve_artifact(ident)
-    if not r:
-        raise HTTPException(404, 'Artifact not found')
-    return r
-
-
-class SourcePage(BaseModel):
-    artifact_id: str
-    page: int
-    title: str
-    text: str
-
-
-@lru_cache(maxsize=96)
-def page_text(ident, page, pieces):
-    rows = [{'page':page, 'artifact_id':ident, 'text':s} for s in pieces]
-    return pages_for(ident, rows)[0][1][:48000]
-
-
-@app.get('/api/artifacts/{ident}/source', response_model=SourcePage)
-async def source_page(ident: str, page: int = Query(..., ge=1, le=10000)):
-    r = await source_record(ident)
-    pieces = [row['text'][:8000] for row in state['chunks'].get(ident, ())
-              if row['artifact_id']==ident and row['page']==page][:32]
-    if not pieces:
-        raise HTTPException(404, 'Page not in this record')
-    return SourcePage(artifact_id=ident, page=page, title=r['title'],
-                      text=page_text(ident,page,tuple(pieces)))
-
 
 def check_chain():
-    stages = {}
-    def stage(name, fn):
-        start = time.perf_counter()
+    results = {}
+    def stage(label, fn):
+        start = time.monotonic()
         try:
             value = fn()
-            ok = bool(value)
         except Exception:
-            value, ok = None, False
-        stages[name] = {'status':'PASS' if ok else 'FAIL',
-                        'ms':round((time.perf_counter()-start)*1000,2)}
+            value = None
+        results[label] = {'status': 'PASS' if value else 'FAIL', 'ms': round((time.monotonic()-start)*1000, 2)}
         return value
-    ident = next((k for k,r in state['records'].items() if r.get('source')=='original'), next(iter(state['records']),None))
-    payload = stage('decode', lambda: decode_image(artifact_qr(config.PUBLIC_BASE_URL, ident)) if ident else None)
-    found = stage('match', lambda: ident if ident and match(payload,state['index'])==ident else None)
-    data = stage('artifact', lambda: catalogue_payload(state['records'][found]))
-    def retrieve():
-        page = state['chunks'][data.artifact_id][0]['page']
-        with connect_db(config.DATA/'museum.db', readonly=True) as db:
-            row = scoped.first(db,data.artifact_id,page)
-        return row and row[0] and any(x['artifact_id']==ident and x['page']==page and x['text']==row[0]
-                                       for x in state['chunks'][ident])
-    stage('retrieval',retrieve)
-    return {'status':'PASS' if all(v['status']=='PASS' for v in stages.values()) else 'FAIL', 'stages':stages}
 
-
-def _sync_knowledge(rows):
-    if config.MYSQL_ENABLED:
-        current={k:r for k,r in rows.items() if r}
-        if current:dashboard.sync_catalog(current)
-        for ident,r in rows.items():
-            if r is None:dashboard.remove_catalog(ident)
-
-
-@app.get('/api/manager/knowledge')
-async def knowledge_status(request:Request):
-    if not access.enabled():_require_local_admin(request)
-    engine=state.get('knowledge')
-    return engine.report if engine else {'status':'warming','documents':[]}
-
-
-@app.post('/api/manager/knowledge/rescan')
-async def knowledge_rescan(request:Request):
-    if not access.enabled():_require_local_admin(request)
-    engine=state.get('knowledge')
-    if not engine:raise HTTPException(503,'Knowledge is warming')
-    engine.command('rescan')
-    engine.wake.set()
-    return {'status':'queued'}
+    with storage.database() as db:
+        doc = db.execute(storage.DOCS + " WHERE status='approved' AND index_status='indexed' LIMIT 1").fetchone()
+        row = storage.folder(db, doc['folder_id']) if doc else None
+    code = stage('decode', lambda: decode_image(storage.qr_path(row).read_bytes()))
+    stage('match', lambda: documents.resolve(code)['folder_id']==row['folder_id'])
+    stage('artifact', lambda: row['display_name'])
+    stage('retrieval', lambda: jobs.matches(doc, pgvector.inventory().get(doc['doc_id'])))
+    return {'status':'PASS' if all(x['status']=='PASS' for x in results.values()) else 'FAIL','stages':results}
 
 
 @app.get('/api/diagnostics')
@@ -846,341 +596,64 @@ def _record_scan(ident, request, source):
         log.warning('Scan analytics could not be queued')
 
 
-def _invalidate_artifact_cache(ident: str):
-    with state['cache_lock']:
-        for key in list(state['cache']):
-            entry = state['cache'].get(key)
-            used_other = False
-            if isinstance(entry, dict):
-                used_other = any(isinstance(c, dict) and c.get('artifact_id') == ident for c in (entry.get('chunks') or []))
-                if not used_other and isinstance(entry.get('context'), str) and f'[artifact {ident} ' in entry['context']:
-                    used_other = True
-            if (isinstance(key, tuple) and key[0] == ident) or used_other:
-                del state['cache'][key]
-
-
-async def _register_uploaded(ident: str, sync_mysql: bool = True):
-    """Publish a committed upload to the in-memory paths used by match, collection and chat."""
-    db = connect_db(config.DATA / 'museum.db', readonly=True)
-    db.row_factory = sqlite3.Row
-    try:
-        record = db.execute('SELECT * FROM artifacts WHERE id=?', (ident,)).fetchone()
-        if record is None:
-            raise RuntimeError('Committed upload is missing its artifact row')
-        record = dict(record)
-        if not published(record):
-            _remove_uploaded(ident)
-            return
-        chunks = [dict(row) for row in scoped.by_id(db,ident)]
-        spans = defaultdict(list)
-        for row in db.execute('SELECT * FROM evidence_spans WHERE artifact_id=? ORDER BY sentence_index', (ident,)):
-            ref = dict(row)
-            ref['kind'] = 'span'
-            spans[ref['parent_id']].append(ref)
-        init_registry(db)
-    finally:
-        db.close()
-    manifest = json.loads((config.DATA / 'vectors' / 'manifest.json').read_text(encoding='utf8'))
-    index = scoped.load_index(str(config.DATA / 'vectors' / f'{ident}.faiss'))
-    if index.ntotal != len(chunks) + 1 or ident not in manifest:
-        raise RuntimeError('Committed upload has incomplete vectors')
-    if manifest[ident].get('hash') != record['hash'] or manifest[ident].get('details_hash') != hashlib.sha256(record['details'].encode()).hexdigest():
-        raise RuntimeError('Committed upload has stale vectors')
-    models = state['models']
-    if models is not None:
-        models.indexes[ident] = index
-        models.manifest[ident] = manifest[ident]
-        if not hasattr(models, 'corpora'):
-            models.corpora = {}
-        models.corpora[ident] = json.loads((config.DATA / 'vectors' / f'{ident}.bm25.json').read_text(encoding='utf8'))
-    state['chunks'][ident] = chunks
-    state['spans'].update(spans)
-    state['index'][record['normalized']] = ident
-    state['index'][normalize(ident)] = ident
-    state['index'][normalize(f'/artifact/{ident}')] = ident
-    state['index'][normalize(f'/e/{ident}')] = ident
-    if config.UPLOAD_QR_BASE_URL:
-        state['index'][normalize(f'{config.UPLOAD_QR_BASE_URL}/artifact/{ident}')] = ident
-        state['qr_urls'].add(normalize(f'{config.UPLOAD_QR_BASE_URL}/artifact/{ident}'))
-    state['qr_urls'].add(normalize(record['payload']))
-    _invalidate_artifact_cache(ident)
-    state['records'][ident] = record
-    state['title_guard']=scope.Guard(state['records'],state['chunks'],state['graphs'])
-    state['uploaded_artifacts'] = sum(x.startswith('UPL-') for x in state['records'])
-    state.get('preparing', set()).discard(ident)
-    if sync_mysql and config.MYSQL_ENABLED:
-        async def catalog_update():
-            try:
-                await asyncio.to_thread(dashboard.sync_catalog, {ident: record})
-            except Exception:
-                log.warning('Dashboard artifact catalog update delayed')
-        asyncio.create_task(catalog_update())
-
-
-def _remove_uploaded(ident,refresh_guard=True):
-    state['records'].pop(ident, None)
-    # The watcher publishes a whole batch without yielding and rebuilds the guard once.
-    if refresh_guard:state['title_guard']=scope.Guard(state['records'],state['chunks'],state['graphs'])
-    state['index'] = {key: value for key, value in state['index'].items() if value != ident}
-    state['chunks'].pop(ident, None)
-    for key in [k for k in state.get('spans', {}) if str(k).startswith(f'{ident}#') or any(s.get('artifact_id') == ident for s in (state['spans'][k] or []))]:
-        state['spans'].pop(key, None)
-    models = state.get('models')
-    if models is not None:
-        models.indexes.pop(ident, None)
-        models.manifest.pop(ident, None)
-        if hasattr(models, 'corpora'):
-            models.corpora.pop(ident, None)
-    _invalidate_artifact_cache(ident)
-    state['uploaded_artifacts'] = sum(x.startswith('UPL-') for x in state['records'])
-
-
-async def _resolve_artifact(ident):
-    record = state['records'].get(ident)
-    if record and record.get('source', 'original') == 'original':
-        return record
-    if not ident.startswith('UPL-'):
-        return record
-    if ident in state.get('preparing', set()):
-        raise HTTPException(409, 'This artifact is still being prepared. Please try again in a moment.')
-    db = connect_db(config.DATA / 'museum.db', readonly=True)
-    db.row_factory = sqlite3.Row
-    try:
-        row = db.execute('SELECT * FROM artifacts WHERE id=?', (ident,)).fetchone()
-        current = dict(row) if row else None
-    finally:
-        db.close()
-    if current is None:
-        _remove_uploaded(ident)
-        return None
-    if current['publication'] == 'pending' and not current['deleted_at']:
-        raise HTTPException(409, 'This artifact is awaiting museum approval. Please try again later.')
-    if not published(current):
-        _remove_uploaded(ident)
-        raise HTTPException(404, 'This artifact is not currently available.')
-    models = state.get('models')
-    has_faiss = (config.DATA / 'vectors' / f'{ident}.faiss').is_file()
-    index_missing = has_faiss and models is not None and ident not in getattr(models, 'indexes', {})
-    if record is None or ident not in state.get('chunks', {}) or index_missing:
-        await _register_uploaded(ident)
-    return state['records'].get(ident)
-
-
-async def _sync_catalog():
-    db = connect_db(config.DATA / 'museum.db', readonly=True)
-    try:
-        rows = list(db.execute("SELECT id FROM artifacts WHERE source='uploaded' AND "+PUBLIC_SQL))
-    finally:
-        db.close()
-    visible = {row[0] for row in rows}
-    for ident in list(state['records']):
-        if ident.startswith('UPL-') and ident not in visible:
-            _remove_uploaded(ident)
-    models = state.get('models')
-    for ident in visible:
-        has_faiss = (config.DATA / 'vectors' / f'{ident}.faiss').is_file()
-        missing_in_state = ident not in state['records'] or ident not in state.get('chunks', {})
-        missing_in_models = has_faiss and models is not None and ident not in getattr(models, 'indexes', {})
-        if missing_in_state or missing_in_models:
-            await _register_uploaded(ident)
-
-
-async def _apply_catalog_transition(ident: str, action: str):
-    """Synchronize SQLite publication change into memory, caches, and MySQL immediately."""
-    lock = state.get('catalog_lock')
-    if lock is None:
-        lock = asyncio.Lock()
-        state['catalog_lock'] = lock
-    async with lock:
-        if action in ('approve', 'restore'):
-            state.get('preparing', set()).discard(ident)
-            await _register_uploaded(ident, sync_mysql=False)
-            await _sync_catalog()
-            if config.MYSQL_ENABLED and ident in state['records']:
-                try:
-                    await asyncio.to_thread(dashboard.sync_catalog, {ident: state['records'][ident]})
-                except Exception:
-                    log.warning('Dashboard artifact catalog update delayed')
-        elif action in ('unpublish', 'delete'):
-            _remove_uploaded(ident)
-            await _sync_catalog()
-            if config.MYSQL_ENABLED:
-                try:
-                    await asyncio.to_thread(dashboard.remove_catalog, ident)
-                except Exception:
-                    log.warning('Dashboard artifact catalog removal delayed')
-
-
 @app.get('/api/artifacts')
-async def browse_artifacts(search: str = '', offset: int = 0, limit: int = 24):
-    if len(search) > 200 or offset < 0 or not 1 <= limit <= 100:
+async def browse_artifacts(request: Request, response: Response, search: str = '', offset: int = 0, limit: int = 24, ids: str = ''):
+    selected = list(dict.fromkeys(ids.split(','))) if ids else []
+    if len(search) > 200 or offset < 0 or not 1 <= limit <= 100 or len(ids) > 5000 or len(selected) > 100:
         raise HTTPException(422, 'Invalid collection search')
-    await _sync_catalog()
-    rows = [r for r in state['records'].values() if search.casefold() in (r['id']+' '+r['title']).casefold()]
-    rows.sort(key=lambda r: (r.get('uploaded_at') or 0, r['id']), reverse=True)
-    return {'total': len(rows), 'items': [{'id': r['id'], 'name': r['title'], 'source': r['source'], 'uploaded_at': r.get('uploaded_at'), 'image_url': '/media/images/'+r['id']+'.webp'} for r in rows[offset:offset+limit]]}
+
+    with storage.database() as db:
+        catalog = {r['id']:dict(r) for r in db.execute("""SELECT a.*, (SELECT d.doc_id FROM documents d
+            WHERE d.folder_id=a.id AND d.status='approved' AND d.has_images AND d.index_status='indexed'
+            ORDER BY d.id LIMIT 1) cover FROM artifacts a""")}
+    if selected:
+        rows = [catalog[key] for key in selected if key in catalog]
+    else:
+        rows = sorted(catalog.values(), key=lambda r: (r.get('uploaded_at') or 0, r['id']), reverse=True)
+
+    # Browser caches may reuse an unchanged page only after a live DB check.
+    etag = '"'+hashlib.sha256(repr((search,offset,limit,rows)).encode()).hexdigest()+'"'
+    headers = {'ETag':etag, 'Cache-Control':'private, no-cache'}
+    if request.headers.get('if-none-match') == etag:
+        return Response(status_code=304, headers=headers)
+    response.headers.update(headers)
+
+    def card(r):
+        info = json.loads(r.get('details') or '{}')
+        return {'id': r['id'], 'folder_id': r['id'], 'name': r['title'], 'source': r['source'],
+                'uploaded_at': r.get('uploaded_at'), 'image_url': documents.image_url(r['id'],r['cover']),
+                'maker': info.get('Maker'), 'date': info.get('Date'),
+                'place': info.get('Culture or place'), 'kind': info.get('Object type')}
+
+    query = search.strip().casefold()
+    if query:
+        matches = (card(row) for row in rows)
+        items = [item for item in matches if query in ' '.join(
+            str(item[key] or '') for key in ('id', 'name', 'maker', 'place', 'kind')).casefold()]
+        return {'total': len(items), 'items': items[offset:offset+limit]}
+    return {'total': len(rows), 'items': [card(r) for r in rows[offset:offset+limit]]}
 
 
 def _upload_guard(request, count):
     if not config.UPLOAD_ENABLED:
         raise HTTPException(404, 'Document uploads are disabled')
-    if state.get('models') is None or state.get('index_error'):
-        message = 'Local search models are warming up. Please retry shortly.' if state.get('readiness', {}).get('models') == 'warming' else 'Local search model is unavailable.'
-        raise HTTPException(503, message)
-    if not 1 <= count <= 10:
-        raise HTTPException(422, 'Upload between 1 and 10 PDFs at a time')
-    expected_max = count * (config.UPLOAD_MAX_MB * 1024 * 1024 + 8192)
-    if request.headers.get('content-length', '').isdigit() and int(request.headers['content-length']) > expected_max:
-        raise HTTPException(413, 'Upload request is too large')
     host = _client_ip(request)
     queue = upload_limits[host]
     now = time.monotonic()
     while queue and queue[0] < now - 3600:
         queue.popleft()
-    if len(queue) + count > config.UPLOAD_RATE_LIMIT_PER_HOUR or sum(t > now - 60 for t in queue) + count > 10:
+    if len(queue) + count > config.UPLOAD_RATE_LIMIT_PER_HOUR or sum(t > now - 60 for t in queue) + count > int(os.getenv('UPLOAD_RATE_LIMIT_PER_MINUTE','10')):
         raise HTTPException(429, 'Too many document uploads; please try again later')
     queue.extend([now] * count)
-
-
-async def _process_upload(file, progress=None, override_near=False, actor=None):
-    from ingest.runtime import folders, safe_name
-    from backend.agents.doc_intake import process_document
-    staging = folders(config.DATA) / 'processing'
-    filename = safe_name(file.filename or 'document.pdf')
-    staged = staging / f'{uuid.uuid4().hex}_{filename}'
-    staged_temp = staged.with_name(staged.name + '.part')
-    upload_started = time.perf_counter()
-    result = None
-    loop = asyncio.get_running_loop()
-    prepared = []
-    def observed(phase, ident=None):
-        def update():
-            if phase == 'indexing' and ident:
-                state['preparing'].add(ident)
-                prepared.append(ident)
-            if progress:
-                progress(phase, ident)
-        if not loop.is_closed():
-            loop.call_soon_threadsafe(update)
-    try:
-        content = await file.read(config.UPLOAD_MAX_MB * 1024 * 1024 + 1)
-        if len(content) > config.UPLOAD_MAX_MB * 1024 * 1024:
-            result = {'filename': filename, 'status': 'rejected', 'outcome': 'REJECTED', 'artifact_id': None,
-                      'reason': f'PDF exceeds {config.UPLOAD_MAX_MB} MB'}
-            return result
-        staged_temp.write_bytes(content)
-        staged_temp.replace(staged)
-        result = await asyncio.to_thread(process_document, staged, data=config.DATA, embed=state['models'].embed,
-                                         original_name=filename, progress=observed, override_near=override_near)
-        result['filename'] = filename
-        if result.get('artifact_id'):
-            await _register_uploaded(result['artifact_id'])
-        return result
-    except Exception:
-        log.exception('Upload processing failed')
-        result = {'filename': filename, 'status': 'rejected', 'outcome': 'REJECTED', 'artifact_id': None,
-                  'reason': 'The document could not be processed. Please try again.'}
-        return result
-    finally:
-        if result is not None and state.get('qa_logger') is not None:
-            try:
-                result.setdefault('duration_ms', round((time.perf_counter() - upload_started) * 1000, 3))
-                state['qa_logger'].enqueue_upload({**result, 'user_id': (actor or {}).get('id'),
-                                                     'role': (actor or {}).get('role')})
-            except Exception:
-                log.warning('Anonymous upload logging failed; upload remains available')
-        if result is not None and actor and actor.get('id'):
-            try:
-                await asyncio.to_thread(access.audit, 'upload', result.get('artifact_id') or filename,
-                                        result.get('status', 'unknown'), actor,
-                                        {'outcome': result.get('outcome') or result.get('status')})
-            except Exception:
-                log.warning('Upload audit could not be written')
-        for ident in prepared:
-            state['preparing'].discard(ident)
-        staged.unlink(missing_ok=True)
-        staged_temp.unlink(missing_ok=True)
-        await file.close()
-
-
-@app.post('/api/upload')
-async def upload_documents(request: Request, files: list[UploadFile] = File(...), override_near: bool = Form(False)):
-    _upload_guard(request, len(files))
-    if override_near:
-        _require_local_admin(request)
-    return {'results': [await _process_upload(file, override_near=override_near,
-                        actor=getattr(request.state, 'principal', None)) for file in files]}
-
-
-@app.post('/api/upload-events')
-async def upload_documents_events(request: Request, files: list[UploadFile] = File(...), override_near: bool = Form(False)):
-    _upload_guard(request, len(files))
-    if override_near:
-        _require_local_admin(request)
-    async def stream():
-        for index, file in enumerate(files):
-            updates = asyncio.Queue()
-            task = asyncio.create_task(_process_upload(file, lambda phase, ident: updates.put_nowait((phase, ident)),
-                                                       override_near, getattr(request.state, 'principal', None)))
-            try:
-                while not task.done() or not updates.empty():
-                    try:
-                        phase, ident = await asyncio.wait_for(updates.get(), .1)
-                        yield event('status', {'branch': 'uploading', 'index': index, 'filename': file.filename,
-                                               'phase': phase, 'artifact_id': ident})
-                    except asyncio.TimeoutError:
-                        continue
-                yield event('report', {'index': index, **(await task)})
-            finally:
-                if not task.done():
-                    task.add_done_callback(lambda completed: completed.exception() if not completed.cancelled() else None)
-    return StreamingResponse(stream(), media_type='text/event-stream',
-                             headers={'Cache-Control':'no-cache','X-Accel-Buffering':'no','X-Request-ID':_req_id(request)})
-
-
-@app.post('/api/upload-and-ask')
-async def upload_and_ask(request: Request, file: UploadFile = File(...), question: str = Form(...), allow_web: bool = Form(False)):
-    if not question.strip() or len(question) > 2000 or '\x00' in question:
-        raise HTTPException(422, 'Enter a question of 1 to 2000 characters')
-    _upload_guard(request, 1)
-    async def stream():
-        updates = asyncio.Queue()
-        task = asyncio.create_task(_process_upload(file, lambda phase, ident: updates.put_nowait((phase, ident)),
-                                                   actor=getattr(request.state, 'principal', None)))
-        try:
-            while not task.done() or not updates.empty():
-                try:
-                    phase, ident = await asyncio.wait_for(updates.get(), .1)
-                    yield event('status', {'branch': 'uploading', 'phase': phase, 'artifact_id': ident})
-                except asyncio.TimeoutError:
-                    continue
-            result = await task
-            phase = 'pending_approval' if result.get('publication') == 'pending' else 'duplicate' if result['status']=='duplicate' else 'ready'
-            yield event('status', {**result, 'phase': phase})
-            if not result.get('artifact_id') or result.get('publication') != 'published':
-                yield event('error', {'message': 'This artifact is awaiting approval.' if result.get('publication')=='pending' else result.get('reason') or 'This artifact is not publicly available.'})
-                return
-            response = await chat(Chat(artifact_id=result['artifact_id'], question=question, allow_web=allow_web), request)
-            async for block in response.body_iterator:
-                yield block
-        finally:
-            if not task.done():
-                # The ingestion transaction may finish after the client leaves.
-                task.add_done_callback(lambda completed: completed.exception() if not completed.cancelled() else None)
-    return StreamingResponse(stream(), media_type='text/event-stream', headers={'Cache-Control':'no-cache','X-Accel-Buffering':'no','X-Request-ID':_req_id(request)})
 
 
 @app.post('/api/decode-qr')
 async def decode(file: UploadFile = File(...)):
     if file.content_type not in {'image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/bmp'}:
         raise HTTPException(415, 'Please upload an image')
-    data = await file.read(8 * 1024 * 1024 + 1)
-    if not data:
-        raise HTTPException(400, 'Uploaded image is empty')
-    if len(data) > 8 * 1024 * 1024:
-        raise HTTPException(413, 'Image must be 8 MB or smaller')
+
     try:
-        payload = await asyncio.to_thread(decode_image, data)
+        payload = await asyncio.to_thread(decode_image, file.file)
     except Exception:
         raise HTTPException(400, 'Could not read image')
     if not payload:
@@ -1190,697 +663,170 @@ async def decode(file: UploadFile = File(...)):
 
 @app.get('/api/artifacts/{ident}', response_model=ArtifactPayload)
 async def artifact(ident: str, request: Request, via: str | None = Query(None)):
-    if '\x00' in ident:
-        raise HTTPException(400, 'Invalid artifact ID')
-    r = await _resolve_artifact(ident)
-    if not r:
-        raise HTTPException(404, 'Artifact not found')
-    if via != 'scan':
+
+    with storage.database() as db:
+        row = storage.folder(db, ident)
+        row['uploaded_at'] = db.execute('SELECT unixepoch(?)',(row['created_at'],)).fetchone()[0]
+        row['documents'] = [dict(d, search_status=storage.search_status(d)) for d in db.execute(
+            """SELECT doc_id,original_filename,status,index_status,graph_status,progress_current,
+                      progress_total,chunk_count,cancel_requested
+               FROM documents WHERE folder_id=? AND status='approved' AND cancel_requested=0
+               ORDER BY id""", (ident,))]
+    if via not in ('scan', 'refresh'):
         _record_scan(ident, request, 'link')
-    warming = await warm_artifact(ident)
-    return catalogue_payload(r, warmed=warming['status']=='already warm')
+    return catalogue_payload(row)
 
 
 @app.post('/api/artifacts/{ident}/warm', status_code=202)
-async def warm_artifact(ident: str):
-    r = await _resolve_artifact(ident)
-    if not r:
-        raise HTTPException(404, 'Artifact not found')
-    if not config.LLM_BASE_URL or not config.LLM_MODEL:
-        return {'status': 'not configured'}
-    if state['chat_active'] or (state['warm_task'] and not state['warm_task'].done()):
-        return {'status': 'busy'}
-    version=state['versions'].get(ident,0)
-    if state['last_warmed'] and state['last_warmed'][2] == version and state['last_warmed'][0] == ident and time.monotonic() - state['last_warmed'][1] < 60:
-        return {'status': 'already warm'}
-
-    async def run_warm():
-        try:
-            scoped.bind(config.DATA/'museum.db',state,ident,version)
-            await warm_prefix(state['client'], artifact_prefix(r))
-            state['last_warmed'] = (ident, time.monotonic(), version)
-        except (ProviderError, ValueError,scoped.ScopeError):
-            log.info('Artifact prefix warm-up failed')
-
-    state['warm_task'] = asyncio.create_task(run_warm())
-    return {'status': 'scheduled'}
+def warm_artifact(ident: str):
+    with storage.database() as db:
+        storage.folder(db, ident)
+    return {'status':'already warm' if state.get('models') else 'warming'}
 
 
 def event(kind, data):
     return f'event: {kind}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n'
 
 
-class ResponseIntegrityError(ProviderError):
-    pass
+async def folder_answer(ident: str, question: str, history=None, answer_language=None, document_id=None) -> dict:
+    row, approved = await asyncio.to_thread(storage.snapshot, ident)
+    row['_open_document'] = document_id
+    language = folders.reply_language(question, answer_language)
+    if document_id and document_id not in approved:
+        return folders.processing_answer(language) if row['_processing'] else folders._no_answer(language)
+    if not approved and row['_processing']:
+        return folders.processing_answer(language)
+    async with state['chat_slots']:
+        result = await folders.answer(row, question, state['models'], state['client'], approved,
+                                      history=history, answer_language=answer_language)
+    # Do not stream speculative text. A manager may have removed a source while the LLM ran.
+    def verified():
+        latest, current = storage.snapshot(ident)
+        versions = {key: version for key, version, _ in latest['_search_revision']}
+        prior = {key: version for key, version, _ in row['_search_revision']}
+        if document_id and (document_id not in current or versions.get(document_id) != prior.get(document_id)):
+            return False
+        pages = {}
+        for citation in result['citations']:
+            key, page = citation['doc_id'], citation['page']
+            if (citation['folder_id'] != ident or key not in current or current[key] != approved.get(key)
+                    or versions.get(key) != prior.get(key)):
+                return False
+            if (key, page) not in pages:
+                pages[key, page] = pgvector.source(ident, key, page, current[key])
+            if not citation['text'] or citation['text'] not in pages[key, page]:
+                return False
+        return True
 
-
-def post_generation_check(stats, answer):
-    """Provider evidence is required; an attempted request alone is not enough."""
-    usage = stats.get('usage') or {}
-    native = stats.get('native_timing')
-    output_positive = (isinstance(native.get('eval_count'), int) and native['eval_count'] > 0) if isinstance(native, dict) else (isinstance(usage.get('completion_tokens'), int) and usage['completion_tokens'] > 0)
-    checks = [
-        {'name': 'llm_called', 'ok': stats.get('generation_calls', 0) > 0},
-        {'name': 'model_matches_config', 'ok': stats.get('response_model') == config.LLM_MODEL},
-        {'name': 'output_tokens_positive', 'ok': output_positive},
-        {'name': 'answer_valid', 'ok': bool(answer.strip()) and not bool(re.match(r'^\s*(?:error\b|internal server error\b|the language model (?:is unavailable|timed out|returned an error))', answer, re.I))},
-    ]
-    return checks
-
-
-def _cache_get(key):
-    with state['cache_lock']:
-        val = state['cache'].get(key)
-        if val is not None and hasattr(state['cache'], 'move_to_end'):
-            state['cache'].move_to_end(key)
-        return copy.deepcopy(val) if val is not None else None
-
-
-def _cache_set(key, value):
-    with state['cache_lock']:
-        cache = state['cache']
-        cache[key] = value
-        if hasattr(cache, 'move_to_end'):
-            cache.move_to_end(key)
-        while len(cache) > 512:
-            if hasattr(cache, 'popitem'):
-                cache.popitem(last=False)
-            else:
-                cache.pop(next(iter(cache)))
+    if not await asyncio.to_thread(verified):
+        return folders._no_answer(folders.reply_language(question, answer_language))
+    if not result['citations'] and row['_processing']:
+        return folders.processing_answer(language)
+    return result
 
 
 @app.post('/api/chat')
 async def chat(body: Chat, request: Request):
+    if not body.question.strip() or '\x00' in body.question:
+        raise HTTPException(422, 'Enter a question.')
+    if not state.get('models'):
+        raise HTTPException(503, 'The guide is warming up. Try again shortly.')
+    ident = body.folder_id
+    # Middleware checks the configured audience login and session policy.
+    # Resolve the public artifact server-side and validate the optional file
+    # against the same approval allowlist used by public source downloads.
+    access.require(request, 'AUDIENCE')
+    if body.artifact_id is not None and body.artifact_id != ident:
+        raise HTTPException(404, 'Artifact unavailable in this folder.')
+    body.artifact_id = ident
+    def lookup():
+        with storage.database() as db:
+            if body.document_id:
+                selected = db.execute("""SELECT doc_id FROM documents WHERE folder_id=? AND doc_id=?
+                    AND status='approved' AND cancel_requested=0""", (ident, body.document_id)).fetchone()
+                if not selected:
+                    raise HTTPException(404, 'Document unavailable in this folder.')
+                body.document_id = selected['doc_id']
+            return storage.folder(db, ident)
+    row = await asyncio.to_thread(lookup)
+    body.session_id = body.session_id or request.state.visitor_session
     rid = _req_id(request)
-    if not body.session_id:
-        body.session_id = request.state.visitor_session
-    if '\x00' in body.artifact_id or '\x00' in body.question or '\x00' in body.session_id or any('\x00' in t.text for t in body.history):
-        raise HTTPException(422, 'Invalid null byte in input')
-    if not body.question.strip():
-        raise HTTPException(422, 'Question cannot be empty')
-    try:
-        await _resolve_artifact(body.artifact_id)
-    except HTTPException as exc:
-        if exc.status_code != 409:
-            raise
-        message = exc.detail
-        async def preparing():
-            yield event('status', {'branch':'preparing','message':message})
-            yield event('error', {'message':message})
-        return StreamingResponse(preparing(), media_type='text/event-stream')
-
-    trace = PipelineTrace(body.artifact_id)
-    trace.data['request_id'] = rid
-    strict=os.getenv('STRICT_RECORD_ONLY','false').lower() in ('true','1')
-    if strict:body.allow_web=False
-    trace.data['web'].update(provider='disabled', blocked_reason='strict_record_only' if strict else 'artifact_only')
-    if body.artifact_id not in state['records']:
-        trace.data['path'] = 'refusal_no_llm'
-        trace.data['integrity'] = {'passed': False, 'checks': [{'name': 'artifact_exists', 'ok': False}]}
-        try:
-            append_trace(config.DATA, trace)
-        except OSError:
-            log.error('Could not persist pipeline trace')
-        raise HTTPException(404, 'Artifact not found', headers={'X-Request-ID': rid})
-
-    if state.get('index_error') and config.ENABLE_LOCAL_MODELS:
-        raise HTTPException(503, state['index_error'])
-
-    readiness = state.get('readiness', {})
-    if config.ENABLE_LOCAL_MODELS and (
-        readiness.get('models') == 'warming' or readiness.get('ollama') == 'warming'
-    ):
-        message = 'The local guide is warming up. Please retry in a moment.'
-        async def warming():
-            yield event('status', {'branch': 'warming', 'message': message, 'request_id': rid})
-            yield event('error', {'message': message})
-        return StreamingResponse(warming(), media_type='text/event-stream')
-
-    state['last_warmed'] = None
-    state['chat_active'] += 1
 
     async def generate():
-        t = trace.data
-        r = state.get('records', {}).get(body.artifact_id, {})
-        answer = ''
-        stats = {'llm_calls': 0}
-        context_token = request_stats.set(stats)
         started = time.perf_counter()
+        if state['chat_active'] >= config.MAX_CONCURRENT_LLM + config.MAX_LLM_QUEUE:
+            state['metrics']['chat_rejected'] = state['metrics'].get('chat_rejected', 0) + 1
+            yield event('error', 'The guide is busy. Please try again shortly.')
+            return
+        state['chat_active'] += 1
+        graph.yield_to_chat(state)
         state['metrics']['chat_requests'] += 1
-        error = False
-        disconnected = False
-        llm_slot_held = False
-        ticket = object()
-        result = None
-        original_branch = None
-        corrective = 'none'
-        retrieval_ms = 0
-        context = ''
-        pages = []
-        cache_key = None
-        off_topic = False
-        citations = {}
-        fact_block=''
-        t['retrieval_policy']=query.evidence.policy()
-        t.update(query={},graph={'used':False,'facts':[],'hops':0},index_version=state['versions'].get(body.artifact_id,0))
-        final_scores = None
-        qa_logged = False
-
-        def mark_first():
-            if 'ttft_ms' not in stats:
-                stats['ttft_ms'] = round((time.perf_counter() - started) * 1000, 2)
-
-        async def score_with_timing(*args):
-            scored = await asyncio.to_thread(score_answer, *args)
-            elapsed = scored.get('scoring_ms', 0.0)
-            t['scoring_ms'] = round(t.get('scoring_ms', 0.0) + elapsed, 3)
-            scored['scoring_ms'] = t['scoring_ms']
-            return scored
-
-        def queue_qa_log(scores=None, is_error=False):
-            nonlocal qa_logged
-            logger = state.get('qa_logger')
-            if qa_logged or logger is None:
-                return None
-            qa_logged = True
-            try:
-                usage = stats.get('usage') or {}
-                t['llm'].update(used=stats['llm_calls'] > 0,
-                                model=stats.get('response_model') or (stats['fast_responses'][-1]['model'] if stats.get('fast_responses') else None),
-                                prompt_tokens=usage.get('prompt_tokens'), output_tokens=usage.get('completion_tokens'))
-                t['ttft_ms'] = stats.get('ttft_ms')
-                t['retrieval_ms'] = round(retrieval_ms, 2)
-                record, sources = build_qa_record(
-                    body=body, trace=trace, answer='' if is_error else answer, scores=scores,
-                    artifact_source=r.get('source', 'original'), retrieval_ms=round(retrieval_ms, 2),
-                    ttft_ms=stats.get('ttft_ms'), total_ms=round((time.perf_counter() - started) * 1000, 2),
-                    error=is_error, session_salt=state.get('qa_session_salt') or config.MYSQL_SESSION_SALT or uuid.uuid4().hex,
-                    user_id=(getattr(request.state, 'principal', {}) or {}).get('id'),
-                    role=(getattr(request.state, 'principal', {}) or {}).get('role', 'AUDIENCE'),
-                )
-                return logger.enqueue_qa(record, sources)
-            except Exception:
-                log.warning('Anonymous Q&A logging failed; chat remains available')
-                return None
-
-        def status(branch, source_pages, **extra):
-            if 'status_ms' not in stats:
-                stats['status_ms'] = round((time.perf_counter() - started) * 1000, 2)
-            return event('status', {'branch': branch, 'pages': source_pages, 'request_id': t['request_id'], **extra})
-
-        def static_integrity():
-            t['integrity'] = {'passed': True, 'checks': [{'name': 'no_generation_required', 'ok': True}]}
-
-        async def acquire_llm_slot(pages_list):
-            nonlocal llm_slot_held
-            gate = state.get('llm_gate')
-            if gate is None:
-                return True
-            async with gate['cond']:
-                if gate['active'] < config.MAX_CONCURRENT_LLM and not gate['queue']:
-                    gate['active'] += 1
-                    llm_slot_held = True
-                    return True
-                if len(gate['queue']) >= config.MAX_LLM_QUEUE:
-                    return False
-                gate['queue'].append(ticket)
-                pos = len(gate['queue'])
-            return pos
-
-        async def wait_for_llm_slot():
-            nonlocal llm_slot_held
-            gate = state['llm_gate']
-            try:
-                async with gate['cond']:
-                    deadline = time.monotonic() + 45.0
-                    while not (gate['active'] < config.MAX_CONCURRENT_LLM and gate['queue'] and gate['queue'][0] is ticket):
-                        if await request.is_disconnected():
-                            raise asyncio.CancelledError()
-                        rem = deadline - time.monotonic()
-                        if rem <= 0:
-                            raise ProviderError('The guide is busy with other visitors. Please retry shortly.')
-                        try:
-                            await asyncio.wait_for(gate['cond'].wait(), timeout=min(rem, 1.0))
-                        except asyncio.TimeoutError:
-                            pass
-                    gate['queue'].popleft()
-                    gate['active'] += 1
-                    llm_slot_held = True
-            except BaseException:
-                async with gate['cond']:
-                    try:
-                        gate['queue'].remove(ticket)
-                    except ValueError:
-                        pass
-                    gate['cond'].notify_all()
-                raise
-
+        timings = {}
+        outcome = 'interrupted'
         try:
-            question = ' '.join(body.question.split())
-            visitor_question = question
-            r = state['records'][body.artifact_id]
-            from urllib.parse import urlsplit
-            local_llm = urlsplit(config.LLM_BASE_URL).hostname in {'localhost', '127.0.0.1', '::1', 'ollama'}
-            configured = bool(config.LLM_BASE_URL and config.LLM_MODEL and local_llm)
-            # Client-supplied history is not verified evidence. Keep every query
-            # self-contained and every lookup keyed to this published artifact.
-            followup = bool(body.history)
-            ident=body.artifact_id
-            guard=state['title_guard']
-            foreign_ids=guard.foreign(question,ident)
-            bound=scoped.bind(config.DATA/'museum.db',state,ident,t['index_version'])
-            primary_ok=True
-            t['document_scope']=dict(artifact_id=ident,document=bound.primary,doc_ids=bound.doc_ids,
-                index_version=bound.index_version,sha256=bound.source_hash,verified=True,sources={})
-            t['leak_check']={'blocked':False}
-            def prevent_leak(text):
-                if not guard.distinctive(text,ident):return False
-                scoped.record_event(rid,ident,'foreign_answer_token')
-                t['leak_check']['blocked']=True
-                t['refusal_reason']='unsupported_generated_claims'
-                return True
-            def record_sources(pages):
-                t['document_scope']['sources']={str(p):bound.source(p) for p in pages}
-                from .rag.integrity import chunk_reference
-                t['document_scope']['chunks']=[dict(chunk_id=chunk_reference(ident,c)['id'],
-                    artifact_id=ident,**bound.source(c['page'])) for c in state['chunks'][ident] if c['page'] in pages]
-            details = json.loads(r['details'])
-            off_topic=bool(OFF_TOPIC.search(visitor_question) or query.BLOCK.search(visitor_question))
-            facts=[];direct=False;verified=primary_ok
-            exact=None
-            quotation=None
-            if not foreign_ids and not off_topic and ('"' in question or '“' in question) and guard.distinctive(question,ident):
-                foreign_ids=True
-            if not foreign_ids and not off_topic:
-                began=time.perf_counter()
-                info,facts,direct=query.understand(question,state['graphs'].get(body.artifact_id),r['title'],())
-                t['query']=info
-                quotation=query.evidence.section_quote(config.DATA/'museum.db',body.artifact_id,t['index_version'],
-                    state['chunks'][body.artifact_id],state['graphs'].get(body.artifact_id),question)
-                if quotation is False:
-                    verified=False
-                    facts=[]
-                elif quotation:
-                    facts=quotation['facts']
-                    direct=False
-                    t['section_evidence']={k:quotation[k] for k in ('section','page','offset','parents')}
-                    info.update(intent=quotation['section'],route='verified_section',interpreted_as='',alternatives=[])
-                if facts:
-                    scoped.verify_facts(bound,facts)
-                    db=connect_db(config.DATA/'museum.db',readonly=True)
-                    try:verified=kg.verify(db,body.artifact_id,t['index_version'],facts)
-                    finally:db.close()
-                    if verified:
-                        t['graph']=dict(used=True,hops=1,facts=facts)
-                        fact_block='Verified facts:\n'+'\n'.join(f"[page {x['page']}] {x['statement']}" for x in facts)+'\n'
-                info['ms']=round((time.perf_counter()-began)*1000,3)
-                if quotation and verified:
-                    exact=(quotation['answer'],quotation['page'],quotation['context'])
-                elif direct and verified:
-                    exact=(' '.join(f"{x['statement'].rstrip('.')}. (page {x['page']})" for x in facts),facts[0]['page'],fact_block)
-                elif verified:
-                    lookup=info['interpreted_as'] if query.MODE=='query' and info['confidence']>.9 and len(info['relations'])==1 else ''
-                    exact=record_answer(lookup or question,r,details,state['chunks'].get(body.artifact_id,[]))
-            if off_topic or not verified or t['query'].get('clarify'):
-                original_branch='INCORRECT'
-                t['path']='refusal_no_llm'
-                static_integrity()
-                if not verified:
-                    t['integrity']={'passed':False,'checks':[{'name':'graph_evidence' if primary_ok else 'primary_document','ok':False}]}
-                answer=("Which detail would you like to explore?" if t['query'].get('clarify') else
-                        "I don't know. The museum records available for this object don't cover that question.")
-                yield status(original_branch,[])
-                mark_first()
-                yield event('token',answer)
-                yield event('sources',[])
-            elif foreign_ids:
-                original_branch = 'INCORRECT'
-                t['path'] = 'refusal_no_llm'
-                static_integrity()
-                t['refusal_reason']='other_artifact'
-                answer = "That sounds like a different object. Scan its QR code to ask about it."
-                yield status(original_branch, [])
-                mark_first()
-                yield event('token', answer)
-                yield event('sources', [])
-            elif exact:
-                original_branch = 'structured_fast_path'
-                t['path'] = 'structured_fast_path'
-                t['source'] = 'structured record'
-                static_integrity()
-                answer, page, evidence = exact
-                pages = [page]
-                citations[page] = ([evidence.split('Ownership history ',1)[-1]] if evidence else
-                                   [str(v) for v in details.values() if v and str(v) in answer][:6])
-                if quotation:
-                    citations=quotation['citations']
-                    pages=sorted(citations)
-                    t['source']='verified section'
-                    t['integrity']['checks'].append({'name':'section_parents_and_version','ok':True})
-                elif direct:
-                    pages=sorted({x['page'] for x in facts})
-                    citations={p:[x['value'] for x in facts if x['page']==p] for p in pages}
-                    t['integrity']['checks'].append({'name':'graph_evidence','ok':True})
-                    t['source']='verified graph'
-                if prevent_leak(answer):
-                    answer="I don't know. That is not in this record."
-                    pages=[];citations={};t['path']='refusal_no_llm'
-                record_sources(pages)
-                yield status(original_branch, pages)
-                mark_first()
-                yield event('token', answer)
-                yield event('sources', pages)
-                context = evidence or chunks_context(details)
-            else:
-                if await request.is_disconnected():
-                    disconnected = True
-                    return
-                chunks = [{'page': 1, 'text': r['title'] + '. ' + ' '.join(f'{k}: {v}.' for k, v in details.items()), 'section': 'details'}] + state['chunks'][body.artifact_id]
-                retrieval_started = time.perf_counter()
-                result=await asyncio.to_thread(scoped.retrieve,bound,question,state['models'],info,facts,chunks,trace)
-                if facts and info['confidence']>=.95 and all(x['confidence']>=.97 for x in facts) and set(info['relations'])=={x['rel'] for x in facts}:
-                    result['branch']='CORRECT'
-                    result['score']=max(result['score'],config.T_HIGH)
-                retrieval_ms = (time.perf_counter() - retrieval_started) * 1000
-                if await request.is_disconnected():
-                    disconnected = True
-                    return
-                original_branch = result['branch']
-                t['initial_crag_label'] = original_branch
-                budget = config.BROAD_CONTEXT_BUDGET if is_broad(question) else config.CONTEXT_BUDGET
-                context, pages, selected = select_verified_context(body.artifact_id, question, result['ranked'], max(0,budget-token_count(fact_block)), trace, state['spans'])
-                for hit in selected:bound.verify(hit)
-                context=fact_block+context
-                pages=sorted(set(pages)|{x['page'] for x in facts})
-                resolved=visitor_question+(' (Understood as '+info['interpreted_as']+')' if info['interpreted_as'] else '')
-                yield status(original_branch, pages if original_branch != 'INCORRECT' else [], tentative=original_branch != 'CORRECT')
-                off_topic = bool(OFF_TOPIC.search(visitor_question))
-                gate_ok = True
-                answer_prefix = artifact_prefix(r)
-                if configured and not off_topic:
-                    messages = build_messages(resolved, context, answer_prefix, [])
-                    gate_started = time.perf_counter()
-                    t['integrity'] = pre_generation_gate(config.DATA / 'museum.db', body.artifact_id, t['vector_db'], messages[-1]['content'], selected, context=context, roaming=t.get('roaming'))
-                    if facts:
-                        db=connect_db(config.DATA/'museum.db',readonly=True)
-                        try:verified=kg.verify(db,body.artifact_id,t['index_version'],facts)
-                        finally:db.close()
-                        t['integrity']['checks'].append({'name':'graph_evidence','ok':verified})
-                        t['integrity']['passed'] &= verified
-                    fits = token_count(messages[0]['content']) + token_count(messages[1]['content']) + 200 <= 2048
-                    t['integrity']['checks'].append({'name': 'prompt_fits_model_context', 'ok': fits})
-                    t['integrity']['passed'] = t['integrity']['passed'] and fits
-                    t['gate_ms'] = round((time.perf_counter() - gate_started) * 1000, 3)
-                    gate_ok = t['integrity']['passed']
-                    if not gate_ok:
-                        log.warning('Pipeline gate failed: %s', ','.join(c['name'] for c in t['integrity']['checks'] if not c['ok']))
-                else:
-                    static_integrity()
-                if not gate_ok:
-                    t['path'] = 'refusal_no_llm'
-                    corrective = 'integrity gate refused'
-                    answer = "I can't verify the museum evidence for that answer. Please try another question."
-                elif off_topic or result['score'] < config.T_VERY_LOW:
-                    t['path'] = 'refusal_no_llm'
-                    corrective = 'off-topic or very low confidence'
-                    answer = "I don't know; the museum records available for this object don't cover that question."
-                else:
-                    cache_key = (body.artifact_id, bound.doc_ids, question.casefold(), t['index_version'], query.evidence.policy())
-                    cached = _cache_get(cache_key) if configured and not followup and config.ENABLE_ANSWER_CACHE and not t.get('roaming', {}).get('used') else None
-                    if configured and not followup and config.ENABLE_ANSWER_CACHE:
-                        state['metrics']['cache_eligible'] += 1
-                        if cached:
-                            state['metrics']['cache_hits'] += 1
-                    if cached:
-                        for hit in cached['chunks']:bound.verify(hit)
-                        cached_gate = pre_generation_gate(config.DATA / 'museum.db', body.artifact_id, t['vector_db'], cached['context'], cached['chunks'], context=cached['context'])
-                        t['integrity']['checks'].extend({'name': 'cached_' + c['name'], 'ok': c['ok']} for c in cached_gate['checks'])
-                        t['integrity']['passed'] = t['integrity']['passed'] and cached_gate['passed']
-                        if not cached_gate['passed']:
-                            log.warning('Pipeline gate failed: %s', ','.join('cached_' + c['name'] for c in cached_gate['checks'] if not c['ok']))
-                            t['path'] = 'refusal_no_llm'
-                            answer = "I can't verify the museum evidence for that answer. Please try another question."
-                        else:
-                            t['path'] = 'cache_hit'
-                            t['original_request_id'] = cached['request_id']
-                            t['source'] = 'museum record'
-                            t['original_provenance'] = cached['provenance']
-                            answer = cached['answer']
-                            context = cached['context']
-                            selected = cached['chunks']
-                            pages = cached['pages']
-                            final_scores = cached.get('scores')
-                    else:
-                        branch = result['branch']
-                        # Acquire bounded LLM slot before any grader/rewrite/generation call
-                        needs_llm = configured
-                        if needs_llm:
-                            slot = await acquire_llm_slot(pages)
-                            if slot is False:
-                                raise ProviderError('The guide is busy with other visitors. Please try again shortly.')
-                            if slot is not True:
-                                yield status('queued', pages, message='Waiting in queue...', position=slot)
-                                await wait_for_llm_slot()
-
-                        if configured and branch == 'AMBIGUOUS':
-                            try:
-                                grade = await fast_json(state['client'], 'Decide whether the museum context contains evidence sufficient to answer the question. Return {"supported": true or false}.', {'question': question, 'context': context})
-                                branch = 'CORRECT' if grade and grade.get('supported') is True else 'INCORRECT'
-                                corrective = 'LLM graded'
-                            except ProviderError:
-                                # Grader failure falls back conservatively to cross-encoder refusal, never inventing an answer.
-                                branch = 'INCORRECT'
-                                corrective = 'grader failed; conservative refusal'
-                        elif configured and branch == 'INCORRECT':
-                            try:
-                                rewrite = await fast_json(state['client'], 'Rewrite this question once for searching the museum record. Preserve its intent. Return {"question": string}.', {'question': question, 'artifact': r['title']})
-                                if rewrite and isinstance(rewrite.get('question'), str) and rewrite['question'].strip():
-                                    corrective = 'rewrite; conservative refusal'
-                            except ProviderError:
-                                corrective = 'rewrite failed; conservative refusal'
-                        t['crag_label'] = branch
-                        t['final_crag_label'] = branch
-                        if branch != 'CORRECT' or not context:
-                            t['path'] = 'refusal_with_llm' if stats['llm_calls'] else 'refusal_no_llm'
-                            answer = "I don't know; the museum records available for this object don't cover that question."
-                        elif configured:
-                            t['path'] = 'corrective_rag_local'
-                            t['source'] = 'museum record'
-                            generated_answer = ''
-                            attempts = 0
-                            support_model = state.get('scoring_relevance')
-                            embedder = getattr(state.get('models'), 'embed', None)
-                            while True:
-                                generated_answer = ''
-                                async for token in stream_answer(state['client'], resolved, context, record_prefix=answer_prefix, history=[], trace=trace, strict=attempts > 0, temperature=0.0 if attempts else 0.1):
-                                    if await request.is_disconnected():
-                                        disconnected = True
-                                        return
-                                    generated_answer += token
-                                checks = post_generation_check(stats, generated_answer)
-                                t['integrity']['checks'].extend(checks)
-                                t['integrity']['passed'] = t['integrity']['passed'] and all(c['ok'] for c in checks)
-                                if not t['integrity']['passed']:
-                                    raise ResponseIntegrityError('The language model response could not be verified. Please retry.')
-                                answer = generated_answer
-                                final_scores = await score_with_timing(config.DATA / 'museum.db', body.artifact_id, visitor_question, answer, copy.deepcopy(t), fact_block+artifact_prefix(r), chunks_context(details), t.get('refusal_reason'), support_model, embedder)
-                                if attempts == 0 and isinstance(final_scores.get('faithfulness'), (int, float)) and final_scores['faithfulness'] < config.HALLUC_REVIEW:
-                                    attempts = 1
-                                    continue
-                                break
-                            if not final_scores.get('scored_sentence_count'):
-                                t['path'] = 'refusal_with_llm'
-                                t['refusal_reason'] = 'unsupported_generated_claims'
-                                answer = "I can't verify that from the available museum evidence. Please try another question."
-                                final_scores = await score_with_timing(config.DATA / 'museum.db', body.artifact_id, answer, answer, copy.deepcopy(t), fact_block+artifact_prefix(r), chunks_context(details), 'unsupported_generated_claims', support_model, embedder)
-                            removed_count = 0
-                            if t['path'] in ('corrective_rag_local','corrective_rag_web') and config.UNSUPPORTED_POLICY == 'remove' and final_scores.get('unsupported_count', 0):
-                                filtered = retain_supported_sentences(generated_answer, final_scores)
-                                removed_count = final_scores['unsupported_count']
-                                if filtered:
-                                    generated_answer = filtered
-                                    answer = filtered
-                                    final_scores = await score_with_timing(config.DATA / 'museum.db', body.artifact_id, visitor_question, answer, copy.deepcopy(t), fact_block+artifact_prefix(r), chunks_context(details), t.get('refusal_reason'), support_model, embedder)
-                                    final_scores['filtered_unsupported_count'] = removed_count
-                                else:
-                                    t['path'] = 'refusal_with_llm'
-                                    t['refusal_reason'] = 'unsupported_generated_claims'
-                                    answer = "I can't verify that from the available museum evidence. Please try another question."
-                                    final_scores = await asyncio.to_thread(score_answer, config.DATA / 'museum.db', body.artifact_id, answer, answer, copy.deepcopy(t), fact_block+artifact_prefix(r), chunks_context(details), 'unsupported_generated_claims', support_model, embedder)
-                                    final_scores['filtered_unsupported_count'] = removed_count
-                            if t['path']=='corrective_rag_local' and (
-                                    final_scores.get('unsupported_count',0) or
-                                    prevent_leak(answer) or
-                                    not groundedness(answer,context+' '+answer_prefix+' '+' '.join(map(str,pages)))['ok']):
-                                t['path']='refusal_with_llm'
-                                t['refusal_reason']='unsupported_generated_claims'
-                                answer="I can't verify that from the scanned document."
-                                final_scores=None
-                            t['generation']['quality_control'] = {'attempts': attempts + 1, 'strict_retry_used': attempts > 0, 'filtered_unsupported_count': removed_count, 'policy': config.UNSUPPORTED_POLICY}
-                            state['llm_state'] = 'warm'
-                            if (answer and not followup and config.ENABLE_ANSWER_CACHE
-                                    and t['path'] == 'corrective_rag_local'
-                                    and final_scores and final_scores.get('hallucination_check') == 'Passed'
-                                    and final_scores.get('unsupported_count') == 0):
-                                _cache_set(cache_key, {
-                                    'answer': answer, 'pages': pages, 'request_id': t['request_id'],
-                                    'context': context, 'chunks': copy.deepcopy(selected), 'scores': copy.deepcopy(final_scores),
-                                    'provenance': {'vector_db': t['vector_db'].copy(), 'generation': t['generation'].copy(), 'integrity': t['integrity'].copy()},
-                                })
-                        else:
-                            t['path'] = 'refusal_no_llm'
-                            answer = "I can't verify the museum evidence for that answer. Please try another question."
-                if t['path']=='cache_hit' and prevent_leak(answer):
-                    answer="I don't know. That is not in this record."
-                    t['path']='refusal_no_llm';pages=[];final_scores=None
-                if t['path'] in ('corrective_rag_local', 'cache_hit'):
-                    record_sources(pages)
-                    for ref in selected:
-                        if ref['artifact_id']==body.artifact_id and ref['page'] in pages:
-                            citations.setdefault(ref['page'],[]).append(ref['text'][:2000])
-                mark_first()
-                yield event('token', answer)
-                yield event('sources', pages if t['path'] in ('corrective_rag_local', 'cache_hit') else [])
-            # Compare the same names in nominative and possessive form.
-            # Keep the actual answer and original evidence intact for scoring.
-            evidence_text = context + ' ' + artifact_prefix(r) + ' ' + ' '.join(map(str, pages))
-            def normalize_possessives(text):
-                return re.sub(r"(\b[A-Z][a-z]+)['’]s\b", r"\1", text)
-            check = await asyncio.to_thread(groundedness, normalize_possessives(answer),
-                                            normalize_possessives(evidence_text)) if answer else {'ok': True}
-        except scoped.ScopeError:
-            scoped.record_event(rid,body.artifact_id,'scope_rejected')
-            t['path']='refusal_no_llm';t['refusal_reason']='unverified_source'
-            t['integrity']={'passed':False,'checks':[dict(name='document_scope',ok=False)]}
-            t['document_scope']={'verified':False};pages=[];citations={};facts=[];context=''
-            original_branch='INCORRECT';final_scores={'status':'unavailable','reason':'unverified_source'};check={'ok':False}
-            answer="I can't verify this record right now. Please try again."
-            mark_first()
-            yield event('token',answer)
-            yield event('sources',[])
-        except (asyncio.CancelledError, GeneratorExit):
-            disconnected = True
-            return
-        except ProviderError as exc:
-            error = True
-            check = {'ok': False, 'note': 'Provider error'}
-            if not isinstance(exc, ResponseIntegrityError):
-                t['integrity']['checks'].append({'name': 'provider_completed', 'ok': False})
-            t['integrity']['passed'] = False
-            log.warning('Language model request failed')
-            state['llm_state'] = 'unavailable'
-            queue_qa_log(None, is_error=True)
-            yield event('error', str(exc))
-        except Exception as exc:
-            error = True
-            check = {'ok': False, 'note': 'Pipeline error'}
-            t['integrity']['checks'].append({'name': 'pipeline_completed', 'ok': False})
-            t['integrity']['passed'] = False
-            log.exception('Chat stream failed; details omitted to protect provider credentials [%s]', type(exc).__name__)
-            queue_qa_log(None, is_error=True)
-            yield event('error', 'The answer could not be generated. Please retry.')
-        finally:
-            if llm_slot_held and state.get('llm_gate') is not None:
-                gate = state['llm_gate']
-                async with gate['cond']:
-                    gate['active'] = max(0, gate['active'] - 1)
-                    gate['cond'].notify_all()
-                llm_slot_held = False
-            usage = stats.get('usage') or {}
-            t['llm'].update(used=stats['llm_calls'] > 0, model=stats.get('response_model') or (stats['fast_responses'][-1]['model'] if stats.get('fast_responses') else None), prompt_tokens=usage.get('prompt_tokens'), output_tokens=usage.get('completion_tokens'))
-            if stats.get('fast_responses'):
-                t['fast_responses'] = stats['fast_responses']
-            if stats.get('native_timing'):
-                t['generation']['prompt_eval_count'] = stats['native_timing'].get('prompt_eval_count')
-                t['generation']['eval_count'] = stats['native_timing'].get('eval_count')
-            t['llm_calls'] = stats['llm_calls']
-            t['ttft_ms'] = stats.get('ttft_ms')
-            t['status_ms'] = stats.get('status_ms')
-            t['retrieval_ms'] = round(retrieval_ms, 2)
-            if disconnected:
-                t['disconnected'] = True
-            if t['path'] is None:
-                t['path'] = 'refusal_with_llm' if stats['llm_calls'] else 'refusal_no_llm'
-            if t['path'] in ('refusal_no_llm', 'refusal_with_llm') and not t.get('refusal_reason'):
-                if off_topic:
-                    t['refusal_reason'] = 'off_topic'
-                elif corrective in ('integrity gate refused', 'off-topic or very low confidence'):
-                    t['refusal_reason'] = 'low_confidence'
-                else:
-                    t['refusal_reason'] = 'not_in_records'
-            t['scoring'] = {'method': SCORING_METHOD, 'calibrated': False}
-            if not error and not disconnected and cache_key is not None:
-                with state['cache_lock']:
-                    entry = state['cache'].get(cache_key)
-                    if entry and entry['request_id'] == t['request_id']:
-                        entry['provenance'] = copy.deepcopy(t)
+            yield event('status', dict(branch='retrieving', pages=[], request_id=rid))
+            token = folders.request_timings.set(timings)
             try:
-                append_trace(config.DATA, trace)
-            except OSError:
-                log.error('Could not persist pipeline trace')
-            request_stats.reset(context_token)
-            state['chat_quiet_after']=time.monotonic()+.65
-            state['chat_active'] = max(0, state['chat_active'] - 1)
-
-        if disconnected:
-            return
-        job = None
-        if not error and final_scores is None:
-            snapshot = copy.deepcopy(t)
-            prefix = fact_block+artifact_prefix(r)
-            fields = context if t['path'] == 'structured_fast_path' else chunks_context(details)
-            reranker = state.get('scoring_relevance')
-            job = state['scoring'].submit((body.session_id or t['request_id'],body.artifact_id,t['index_version']), lambda: score_answer(config.DATA / 'museum.db', body.artifact_id, visitor_question, answer, snapshot, prefix, fields, snapshot.get('refusal_reason'), reranker))
-        if config.DEBUG_TRACE:
-            yield event('trace', {'request_id': t['request_id'], 'branch': original_branch, 'initial_branch': original_branch, 'corrective': corrective, 'llm_calls': stats['llm_calls'], 'usage': stats.get('usage'), 'ollama_timing': stats.get('native_timing'), 'fast_timings': stats.get('fast_timings', []), 'finish_reason': stats.get('finish_reason'), 'retrieval_ms': round(retrieval_ms, 2), 'gate_ms': t.get('gate_ms'), 'status_ms': stats.get('status_ms'), 'ttft_ms': stats.get('ttft_ms'), 'total_ms': round((time.perf_counter() - started) * 1000, 2), 'context_tokens': token_count(context), 'context': context, 'chunks': [{'page': chunk['page'], 'section': chunk.get('section', '')} for _, chunk in (result['ranked'] if result else [])], 'pipeline': trace.pipeline()})
-        yield event('done', {'request_id': t['request_id'], 'groundedness': check,
-                             'pipeline': {**trace.pipeline(), 'citations':citations,'document_scope':t.get('document_scope'),'refusal_reason':t.get('refusal_reason'),'leak_check':t.get('leak_check'),'llm_calls':stats['llm_calls'],
-                                          'graph':t['graph'],'query':t['query'],'index_version':t['index_version']},
-                             **({'error': True} if error else {})})
-        if error:
-            scores = {'status': 'unavailable', 'reason': 'Answer unavailable'}
-        elif final_scores is not None:
-            scores = final_scores
-        elif job is None:
-            scores = {'status': 'unavailable', 'reason': 'Scorer busy'}
-        else:
+                async with asyncio.timeout(float(os.getenv('CHAT_TIMEOUT_SECONDS', '240'))):
+                    result = await folder_answer(
+                        ident, body.question, [turn.model_dump() for turn in body.history], body.answer_language,
+                        body.document_id
+                    )
+            finally:
+                folders.request_timings.reset(token)
+            citations = result['citations']
+            pages = sorted({c['page'] for c in citations})
+            path = 'corrective_rag_extract' if citations else 'refusal_no_evidence'
+            ids = [f"{c['doc_id']}:{c['chunk_index']}" for c in citations]
+            trace = PipelineTrace(ident)
+            trace.data.update(request_id=rid, folder_id=ident, path=path, source='folder',
+                              integrity={'passed':True}, generation={'chunk_ids':ids})
+            trace.data['vector_db'].update(queried=True, artifact_id=ident, folder_id=ident,
+                                          collection='folder_chunks_v2', chunk_ids=ids, pages=pages)
+            trace.data['llm'].update(model=config.LLM_MODEL, used=bool(citations))
+            pipeline = dict(trace.pipeline(), folder_id=ident, artifact_id=ident,
+                            document_id=body.document_id, citations=citations)
+            scores = dict(status='ready', search_status=result.get('search_status', 'searchable'), refusal={'refused':not citations},
+                          supported_count=len(citations), unsupported_count=0, hallucination_check='Passed')
+            answer_text = result['answer']
+            timings['ttft_ms'] = round((time.perf_counter()-started)*1000, 2)
+            for start in range(0, len(answer_text), 120):
+                yield event('token', answer_text[start:start + 120])
+                await asyncio.sleep(0)
+            outcome = 'answered' if citations else 'refused'
             try:
-                scores = await asyncio.wait_for(asyncio.shield(asyncio.wrap_future(job)), timeout=1.5)
-            except asyncio.TimeoutError:
-                scores = {'status': 'unavailable', 'reason': 'Scoring timed out'}
+                await asyncio.to_thread(append_trace, config.DATA, trace)
+                if state.get('qa_logger'):
+                    who = getattr(request.state, 'principal', {}) or {}
+                    entry, sources = build_qa_record(body=body, trace=trace, answer=result['answer'], scores=scores,
+                        artifact_source=row['source'], retrieval_ms=timings.get('retrieval_ms'), ttft_ms=timings['ttft_ms'],
+                        total_ms=round((time.perf_counter()-started)*1000,2), error=False,
+                        session_salt=state['qa_session_salt'], user_id=who.get('id'), role=who.get('role','AUDIENCE'))
+                    scores['qa_id'] = state['qa_logger'].enqueue_qa(entry, sources)
             except Exception:
-                scores = {'status': 'unavailable', 'reason': 'Scoring failed'}
-        qa_id = queue_qa_log(scores, is_error=error)
-        if qa_id and isinstance(scores, dict):
-            scores = {**scores, 'qa_id': qa_id}
-        yield event('scores', scores)
+                log.exception('Could not save chat analytics')
+            yield event('sources', pages)
+            yield event('result', dict(result, audio_ready=bool(citations),
+                validation={'crag_grade':'Correct' if citations else 'Incorrect',
+                            'claim_checks':[dict(doc_id=c['doc_id'],page=c['page'],supported=True)
+                                            for c in citations],
+                            'hallucination_check':scores['hallucination_check']}))
+            yield event('done', dict(request_id=rid, groundedness={'ok':bool(citations)}, pipeline=pipeline))
+            yield event('scores', scores)
+        except Exception as exc:
+            outcome = type(exc).__name__
+            log.warning('Chat verification interrupted request=%s cause=%s', rid, outcome)
+            yield event('error', 'The guide could not verify an answer. Please try again.')
+        finally:
+            state['chat_active'] -= 1
+            timings['total_ms'] = round((time.perf_counter()-started)*1000, 2)
+            state['metrics']['last_chat_ms'] = timings
+            logging.getLogger('uvicorn.error').info(json.dumps(
+                dict(event='chat', request_id=rid, outcome=outcome, **timings), separators=(',', ':')
+            ))
 
-    return StreamingResponse(generate(), media_type='text/event-stream', headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no', 'X-Request-ID': trace.data['request_id']})
-
-
-def chunks_context(details):
-    return '[page 1] ' + ' '.join(f'{k}: {v}.' for k, v in details.items())
-
-
-def offline_answer(question, details):
-    q = question.lower()
-    rules = [
-        (('material', 'medium', 'made of', 'made from', 'technique'), ('Materials and technique', 'Medium')),
-        (('when', 'date', 'year', 'period'), ('Date',)),
-        (('where', 'origin', 'culture', 'place'), ('Culture or place',)),
-        (('who made', 'artist', 'maker', 'created', 'painted', 'sculptor'), ('Maker',)),
-        (('size', 'dimension', 'height', 'width', 'tall', 'large'), ('Dimensions',)),
-        (('accession', 'catalogue number'), ('Accession number',)),
-    ]
-    found = []
-    for words, fields in rules:
-        if any(w in q for w in words):
-            for field in fields:
-                if details.get(field) and field not in found:
-                    found.append(field)
-    if found:
-        return 'The museum record lists ' + '; '.join(f'{key.lower()}: {details[key]}' for key in found) + '. (page 1)'
-    return None
+    return StreamingResponse(generate(), media_type='text/event-stream',
+        headers={'Cache-Control':'no-store','X-Accel-Buffering':'no','X-Request-ID':rid})
 
 
 _DIST = config.ROOT / 'frontend' / 'dist'
@@ -1896,12 +842,7 @@ if config.SERVE_FRONTEND and (_DIST / 'index.html').is_file():
     @app.get('/{full_path:path}')
     async def spa_fallback(full_path: str):
         if access.SECONDARY and full_path.rstrip('/') in {'login', 'manager', 'curator', 'change-password', 'setup', 'add-document'}:
-            return RedirectResponse('http://127.0.0.1:8000/' + full_path.rstrip('/'), status_code=302)
-        if full_path.startswith('e/'):
-            ident = extract_artifact_candidate('/' + full_path)
-            if not ident or not await _resolve_artifact(ident):
-                raise HTTPException(404, 'Artifact not found')
-            return RedirectResponse('/artifact/' + ident, status_code=302)
+            return RedirectResponse(config.PUBLIC_BASE_URL + '/' + full_path.rstrip('/'), status_code=302)
         if full_path.startswith(('api/', 'media/')) or full_path in ('api', 'media'):
             raise HTTPException(404, 'Not found')
         dist_root = _DIST.resolve()

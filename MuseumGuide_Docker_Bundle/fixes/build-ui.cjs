@@ -5,17 +5,29 @@ const path = require('node:path')
 const {createHash} = require('node:crypto')
 const {execFileSync} = require('node:child_process')
 const root = path.resolve(__dirname, '../../docker-image-source/frontend/dist')
-const out = path.join(__dirname, 'dist')
+// A separate release directory keeps the superseded upload UI out of the new image.
+const out = path.join(__dirname, 'folder-dist')
 const assets = fs.readdirSync(path.join(root, 'assets')).filter(f => f.endsWith('.js'))
 const files = new Map()
-const ts=require(path.resolve(__dirname,'../../github-source/app/mobile/node_modules/typescript'))
+const compiler=path.resolve(__dirname,'../../github-source/app/mobile/node_modules/typescript')
+const ts=require(fs.existsSync(compiler)?compiler:'typescript')
 const program=ts.createProgram([path.join(__dirname,'museum-api.ts')],{
   module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022,types:[],strict:true,skipLibCheck:true
 })
 const diagnostics=ts.getPreEmitDiagnostics(program)
 if(diagnostics.length)throw Error(diagnostics.map(d=>ts.flattenDiagnosticMessageText(d.messageText,' ')).join('\n'))
 program.emit(undefined,(_,code)=>files.set('assets/museum-api.js',code))
-files.set('assets/sources.css',fs.readFileSync(path.join(__dirname,'sources.css'),'utf8'))
+function jsx(name) {
+  const source=fs.readFileSync(path.join(__dirname,name+'.jsx'),'utf8')
+  const result=ts.transpileModule(source,{fileName:name+'.jsx',reportDiagnostics:true,
+    compilerOptions:{jsx:ts.JsxEmit.React,jsxFactory:'React.createElement',
+      target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}})
+  if(result.diagnostics.length)throw Error(result.diagnostics.map(d=>ts.flattenDiagnosticMessageText(d.messageText,' ')).join('\n'))
+  return result.outputText
+}
+const shared=['gallery','desk','management','uploads','documents','folders']
+for(const file of shared) files.set('assets/'+file+'.js',jsx(file))
+files.set('assets/sources.css',['sources','gallery','staff','desk','management','uploads','documents'].map(file=>fs.readFileSync(path.join(__dirname,file+'.css'),'utf8')).join('\n'))
 // Reuse the shipped jsQR decoder without importing the DOM-only React entry in a worker.
 const decoder=fs.readFileSync(path.join(root,'assets',assets.find(n=>n.startsWith('jsQR-'))),'utf8')
 const core=decoder.slice(decoder.indexOf('var E0={exports:'),decoder.indexOf('var B0=E0.exports'))
@@ -35,51 +47,26 @@ for (const name of ['index.html', ...assets.map(f => 'assets/' + f)]) {
   }
   const edit = (before, after) => replace(before, null, after)
   const cut = (left, right) => replace(left, right, '')
-  if(name==='index.html') edit('</head>','<link rel="stylesheet" href="/assets/sources.css"></head>')
-  if(/^assets\/(ScanPage|ArtifactPage|ManagerPage)-/.test(name))
+  if(name==='index.html') {
+    edit('initial-scale=1.0','initial-scale=1.0, viewport-fit=cover')
+    edit('<title>Museum Artifact Guide</title>','<title>Museum Guide</title>')
+    edit('</head>','<link rel="stylesheet" href="/assets/sources.css"></head>')
+  }
+  if(/^assets\/(ScanPage|ArtifactPage)-/.test(name))
     text='import {museumApi} from "./museum-api.js";\n'+text
   if (name.startsWith('assets/ScanPage-')) {
     const controller = fs.readFileSync(path.join(__dirname,'scan-controller.js'),'utf8')
-    replace('const re=8*1024*1024,ae=2500;', 'e.jsxs("div",{className:"scan-layout"', controller + `
-      function se({onBackendState:s}){
-        const {video:v,upload:_,photo:S,phase,status,scan,cancel,capture,permission,known,problem,blocked,insecure,offline,torch,toggleTorch,changeCamera,multiple}=useScanner(i,z,Y,B(),s)
-        const [K,M]=i.useState(false)
-        const T=phase==="live"
-        const busy=phase==="reading"||phase==="matching"||phase==="starting"
-        const label=T?"Stop":phase==="starting"?"Starting camera…":phase==="paused"?"Tap to resume":phase==="failed"?"Try again":"Scan QR code"
-        const denied=!blocked&&(permission==="denied"||["NotAllowedError","PermissionDeniedError"].includes(problem))
-        return `)
-    replace('!T&&e.jsxs("div",{className:"camera-placeholder"', 'e.jsxs("p",{className:`scan-status', `
-        !T&&e.jsxs("div",{className:"camera-placeholder",children:[
-          e.jsx(J,{}),e.jsx("p",{children:phase==="starting"?"Starting camera…":"Camera preview"})
-        ]}),T&&e.jsx("div",{className:"scan-line","aria-hidden":"true"})]}),`)
-    replace('e.jsxs("p",{className:`scan-status', 'e.jsxs("button",{type:"button",className:"button dark",onClick:', `
-        offline&&e.jsx("p",{role:"alert",className:"scan-status",children:"Guide offline. Reconnecting automatically…"}),
-        e.jsx("p",{role:problem?"alert":"status",className:"scan-status",
-          children:phase==="idle"&&blocked?"Camera blocked by site policy (Permissions-Policy).":
-          phase==="idle"&&denied?"Camera blocked for this site — allow it in the address-bar lock menu.":
-          phase==="idle"&&insecure?"Live video needs HTTPS or localhost. On a phone, tap Scan QR code to take a photo.":status}),
-        denied&&e.jsxs("details",{open:!!problem,style:{fontSize:"14px",lineHeight:1.5,marginBottom:14},children:[
-          e.jsx("summary",{children:"Allow camera access"}),
-          e.jsx("p",{children:"Chrome — click the controls icon beside the address → Site settings → Camera → Allow."}),
-          e.jsx("p",{children:"Edge — click the lock or site info icon → Permissions for this site → Camera → Allow."}),
-          e.jsx("p",{children:"Brave — click the site controls or lock icon → Site settings → Camera → Allow."}),
-          e.jsx("p",{children:"Reload this page, then select Scan QR code."})]}),
-        problem&&!known&&e.jsxs("details",{children:[e.jsx("summary",{children:"Error details"}),problem]}),
-        T&&torch!==null&&e.jsx("button",{type:"button",className:"button",onClick:toggleTorch,children:torch?"Turn torch off":"Turn torch on"}),
-        T&&multiple&&e.jsx("button",{type:"button",className:"button",onClick:changeCamera,children:"Switch camera"}),
-        e.jsx("input",{ref:capture,type:"file",accept:"image/*",capture:"environment",hidden:true,
-          onChange:event=>S(event.target.files?.[0],"camera")}),
-        e.jsxs("button",{type:"button",className:"button dark camera-action","aria-controls":"camera-preview",
-          "aria-label":label, disabled:busy, onClick:()=>T?cancel():scan(),
-          children:[e.jsx(J,{}),label]}),
-        `)
-    cut(',e.jsxs("form",{className:"scan-paste visitor-scan-paste"', ']}),e.jsxs("div",{className:"scan-bottom"')
+    replace('const re=8*1024*1024,ae=2500;', 'export{se as default}', controller + '\n' + jsx('home'))
   }
+  if (name.startsWith('assets/CollectionPage-')) text=jsx('collection')
   if (name.startsWith('assets/ArtifactPage-')) {
     replace('function Ge(r){','function Ze(',fs.readFileSync(path.join(__dirname,'voice.js'),'utf8')+'\n')
     edit('e.jsxs("details",{className:"voice-settings"', 'e.jsx(VoicePanel,{mic:F,speaker:z,busy:M,draft:U}),e.jsxs("details",{className:"voice-settings"')
-    edit('!!(s.complete&&s.scores)','!!s.text')
+    edit('!!(s.complete&&s.scores)','!!(s.text&&s.result?.audio_ready)')
+    edit('localStorage.getItem("museum-read-voice")!=="false"','false')
+    edit('Te(s.target.checked),localStorage.setItem("museum-read-voice",String(s.target.checked))','Te(s.target.checked),!s.target.checked&&z.stop()')
+    edit('"Read answers aloud"','"Read replies to voice questions aloud"')
+    edit('placeholder:"Ask anything about this object…"','placeholder:"Ask a question…"')
     edit('S.status==="ready"&&typeof S.faithfulness=="number"&&S.faithfulness>=72&&z.speak(b,Z)','!(typeof S?.faithfulness==="number"&&S.faithfulness<72)&&z.speak(b,Z)')
     edit('ae||(_(ue=>ue.map','ae||(m&&he.current.readVoice&&Ce.current===b&&z.speak(b,Z),_(ue=>ue.map')
     edit('A.current=!1,W.current=null,F.cleanup()', 'A.current=!1,W.current=null,Ce.current=null,F.cleanup()')
@@ -88,80 +75,82 @@ for (const name of ['index.html', ...assets.map(f => 'assets/' + f)]) {
     replace('fetch("/api/artifacts/"+encodeURIComponent(i||"")', '.then(async C=>{pe(!0);', 'museumApi.artifact(i||"",je&&b===0,ie.signal)')
     cut(',a.useEffect(()=>{if(!n)return;const s=new AbortController,m=window.setTimeout(()=>s.abort(),5e3)', ';function Ee(s,m,T)')
     replace('await Se("/api/chat",', 'artifact_id:n.id,question:s,history:H', 'await museumApi.chat(Se,{')
+    // The API verifies source excerpts before streaming tokens. Allow its
+    // 240-second CPU deadline, including after the initial status event.
+    edit('let me=window.setTimeout(()=>ie.abort(),45e3)', 'let me=window.setTimeout(()=>ie.abort(),250e3)')
+    edit('me=window.setTimeout(()=>ie.abort(),45e3)}', 'me=window.setTimeout(()=>ie.abort(),250e3)}')
+    edit(';function Ee(s,m,T)', ';const [focusDoc,setFocusDoc]=a.useState("");a.useEffect(()=>setFocusDoc(""),[i]);function Ee(s,m,T)')
+    edit('artifact_id:n.id,question:s,history:H','artifact_id:n.id,folder_id:n.folder_id,document_id:focusDoc||undefined,question:s,history:H')
     edit('input_mode:m?"voice":"text"}),signal:ie.signal});if(!d.ok||!d.body)', 'input_mode:m?"voice":"text"},ie.signal);if(!d.ok||!d.body)')
     edit('s.role==="assistant"&&e.jsx(nt,{message:s})',
          's.role==="user"&&interpretation(Q[m+1]?.pipeline?.query,ye),s.role==="assistant"&&e.jsx(nt,{message:s})')
+    edit('children:F.status}),e.jsx("p",{className:"chat-foot"',
+         'children:!window.isSecureContext&&window.location.protocol==="http:"?"Type your question here. Microphone access requires a trusted HTTPS connection.":F.status}),e.jsx("p",{className:"chat-foot"')
     edit('className:"check-body",children:[e.jsx("p",{children:"These automatic checks',
-         'className:"check-body",children:[...(r.pipeline?.document_scope?.chunks||[]).map(c=>e.jsx("p",{children:c.file+" · p. "+c.page+" · "+c.chunk_id.slice(0,10)},c.chunk_id)),r.pipeline?.graph?.used&&e.jsxs("section",{children:[e.jsx("strong",{children:"Graph facts used"}),...r.pipeline.graph.facts.map((f,j)=>e.jsx("p",{children:f.statement+" · p."+f.page},j))]}),e.jsx("p",{children:"These automatic checks')
+         'className:"check-body",children:[...(r.pipeline?.citations||[]).map((c,i)=>e.jsx("p",{children:c.doc_name+" · p. "+c.page},i)),e.jsx("p",{children:"These automatic checks')
     text+='\nfunction interpretation(q,ask){if(!q?.interpreted_as&&!q?.alternatives?.length)return null;return e.jsxs("div",{className:"interpreted",children:[q.interpreted_as&&e.jsx("small",{children:"Understood as: "+q.interpreted_as}),...q.alternatives.map(v=>e.jsx("button",{type:"button",className:"page-chip",onClick:()=>ask(v),children:v},v))]})}'
-    edit('C&&m&&s===G.current&&(u(""),o(C))','C&&m&&s===G.current&&(C.id===i&&C.artifact_id===i?(u(""),o(C)):u("Scan this object again."))')
+    edit('C&&m&&s===G.current&&(u(""),o(C))','C&&m&&s===G.current&&(C.id===i&&C.folder_id===i?(u(""),o(C)):u("Scan this object again."))')
     edit('!s||A.current||M||!n)return;', '!s||A.current||M||!n||n.id!==i)return;')
     edit('sessionStorage.getItem("museum-session")', 'sessionStorage.getItem("museum-session:"+i)')
     edit('sessionStorage.setItem("museum-session",K.current)', 'sessionStorage.setItem("museum-session:"+i,K.current)')
     edit('session_id:K.current,allow_web:', 'session_id:(n.id+"-"+K.current).slice(0,96),allow_web:')
-    edit('_(((ae=t.state)==null?void 0:ae.uploadConversation)||[])','_((((ae=t.state)==null?void 0:ae.uploadConversation)||[]).filter(msg=>msg.pipeline?.document_scope?.artifact_id===i))')
-    edit('function nt({message:r})','function nt({message:r,artifactId})')
-    replace('!i&&((h=t.sources)', ']}),e.jsx(Fe,{urls:n})', '!i&&pageChips(artifactId,r)')
-    edit('e.jsx(nt,{message:s})', 'e.jsx(nt,{message:s,artifactId:n.id})')
-    edit('s.pages.map(ae=>e.jsxs("span",{children:["Found it on p.",ae]},ae))','pageChips(n.id,s)')
-    edit('!t||t.status==="unavailable"?e.jsxs(e.Fragment,{children:[e.jsx(qe,{message:r}),',
-         '!t||t.status==="unavailable"?e.jsxs(e.Fragment,{children:[e.jsx(qe,{message:r}),t?.status==="unavailable"&&pageChips(artifactId,r),')
+    edit('else if(le==="done")J=!0', 'else if(le==="result"){z.authorize(b,S);_(de=>de.map(L=>L.id===b?{...L,result:S}:L))}else if(le==="done")J=!0')
+    edit('_(((ae=t.state)==null?void 0:ae.uploadConversation)||[])','_([])')
+    // Page numbers alone are ambiguous once several PDFs share a folder.
+    cut('function nt({message:r})','function it({onBackendState:r})')
+    cut(',(b=s.pages)!=null&&b.length',',s.role==="assistant"&&e.jsx(nt,{message:s})')
+    edit('e.jsx(nt,{message:s})','e.jsx(FolderSources,{message:s,folderId:n.folder_id})')
+    text=text.replaceAll('.integrity.passed','.integrity?.passed')
+    edit('children:"👍"','children:e.jsx(Icon,{name:"like",size:17})')
+    edit('children:"👎"','children:e.jsx(Icon,{name:"dislike",size:17})')
+    // Keep the verdict and cited pages visible, with technical metrics inside the existing disclosure.
+    const start=text.indexOf('!r.error&&!r.stopped&&e.jsxs(e.Fragment,{children:[e.jsxs("span",{className:"visitor-inline-metric"')
+    const end=text.indexOf(',!r.error&&!r.stopped&&!i&&e.jsxs("details"',start)
+    if(start<0||end<0)throw Error('Unexpected answer evaluation layout')
+    const metrics=text.slice(start,end)
+    edit(metrics+',','')
+    edit('className:"check-body",children:[','className:"check-body",children:[e.jsx("div",{className:"mg-metrics",children:'+metrics+'}),')
     cut('function st(r){', 'function Fe({urls:r})')
     edit(',_e=st(n)', '')
+    cut('const ve=Object.entries(n.details||{})','return e.jsxs("div",{className:"artifact-page"')
     cut(',Q.length===0&&_e.length>0&&e.jsx("div",{className:"suggestions"', ',z.hint&&e.jsx(')
     cut(',!k&&e.jsxs("label",{className:"web-consent"', ',e.jsxs("form",{onSubmit')
     edit('allow_web:k?!1:se', 'allow_web:!1')
-    replace('n.pdf_url&&e.jsx("a",{className:"document-download"', ',e.jsx("div",{className:"eyebrow small",children:"THE STORY IN BRIEF"', 'null')
+    replace('e.jsx(Ie,{className:"back",to:"/",onClick:', 'e.jsxs(We,{open:c,onClose:()=>j(!1)',
+      'e.jsx(RecordView,{item:n,open:()=>j(!0)},n.id),')
+    replace('e.jsxs("div",{className:"chat-intro"', 'e.jsxs("div",{className:"conversation"',
+      'e.jsx(GuideIntro,{item:n,ask:ye,focus:focusDoc,busy:M,change:id=>{setFocusDoc(id);_([])}},n.id),')
+    replace('e.jsx("span",{className:"avatar","aria-hidden":"true"', ',e.jsxs("span",{children:[e.jsx("b",{children:"Museum guide"})',
+      'e.jsx(Icon,{name:"museum",size:26})')
+    cut(',Ee("greeting",', ']}),Q.map((s,m)=>')
+    text+='\n'+jsx('record')
   }
-  if (name.startsWith('assets/ManagerPage-')) {
-    edit('e.jsx("h1",{children:"Manager dashboard"})','e.jsx("h1",{children:"Manager dashboard"}),e.jsx(CheckPipeline,{}),e.jsx(Knowledge,{})')
-    text+=`
-      function Knowledge(){
-        const [data,set]=i.useState({status:"Loading",documents:[]})
-        const [open,toggle]=i.useState(false)
-        async function refresh(post=false){
-          try{
-            const r=await k("/api/manager/knowledge"+(post?"/rescan":""),{method:post?"POST":"GET"})
-            if(!r.ok)throw Error()
-            const response=await r.json()
-            set(old=>({...old,...response}))
-          }catch{set(old=>({...old,status:"Unavailable"}))}
-        }
-        i.useEffect(()=>{refresh();if(open){const t=setInterval(()=>refresh(),5000);return()=>clearInterval(t)}},[open])
-        return e.jsxs("details",{className:"pipeline-result",onToggle:x=>toggle(x.currentTarget.open),children:[
-          e.jsx("summary",{children:"Knowledge · "+data.documents.length+" folders · "+data.status+(data.errors?" · "+data.errors+" need attention":"")}),
-          e.jsx("button",{className:"page-chip",onClick:()=>refresh(true),children:"Rescan now"}),
-          open&&e.jsx("div",{style:{maxHeight:"22rem",overflow:"auto"},children:data.documents.map(d=>
-            e.jsxs("details",{children:[e.jsx("summary",{children:d.folder+" · "+d.status+" · v"+d.index_version}),
-              e.jsx("p",{children:[d.error,d.artifacts.join(", "),d.chunks+" chunks",d.edges+" facts",d.unattributed+" unattributed"].filter(Boolean).join(" · ")}),
-              d.files.map(f=>e.jsx("div",{children:f.name+(f.error?" · "+f.error:"")+(f.flagged?" · instructions filtered":"")},f.name))]},d.folder))})]})
-      }
-      function CheckPipeline(){
-        const [busy,setBusy]=i.useState(false),[message,setMessage]=i.useState("")
-        const task=i.useRef(null)
-        i.useEffect(()=>()=>task.current?.abort(),[])
-        async function check(){
-          if(busy)return
-          const c=task.current=new AbortController()
-          const timer=setTimeout(()=>c.abort(),12000)
-          setBusy(true)
-          try{
-            const report=await museumApi.check(c.signal)
-            setMessage(report.status+" · "+Object.entries(report.stages).map(([k,v])=>k+" "+v.status+" ("+v.ms+" ms)").join(" · "))
-          }catch{setMessage("Pipeline check unavailable. Try again.")}
-          finally{clearTimeout(timer);setBusy(false)}
-        }
-        return e.jsxs("div",{className:"pipeline-result",children:[
-          e.jsx("button",{type:"button",className:"page-chip",disabled:busy,onClick:check,children:busy?"Checking…":"Check pipeline"}),
-          e.jsx("div",{role:"status",children:message})]})
-      }`
-    cut('Array.isArray(n.suggestions)&&n.suggestions.length', 'Array.isArray(n.table)&&n.table.length')
-  }
+  if (name.startsWith('assets/ManagerPage-')) text=jsx('manager')
+  if (name.startsWith('assets/CuratorPage-')) text=jsx('curator')
+  if (name.startsWith('assets/AddDocumentPage-')) text=jsx('add-document')
+  if (name.startsWith('assets/ReportPage-')) edit('Screenshot (optional, under 2 MB)','Screenshot (optional)')
   if (name.startsWith('assets/index-')) {
+    edit('to:"/curator",children:"My uploads"','to:"/curator",children:"Folders"')
+    edit('g.useState(localStorage.theme==="dark")','g.useState(localStorage.theme?localStorage.theme==="dark":matchMedia("(max-width: 880px)").matches)')
+    text='import {Icon,VisitorNav,StaffHeader} from "./gallery.js";\n'+text
+    edit('function Qh(){const e=kn(),{identity:t,loading:n,logout:r}=Mh(),',
+      'function Qh(){const e=kn(),{identity:t,loading:n,logout:r}=Mh(),staffView=["/manager","/curator","/add-document"].includes(e.pathname)&&["CURATOR","MANAGER"].includes(t?.role),')
+    edit('E.jsxs("header",{className:"topbar"', 'staffView?E.jsx(StaffHeader,{identity:t,dark:l,toggle:()=>o(!l),logout:r}):E.jsxs("header",{className:"topbar"')
+    edit('E.jsxs("footer",{children:[E.jsx("span",{children:v.toUpperCase()})','!staffView&&E.jsxs("footer",{children:[E.jsx("span",{children:v.toUpperCase()})')
+    replace('E.jsx("span",{className:"brand-icon"', 'E.jsx("button",{type:"button",className:"mobile-nav-trigger"',
+      'E.jsx(Icon,{name:"museum",size:33}),E.jsx("span",{children:v})]}),E.jsx(VisitorNav,{}),')
+    edit('E.jsx("nav",{className:"site-nav-links"', 'E.jsx(VisitorNav,{onNavigate:()=>s.current?.close()}),E.jsx("nav",{className:"site-nav-links"')
+    edit('children:l?"☀":"☾"','children:E.jsx(Icon,{name:l?"sun":"moon"})')
+    edit('!n&&E.jsx("span",{className:"role-badge"', '!n&&!t?.guest&&E.jsx("span",{className:"role-badge"')
+    edit('E.jsx(ye,{path:"/collection",element:E.jsx(Fh,{})})',
+      'E.jsx(ye,{path:"/collection",element:E.jsx(Fh,{},"collection")}),E.jsx(ye,{path:"/saved",element:E.jsx(Fh,{},"saved")})')
+    edit('E.jsx("span",{children:v.toUpperCase()})','E.jsx("span",{children:v})')
+    edit('E.jsx("span",{children:"Art, a little closer."})','E.jsx(ot,{to:"/collection",children:"Collection"})')
+    edit('function Qh(){const e=kn(),','function Qh(){const e=kn();g.useLayoutEffect(()=>{window.scrollTo(0,0);const title={"/collection":"Collection","/saved":"Saved artworks","/login":"Staff sign in","/manager":"Dashboard","/curator":"Folders","/report":"Report a problem","/add-document":"Add document"}[e.pathname];document.title=title?title+" · Museum Guide":"Museum Guide"},[e.pathname]);const ')
     // A normal navigation lets the secondary stack redirect before any
     // credentials are typed. Never redirect an authentication POST.
     edit('E.jsx(ot,{onClick:r,to:"/login",children:"Staff sign in"})',
-         'E.jsx("a",{onClick:r,href:"/login",children:"Staff sign in"})')
+         'E.jsxs("a",{onClick:r,href:"/login",className:"mg-staff-login",children:[E.jsx(Icon,{name:"user",size:18}),"Staff sign in"]})')
     replace('async function o(){try{const s=await fetch("/api/auth/me"', 'return E.jsx(qc.Provider', `
       const revision=g.useRef(0);
       const o=g.useCallback(async function refresh(){
@@ -197,7 +186,7 @@ for (const name of ['index.html', ...assets.map(f => 'assets/' + f)]) {
 }
 const version = createHash('sha256').update([...files.values()].join('')).digest('hex').slice(0,10)
 function versioned(text) {
-  for (const asset of [...assets,'qr-worker.js','museum-api.js']) text = text.replaceAll(asset, asset.slice(0,-3) + '-' + version + '.js')
+  for (const asset of [...assets,'qr-worker.js','museum-api.js',...shared.map(n=>n+'.js')]) text = text.replaceAll(asset, asset.slice(0,-3) + '-' + version + '.js')
   return text.replaceAll('sources.css','sources-'+version+'.css')
 }
 for (const [name,source] of files) {
@@ -205,6 +194,21 @@ for (const [name,source] of files) {
 }
 if(process.argv.includes('--check')){console.log('Checked',version);process.exit(0)}
 fs.cpSync(root,out,{recursive:true,filter:src=>!src.endsWith('.js')&&!src.endsWith('index.html')})
+// Match the browser and install icons to the wordmark in the page header.
+for(const maskable of [false,true]){
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">\n'+
+    '<rect width="128" height="128" rx="'+(maskable?0:24)+'" fill="#154942"/>\n'+
+    '<path transform="translate('+(maskable?'22 20) scale(3.5)':'16 14) scale(4)')+
+    '" d="M2 8 12 3l10 5v1H2ZM3 19h18M1 22h22M5 11v6m4-6v6m6-6v6m4-6v6" fill="none" stroke="#efd19a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>\n</svg>\n'
+  fs.writeFileSync(path.join(out,'icons','museum-guide'+(maskable?'-maskable':'')+'.svg'),svg)
+}
 // Write the entry point last so a refresh never references missing modules.
 for (const [name,source] of [...files].reverse()) fs.writeFileSync(path.join(out,versioned(name)),versioned(source))
-console.log('Verified and built', assets.length, 'modules', version)
+// This directory is copied into each image. Exclude obsolete generated bundles from the release.
+for(const file of process.argv.includes('--keep-assets')?[]:fs.readdirSync(path.join(out,'assets'))){
+  const match=file.match(/-([a-f0-9]{10})\.(?:js|css)$/)
+  if(match&&match[1]!==version&&files.has('assets/'+file.replace('-'+match[1]+'.','.'))){
+    fs.unlinkSync(path.join(out,'assets',file))
+  }
+}
+console.log('Verified and built', [...files.keys()].filter(name=>name.endsWith('.js')).length, 'modules', version)

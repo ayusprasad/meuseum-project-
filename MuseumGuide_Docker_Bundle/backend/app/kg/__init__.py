@@ -1,5 +1,5 @@
 """One directed multigraph per artifact. Edges are pointers, never independent evidence."""
-import json,re,sqlite3
+import re
 from functools import lru_cache
 import networkx as nx
 from ..rag.integrity import chunk_reference, text_hash
@@ -15,15 +15,21 @@ SCHEMA={
  'owned_by':('Owner','Person','Who owned it?'),
  'technique':('Technique','Technique','Which technique was used?'),
  'depicts':('Subject','Subject','What does it depict?'),
- 'inscription':('Inscription','Inscription','What is the inscription?'),
  'style':('Style','Style','What is its style?'),
  'exhibited':('Exhibition','Event','Where was it exhibited?'),
- 'accession':('Accession number','Identifier','What is its accession number?')}
+ 'accession':('Accession number','Identifier','What is its accession number?'),
+ 'credit_line':('Credit line','Organization','Which fund or credit line is recorded?'),
+ 'provenance':('Ownership history','Provenance','What ownership history does the record give?'),
+ 'further_reading':('Further reading','Publication','What further reading is listed?'),
+ 'visual_detail':('Visual description','Description','What does the record describe about the work?'),
+ 'inscription':('Inscription','Inscription','What inscription is recorded?')}
 BY_LABEL={v[0]:k for k,v in SCHEMA.items()}
 LABELS={s.casefold():s for s in BY_LABEL}
 LABELS.update(creator='Maker',artist='Maker',material='Materials and technique',materials='Materials and technique',
               medium='Materials and technique',place='Culture or place',origin='Culture or place',type='Object type',
-              year='Date',size='Dimensions')
+              year='Date',size='Dimensions',fund='Credit line',credit='Credit line',
+              **{'credit line':'Credit line','further reading':'Further reading'})
+BY_LABEL.update({'Credit line':'credit_line','Further reading':'further_reading'})
 
 def schema(db):
     db.executescript("""
@@ -68,18 +74,31 @@ def extract(ident,title,fields,chunks,aliases):
     for label,val in fields.items():
         rel=BY_LABEL.get(LABELS.get(label.lower()))
         if rel and val:
+            if rel=='dimension':
+                found=False
+                for kind,value in re.findall(r'(?i)(Image|Overall)\s*:\s*([^;\n]+)',str(val)):
+                    needle=f'Dimensions ({kind}): {value.strip()}'
+                    c=next((c for c in chunks if needle.casefold() in c['text'].casefold()),None)
+                    if c:add(rel,needle,c,'structured',1.);found=True
+                if found:continue
             for c in chunks:
-                if c['section']=='catalogue':add(rel,str(val),c,'structured',1.)
+                if c.get('section')!='shared':add(rel,str(val),c,'structured',1.)
     pattern=r'(?i)(?:^|[.;]\s+)(owner|technique|subject|inscription|style|exhibition|maker|artist|date|materials?|medium|place|dimensions|creator|origin|year|collection|object type)\s*:\s*([^.;]{1,160})(?:[.;]|$)'
     for c in chunks:
         text=c['text']
         for m in re.finditer(pattern,text):
             rel=BY_LABEL[LABELS[m[1].lower()]]
-            if c['section']=='catalogue' and any(e['rel']==rel for e in out):continue
+            if c.get('section','').startswith('metadata.') and any(e['rel']==rel for e in out):continue
             add(rel,m[2],c,'rule',.98 if c['section']!='shared' else .65)
         for m in re.finditer(r'\b(?:is |was )?made (?:of|from) ([a-z -]{2,44})(?=[.,;]|$)',text,re.I):
             add('made_of',m[1],c,'rule',.76)
         # A named entity alone says nothing about the relation. Require a local trigger.
+        section_rel={'ownership_history':'provenance','exhibition_history':'exhibited',
+                     'further_reading':'further_reading','about_work':'visual_detail',
+                     'curator_note':'visual_detail','inscription':'inscription',
+                     'about_maker':'created_by','sources_and_image_credit':'credit_line'}
+        if c.get('section') in section_rel:
+            add(section_rel[c['section']],text,c,'layout',.98)
         if not re.search(r'(?i)\b(owned by|painted by|created by|made in|made by|dated to|depicts|exhibited at)\b',text):continue
         for ent in nlp()(text[:3000]).ents:
             before=text[:ent.start_char].strip().lower()
@@ -124,6 +143,24 @@ def load(db,ids=None):
 def facts(graph):
     if graph is None:return []
     return [x for _,_,x in graph.out_edges(graph.graph['artifact'],data=True)]
+
+def postgres_records(ident,title,aliases,facts):
+    """Serialize verified SQLite graph facts to the artifact-scoped Postgres schema."""
+    nodes=[dict(id=ident,label=title,type='Artifact',aliases=list(dict.fromkeys([ident,*aliases])),properties={})]
+    edges=[];seen={ident}
+    for fact in facts:
+        rel=fact['rel'];value=fact['value'];node_id=fact.get('dst') or text_hash(ident+'\0'+rel+'\0'+value)
+        if node_id not in seen:
+            canonical,other=names(SCHEMA[rel][1],value)
+            nodes.append(dict(id=node_id,label=value,type=SCHEMA[rel][1],aliases=other,properties={'normalized':canonical}))
+            seen.add(node_id)
+        edge_id=text_hash('\0'.join((ident,str(fact.get('version',0)),rel,node_id,fact['chunk_id'])))
+        edges.append(dict(id=edge_id,subject_id=ident,predicate=rel,object_id=node_id,
+            source_chunk_id=fact['chunk_id'],page=int(fact['page']),section=fact['section'],
+            source_start=int(fact.get('start',0)),source_end=int(fact.get('end',0)),
+            source_sha256=fact.get('sha',''),statement=fact.get('statement') or SCHEMA[rel][0]+': '+value,
+            confidence=float(fact.get('confidence',1)),source=fact.get('source','pdf')))
+    return nodes,edges
 
 def verify(db,a,v,items):
     from ..store import scoped

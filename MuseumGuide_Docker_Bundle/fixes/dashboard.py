@@ -17,13 +17,13 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import and_, case, delete, desc, func, insert, literal_column, or_, select, text, update
+from sqlalchemy import and_, case, delete, desc, func, insert, literal_column, or_, select, update
 from sqlalchemy.dialects import mysql as mysql_dialect
 
 from . import access, config
 from .db import mysql as mysql_db
 from .dashboard_semantics import (
-    SEMANTIC_CATALOG, build_vocabularies, classify_artifact_question,
+    build_vocabularies, classify_artifact_question,
     extract_year, load_artifact_facts,
 )
 from .qa_logging import redact_text
@@ -232,6 +232,35 @@ def _today_counters(conn) -> dict[str, int]:
     }
 
 
+def _folder_uploads(start: datetime, end: datetime, uploads: list, outcomes: list) -> None:
+    """Combine the historical MySQL log with new reviews without counting imported records twice."""
+    from .knowledge import storage
+
+    window = """ FROM documents
+        WHERE doc_id IN (SELECT doc_id FROM folder_audit WHERE action='submitted')
+          AND created_at >= ? AND created_at < ?"""
+    bounds = (start.isoformat(), end.isoformat())
+    with storage.database() as db:
+        rows = db.execute(
+            """SELECT id,created_at,doc_id,original_filename AS filename,folder_id AS artifact_id,
+                      status,rejection_reason AS reason,submitter_id AS user_id,uploaded_by AS uploader,
+                      has_images,index_status""" + window + " ORDER BY created_at DESC LIMIT 200", bounds)
+        for row in rows:
+            item = dict(row)
+            item['created_at'] = datetime.fromisoformat(row['created_at']).replace(tzinfo=None)
+            if row['has_images'] and row['index_status'] == 'indexed':
+                item['image_url'] = f"/api/folders/{row['artifact_id']}/documents/{row['doc_id']}/image"
+            uploads.append(item)
+        totals = Counter({(row['status'], row['reason']): row['count'] for row in outcomes})
+        for row in db.execute(
+            """SELECT status,COALESCE(rejection_reason, '') AS reason,COUNT(*) AS n""" + window
+            + " GROUP BY status,reason", bounds):
+            totals[(row['status'], row['reason'])] += row['n']
+    outcomes[:] = [dict(status=k[0], reason=k[1], count=n) for k, n in totals.items()]
+    uploads.sort(key=lambda item: item['created_at'], reverse=True)
+    del uploads[200:]
+
+
 def _summary(start, end):
     se = mysql_db.scan_events
     ac = mysql_db.artifact_catalog
@@ -329,6 +358,7 @@ def _summary(start, end):
         ).scalar() or 0)
         today_counters = _today_counters(conn)
 
+    _folder_uploads(start, end, uploads, upload_outcomes)
     pub_states = _publication_states()
     for item in uploads:
         ident = item.get('artifact_id')
@@ -378,7 +408,7 @@ def _summary(start, end):
         for item in questions[:30]
     ]
     return {
-        'public_base_url': config.UPLOAD_QR_BASE_URL,
+        'public_base_url': config.PUBLIC_BASE_URL,
         'date_range': {'from': start.date().isoformat(), 'to': (end - timedelta(days=1)).date().isoformat()},
         'today_counters': today_counters,
         'visitors_per_day': visitors,
@@ -702,7 +732,7 @@ def _match_artifact(question: str, catalog: list[dict]) -> dict | None:
     if not catalog:
         return None
     q = question.casefold()
-    id_hit = re.search(r'\b((?:CMA|WAM|UPL)-\d+)\b', question, re.I)
+    id_hit = re.search(r'\b((?:CMA|WAM|UPL|DOC|KN)-\d+)\b', question, re.I)
     if id_hit:
         target = id_hit.group(1).upper()
         for a in catalog:
@@ -1599,67 +1629,10 @@ def _format_sql_answer(kind: str, result_rows: list[dict], date_range: dict[str,
 
 
 async def _answer_content_question(artifact: dict, question: str) -> dict | None:
-    """Route non-statistical museum artifact questions through the existing offline retrieval/RAG path."""
     from . import main
-    from .rag.generate import stream_answer
-    from .store import scoped
-    from .rag.trace import PipelineTrace
-    from .rag.context import select_verified_context
-    from .rag.structured import referenced_structured_answer, structured_answer
-
-    ident = artifact['id']
-    record = main.state.get('records', {}).get(ident)
-    if not record:
-        return None
-    details = json.loads(record['details'])
-    if main.state['title_guard'].foreign(question,ident):return None
-    try:bound=scoped.bind(config.DATA/'museum.db',main.state,ident,main.state['versions'].get(ident,0))
-    except scoped.ScopeError:return None
-    exact_ref = referenced_structured_answer(question, ident, record['title'], details)
-    exact = exact_ref[0] if exact_ref else structured_answer(question, details)
-    if exact:
-        return {
-            'answer': exact,
-            'answer_source': 'museum_record',
-            'label': 'Museum record',
-            'artifact_id': ident,
-            'artifact_title': record['title'],
-            'query': None,
-            'parameters': [],
-            'date_range': None,
-            'rows': [],
-        }
-    models = main.state.get('models')
-    chunks = [{'page': 1, 'text': record['title'] + '. ' + ' '.join(f'{k}: {v}.' for k, v in details.items()), 'section': 'details'}] + list(main.state.get('chunks', {}).get(ident, []))
-    spans = main.state.get('spans', {})
-    trace=PipelineTrace(ident)
-    info={'intent':'unknown','variants':[]}
-    res=await asyncio.to_thread(scoped.retrieve,bound,question,models,info,[],chunks,trace)
-    if res['score']<config.T_LOW:return None
-    context,_,refs=select_verified_context(ident,question,res['ranked'],config.CONTEXT_BUDGET,trace,spans)
-    for hit in refs:bound.verify(hit)
-    if not context.strip():
-        return None
-    client = main.state.get('client')
-    if client and config.LLM_BASE_URL and config.LLM_MODEL and (not config.ROAMING_RAG or _is_local_llm()):
-        parts = []
-        async for token in stream_answer(client, question, context):
-            parts.append(token)
-        text_answer = ''.join(parts).strip()
-        if not text_answer or main.state['title_guard'].distinctive(text_answer,ident):
-            return None
-        return {
-            'answer': text_answer,
-            'answer_source': 'museum_record',
-            'label': 'Museum record',
-            'artifact_id': ident,
-            'artifact_title': record['title'],
-            'query': None,
-            'parameters': [],
-            'date_range': None,
-            'rows': [],
-        }
-    return None
+    result = await main.folder_answer(artifact['id'], question)
+    return dict(result, answer_source='museum_record', label='Museum record', artifact_id=artifact['id'],
+                artifact_title=artifact['title'], query=None, parameters=[], date_range=None, rows=[])
 
 
 @router.get('/ask/status')

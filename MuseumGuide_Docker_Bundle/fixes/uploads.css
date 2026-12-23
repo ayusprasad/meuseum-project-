@@ -1,0 +1,14 @@
+.du-file { display:flex; align-items:center; gap:12px; }
+.du-file img { width:75px; height:75px; object-fit:contain; }
+.desk .du-search { position: relative; display: block; width: min(100%, 235px); margin: 0; }
+.du-search svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.desk .du-search input[type=search] { width: 100%; margin: 0; padding: 7px 10px 7px 37px; min-height: 39px; }
+
+.du-pages { border-top: 1px solid var(--line); padding: 14px 22px; color: var(--muted); font-size: .86rem; }

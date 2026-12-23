@@ -1,0 +1,377 @@
+/* Keep the public collection out of the upload page's shared base class. */
+main :is(.access-page, .staff-page, .add-document-page:not(.collection-page)) {
+  --ink: #20251f;
+  --muted: #59605a;
+  --card: #fffefa;
+  --line: #dcded5;
+  --soft: #f2f3ed;
+  --accent: #154942;
+  --accent-hover: #0f3530;
+  --accent-contrast: #fffefa;
+  --accent-soft: #e6eee9;
+  --staff-rust: #974a33;
+  --staff-field: #b7c1b9;
+  --staff-radius: 8px;
+  --staff-shadow: 0 12px 36px #252b2210;
+  --font-display: "Museum Serif", Georgia, serif;
+  color: var(--ink);
+  font: 400 16px/1.55 var(--font-body);
+  accent-color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+[data-theme=dark] main :is(.access-page, .staff-page, .add-document-page:not(.collection-page)) {
+  --ink: #f7f5ef;
+  --muted: #becbc3;
+  --card: #1a302b;
+  --line: #3a534a;
+  --soft: #213d35;
+  --accent: #aad9c6;
+  --accent-hover: #c7e9dd;
+  --accent-contrast: #102e27;
+  --accent-soft: #26483e;
+  --staff-rust: #edb19a;
+  --staff-field: #668775;
+  --staff-shadow: 0 12px 36px #0b171448;
+}
+
+main :is(.access-page, .staff-page, .add-document-page:not(.collection-page)) :is(h1, h2) {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 470;
+  line-height: 1.12;
+  letter-spacing: -.032em;
+}
+main :is(.access-page, .staff-page, .add-document-page:not(.collection-page)) h1 {
+  margin: 12px 0;
+  font-size: clamp(2.3rem, 4.1vw, 3.4rem);
+}
+main :is(.access-page, .staff-page, .add-document-page:not(.collection-page)) :is(a, summary) {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--staff-field);
+}
+main :is(.access-page, .staff-page, .add-document-page:not(.collection-page)) a:hover {
+  text-decoration-color: currentColor;
+}
+main :is(.access-page, .staff-page, .add-document-page:not(.collection-page)) > a:first-child {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  margin: 0 0 .4rem;
+  font-size: .875rem;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: .01em;
+  text-decoration: none;
+}
+main :is(.access-page, .staff-page, .add-document-page:not(.collection-page)) :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--staff-rust);
+  outline-offset: 3px;
+}
+main :is(.access-page, .staff-page, .add-document-page:not(.collection-page)) [role=alert] {
+  margin-block: 1rem;
+  padding: 12px 16px;
+  border-left: 3px solid currentColor;
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+main :is(.access-page, .staff-page:not(.design-gallery), .add-document-page:not(.collection-page)) label {
+  color: var(--ink);
+  font: 650 .9rem/1.4 var(--font-body);
+}
+main :is(.access-page, .staff-page:not(.design-gallery), .add-document-page:not(.collection-page)) :is(input:not([type=file]):not([type=checkbox]), select, textarea) {
+  background: var(--card);
+  border: 1px solid var(--staff-field);
+  border-radius: 6px;
+  color: var(--ink);
+  padding: 12px 14px;
+  font: 400 1rem/1.4 var(--font-body);
+}
+main :is(.access-page, .staff-page:not(.design-gallery), .add-document-page:not(.collection-page)) :is(input, textarea)::placeholder {
+  color: var(--muted);
+  opacity: .85;
+}
+main :is(.access-page, .staff-page:not(.design-gallery), .add-document-page:not(.collection-page)) button {
+  min-height: 44px;
+  border-radius: 6px;
+  border-color: var(--line);
+  background: var(--card);
+  font: 630 .9rem/1.35 var(--font-body);
+  color: var(--accent);
+}
+main :is(.access-page, .staff-page:not(.design-gallery), .add-document-page:not(.collection-page)) button:hover:not(:disabled) {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--staff-field);
+}
+main :is(.access-page, .staff-page:not(.design-gallery), .add-document-page:not(.collection-page)) :is(form button[type=submit], .staff-action, button.document-submit) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+  border-radius: 6px;
+  font: 650 .95rem/1.35 var(--font-body);
+  text-decoration: none;
+  min-height: 48px;
+}
+main :is(.access-page, .staff-page:not(.design-gallery), .add-document-page:not(.collection-page)) :is(form button[type=submit], .staff-action, button.document-submit):hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--accent-contrast);
+}
+
+/* Account access and the visitor feedback form */
+main .access-page {
+  position: relative;
+  width: min(100% - 48px, 620px);
+  max-width: none;
+  margin: clamp(32px, 5vw, 78px) auto;
+  padding: clamp(32px, 4vw, 56px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: var(--staff-shadow);
+}
+main .access-page:not(.visitor-report-page):has(form) {
+  --inset: clamp(32px, 4vw, 62px);
+  --art: 47%;
+  width: min(100% - 64px, 1030px);
+  padding: 40px var(--inset);
+}
+@media screen and (min-width: 681px) {
+  main .access-page:not(.visitor-report-page):has(form) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) calc(var(--art) + var(--inset));
+  }
+  main .access-page:not(.visitor-report-page):has(form) > * { grid-column: 1; }
+  main .access-page:not(.visitor-report-page):has(form) > :is(a, button) { justify-self: start; }
+}
+/* A detail of the top screen from the local museum collection. */
+main .access-page:not(.visitor-report-page):has(form)::before {
+  content: "";
+  position: absolute;
+  inset: -1px -1px -1px auto;
+  width: var(--art);
+  border-radius: 0 12px 12px 0;
+  background: linear-gradient(180deg, transparent 65%, #0f211dae 90%, #10211ce6),
+    #21403a url("/assets/CMA-135180.webp") 55% 3% / auto 230% no-repeat;
+}
+main .access-page:not(.visitor-report-page):has(form)::after {
+  content: "Chrysanthemums by a Stream  ·  Detail";
+  position: absolute;
+  bottom: 30px;
+  right: 32px;
+  width: calc(var(--art) - 64px);
+  font: italic 420 1rem/1.4 var(--font-display);
+  color: #fffefa;
+}
+main .access-page > h1 { margin-top: 18px; }
+main .access-page > p { max-width: 55ch; color: var(--muted); }
+main .access-page > p + p { margin-top: 10px; }
+main .access-page form { gap: 8px; margin: 24px 0 8px; }
+main .access-page form > label:not(:first-child) { margin-top: 10px; }
+main .access-page form > button[type=submit] { margin-top: 14px; }
+main .access-page > button[type=button],
+main .access-page > button[type=button]:hover:not(:disabled) {
+  padding-inline: 0;
+  color: var(--accent);
+  background: transparent;
+  border-color: transparent;
+  text-decoration: underline;
+  text-decoration-color: var(--staff-field);
+  text-underline-offset: 4px;
+}
+main .access-page.visitor-report-page { width: min(100% - 48px, 700px); }
+main .access-page.visitor-report-page > form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; }
+main .access-page.visitor-report-page form > * { grid-column: 1 / -1; }
+main .access-page.visitor-report-page form :is([for=report-name], #report-name) { grid-column: 1; }
+main .access-page.visitor-report-page form :is([for=report-email], #report-email) { grid-column: 2; }
+main .access-page.visitor-report-page form :is([for=report-name], [for=report-email]) { grid-row: 5; }
+main .access-page.visitor-report-page form :is(#report-name, #report-email) { grid-row: 6; }
+main .visitor-report-page input[type=file]::file-selector-button {
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  padding: .7rem .9rem;
+  margin-right: 12px;
+  color: var(--accent);
+  background: var(--soft);
+  cursor: pointer;
+  font: inherit;
+}
+
+/* Staff design gallery */
+main .staff-page {
+  width: min(100%, 1376px);
+  max-width: none;
+  padding: clamp(28px, 4vw, 60px) clamp(20px, 4vw, 54px) 84px;
+}
+main .staff-page h2 { margin: 34px 0 16px; font-size: clamp(1.5rem, 2.2vw, 1.95rem); }
+main .staff-page h3 { color: var(--ink); font-size: 1.15rem; letter-spacing: -.015em; }
+main .staff-page .metric-grid { gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); }
+main .staff-page .metric-grid > div {
+  min-width: 0;
+  min-height: 110px;
+  gap: 12px;
+  padding: 18px;
+  border-radius: var(--staff-radius);
+  box-shadow: none;
+  flex-direction: column-reverse;
+}
+main .staff-page .metric-grid strong {
+  font: 500 clamp(1.8rem, 2.7vw, 2.4rem)/1.08 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+main .staff-page .metric-grid span { font-size: .82rem; color: var(--muted); font-weight: 570; }
+main .staff-page .metric-grid[aria-label] > div:first-child {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+main .staff-page .metric-grid[aria-label] > div:first-child :is(strong, span) { color: var(--accent-contrast); }
+main .staff-page .bar-chart {
+  max-height: 390px;
+  overflow-y: auto;
+  padding: 20px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--staff-radius);
+  font-variant-numeric: tabular-nums;
+}
+main .staff-page .bar-chart > div > div { background: var(--accent); height: 10px; border-radius: 2px; }
+
+/* Data, document actions and status */
+main .staff-page .table-wrap {
+  max-width: 100%;
+  overflow: auto;
+  border-radius: var(--staff-radius);
+  box-shadow: none;
+}
+main .staff-page table { font-size: .91rem; font-variant-numeric: tabular-nums; }
+main .staff-page table caption {
+  font-size: 1rem;
+  font-weight: 650;
+  color: var(--ink);
+  padding: 16px 18px;
+}
+main .staff-page table th, main .staff-page table td { padding: 14px 16px; overflow-wrap: break-word; }
+main .staff-page table td { max-width: 38ch; }
+main .staff-page table th { font-weight: 700; font-size: .78rem; letter-spacing: .025em; line-height: 1.45; }
+main .staff-page table tr:hover > td { background: var(--soft); }
+main .staff-page table td :is(button, select) { min-height: 40px; padding: 8px 12px; font-size: .86rem; }
+main .staff-page table td button[aria-label^="Soft delete"] { color: var(--danger); }
+main .staff-page .staff-status-pill { border: none; border-radius: 5px; font-size: .74rem; letter-spacing: .025em; }
+main .staff-page .staff-status-pill[data-tone=success] { background: var(--success-soft); }
+main .staff-page .staff-status-pill[data-tone=warning] { background: var(--warning-soft); }
+main .staff-page .staff-status-pill[data-tone=danger] { background: var(--danger-soft); }
+main .staff-page :is(.staff-form, .ask-form, .report-card, .answer-panel, .bar-chart, .dashboard-artifact-card) {
+  padding: clamp(18px, 2vw, 26px);
+  box-shadow: none;
+  border: 1px solid var(--line);
+  border-radius: var(--staff-radius);
+  background: var(--card);
+  min-width: 0;
+}
+main .staff-page :is(.staff-form, .ask-form, .report-card) > h3 { margin: 0 0 12px; }
+main .staff-page :is(.staff-form, .ask-form) { max-width: 740px; gap: 10px; }
+main .staff-page :is(.staff-form, .ask-form) > button { justify-self: start; margin-top: 8px; }
+main .staff-page .report-card > .staff-inline { margin-top: 18px; }
+main .staff-page .dashboard-artifact-card { background: var(--soft); }
+main .staff-page .dashboard-artifact-main img { border-radius: 4px; }
+main .staff-page .staff-note, main .staff-page .staff-empty { color: var(--muted); margin-block: 16px; }
+main .staff-page.design-gallery .design-grid { gap: 20px; margin-top: 24px; }
+main .staff-page.design-gallery .ui-card { box-shadow: none; border-radius: var(--staff-radius); padding: 24px; }
+main .staff-page.design-gallery .ui-card h2 { margin: 0 0 12px; font-size: 1.5rem; }
+
+/* Upload */
+main .add-document-page:not(.collection-page) { width: min(100% - 48px, 850px); }
+main .add-document-page:not(.collection-page) .staff-page-heading { margin-top: 22px; }
+main .add-document-page:not(.collection-page) .eyebrow { color: var(--staff-rust); }
+main .add-document-page:not(.collection-page) .staff-page-heading p { color: var(--muted); }
+main .add-document-page:not(.collection-page) .document-drop {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: clamp(30px, 5vw, 56px) 18px;
+  border: 1px dashed var(--staff-field);
+  border-radius: var(--staff-radius);
+  box-shadow: none;
+}
+main .add-document-page:not(.collection-page) .document-drop.dragging {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+main .add-document-page:not(.collection-page) .document-drop > label {
+  margin-bottom: 4px;
+  padding: 12px 20px;
+  border-radius: 6px;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+main .add-document-page:not(.collection-page) .document-drop > label:hover { background: var(--accent-hover); }
+main .add-document-page:not(.collection-page) .document-drop:focus-within > label {
+  outline: 2px solid var(--staff-rust);
+  outline-offset: 4px;
+}
+main .add-document-page:not(.collection-page) .document-drop input[type=file] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+main .add-document-page:not(.collection-page) #upload-question { min-height: 116px; border-radius: 6px; resize: vertical; }
+main .add-document-page:not(.collection-page) .document-submit { margin-top: 16px; }
+main .add-document-page:not(.collection-page) :is(.document-results article, .upload-answer) {
+  padding: 20px;
+  border-radius: var(--staff-radius);
+  box-shadow: none;
+}
+
+@media (max-width: 850px) {
+  main .access-page:not(.visitor-report-page):has(form) {
+    --art: 38%;
+    --inset: 32px;
+    width: min(100% - 40px, 750px);
+  }
+}
+@media (max-width: 680px) {
+  main .access-page, main .access-page.visitor-report-page, main .access-page:not(.visitor-report-page):has(form) {
+    width: min(100% - 32px, 510px);
+    margin-block: 20px 42px;
+    padding: 24px 20px;
+  }
+  main .access-page:not(.visitor-report-page):has(form) { padding-top: 144px; }
+  main .access-page:not(.visitor-report-page):has(form)::before {
+    inset: -1px -1px auto;
+    width: auto;
+    height: 124px;
+    background-image: url("/assets/CMA-135180.webp");
+    background-position: 55% 17%;
+    background-size: 106% auto;
+    border-radius: 12px 12px 0 0;
+  }
+  main .access-page:not(.visitor-report-page):has(form)::after { content: none; }
+  main .access-page.visitor-report-page > form { display: flex; flex-direction: column; }
+  main .staff-page { padding: 24px 16px 56px; }
+  main .staff-page .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  main .staff-page .metric-grid > div { padding: 14px; }
+  main .staff-page .metric-grid[aria-label] > div:first-child,
+  main .staff-page .metric-grid:not([aria-label]) > div:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    min-height: 76px;
+    align-items: center;
+    flex-direction: row-reverse;
+  }
+  main .staff-page .metric-grid strong { font-size: 1.7rem; }
+  main .staff-page .bar-chart { padding: 14px; }
+  main .staff-page .table-wrap { margin-top: 12px; }
+  main .staff-page table :is(td, th) { padding: 10px 12px; }
+  main .add-document-page:not(.collection-page) { width: calc(100% - 32px); }
+}
+@media print {
+  main .access-page:not(.visitor-report-page):has(form) { width: auto; padding: 0; }
+  main .access-page:not(.visitor-report-page):has(form)::before,
+  main .access-page:not(.visitor-report-page):has(form)::after { content: none; }
+  main .staff-page :is(.table-wrap, .bar-chart) { max-height: none; overflow: visible; }
+}

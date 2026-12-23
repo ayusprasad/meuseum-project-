@@ -1,0 +1,4 @@
+# Optional CPU OCR environment. Keep its ML dependencies separate from the server.
+paddlepaddle==3.3.1
+paddleocr==3.8.0
+Pillow==13.0.0

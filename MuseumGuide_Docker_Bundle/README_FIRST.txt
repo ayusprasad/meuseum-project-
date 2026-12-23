@@ -1,10 +1,10 @@
-1. Install Docker Desktop for Linux containers and allocate at least 6 GB of memory.
-2. Keep this entire bundle, including knowledge and images.tar. Leave your original dataset untouched.
-3. Run INSTALL_AND_RUN.bat. The verified images.tar includes the ready-to-run app and offline models.
-4. On first setup the manager password is stored privately in /state/manager-password.txt.
-5. Add a QR-bearing PDF in its own knowledge subfolder. Check Knowledge on the manager page.
-6. Stop with STOP.bat before using BACKUP.bat. Protect the private archives.
-7. RESTORE.bat is for a prepared empty installation with the knowledge image, unused volume names and a missing knowledge folder. It never overwrites existing data.
+Museum Guide • folder edition
 
-8. Keep knowledge files available locally. In OneDrive use Always keep on this device or move the bundle outside OneDrive.
-9. For microphone and camera access use http://127.0.0.1:8000 on the host, or trusted HTTPS on another device. Use Test voice beside the chat input.
+1. Use Docker Desktop with Linux containers on amd64 and at least 6 GB of memory.
+2. Keep images.tar and knowledge available locally. In OneDrive select Always keep on this device. The installer loads the base image, builds the folder app and downloads any missing dependencies and models.
+3. For an existing installation, stop the original services and take a private BACKUP before the first start. Preserve .env.docker separately. See ../README_WORKSPACE.md for ordered upgrade commands. Do not reset the volumes.
+4. For a new installation run INSTALL_AND_RUN.bat. Initial manager credentials are private in /state/manager-password.txt. Set PUBLIC_BASE_URL to the address visitors can reach before printing labels.
+5. In Folders, create or open an artifact folder. Upload PDFs through Add document. A manager approves each PDF. Wait for Indexed, then download the folder QR. Print replacements for all former PDF labels.
+6. Live content is in app_state under /state/storage/folders/<slug>/{documents,qr,images}. Keep the knowledge directory read-only as the original migration source. Do not drop PDFs there for ingestion.
+7. Run STOP.bat before BACKUP.bat. Keep app_state, MySQL, pgvector, the knowledge source and the environment credentials together. RESTORE.bat requires an empty installation with unused volume names, the installed app image and a missing knowledge folder.
+8. For browser microphone or camera access use the loopback address on the host or trusted HTTPS on another device. See ../docs/MOBILE_AND_QR.md for Android setup.

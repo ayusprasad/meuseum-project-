@@ -1,0 +1,33 @@
+# Rebuild the native runtime for Linux arm64. Versions match docs/python-source.txt.
+FROM python:3.12.9-slim-bookworm AS system
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+RUN set -eu; sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources; \
+    apt-get -o Acquire::Retries=4 update; \
+    apt-get -o Acquire::Retries=4 install -y --no-install-recommends libgomp1 libgl1 libglib2.0-0 ca-certificates curl; \
+    rm -rf /var/lib/apt/lists/* /var/cache/apt/* /var/log/*; \
+    useradd -u 10001 -m museum; mkdir -p /state/models /knowledge /scan-status /run/keys; chown -R 10001:10001 /state /knowledge
+FROM system AS installed
+RUN --mount=type=bind,from=wheels,target=/wheels \
+    set -eu; python -m pip install --no-cache-dir --disable-pip-version-check --no-compile --no-deps --no-index /wheels/*.whl; \
+    cd /usr/local/lib/python3.12/site-packages; \
+    rm -rf faster_whisper/assets/silero_vad_v6.onnx onnxruntime/datasets torch/bin/test*; \
+    ln -s /state/models/silero_vad_v6.onnx faster_whisper/assets/silero_vad_v6.onnx; \
+    find . -type d \( -name __pycache__ -o -name tests \) -prune -exec rm -rf '{}' +; \
+    python -m pip check
+FROM system AS app
+COPY --from=installed /usr/local /usr/local
+# spaCy checks distribution metadata before loading the volume-supplied English package.
+COPY --from=spacymeta / /usr/local/lib/python3.12/site-packages/en_core_web_sm-3.8.0.dist-info/
+ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HOME=/state/models MUSEUM_DATA_DIR=/state DOCKER_CONTAINER=true \
+    STORAGE_DIR=/state/storage KNOWLEDGE_DIR=/knowledge KNOWLEDGE_TESSDATA=/state/models/ocr PYTHONPATH=/app:/state/models/python:/visitor \
+    MUSEUM_BUILD_COMMIT=3daaee325edb590f93a0fd216ae2e2c6e0796f29 MUSEUM_BUILD_DATE=2026-12-14T05:08:37.1469593Z
+WORKDIR /app
+COPY live/ /app/
+COPY visitor/ /visitor/
+COPY seed/ /seed/
+COPY glue/ /glue/
+COPY arm-warmup.py /glue/arm-warmup.py
+RUN python /glue/connectivity.py && python /glue/arm-warmup.py
+USER 10001:10001
+ENTRYPOINT ["python","/glue/start.py"]
+CMD ["backend"]

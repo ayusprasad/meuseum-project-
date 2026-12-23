@@ -1,0 +1,12 @@
+**
+!github-source/app/mobile/package.json
+!github-source/app/mobile/pnpm-lock.yaml
+!github-source/app/mobile/pnpm-workspace.yaml
+!github-source/app/mobile/patches/*.patch
+!github-source/app/mobile/app.config.js
+!github-source/app/mobile/tsconfig.json
+!github-source/app/mobile/*.ts
+!github-source/app/mobile/*.tsx
+!github-source/app/mobile/scripts/prepare-web-data.mjs
+!github-source/streamlit_data/exhibits.json
+!github-source/integration/bridge.py

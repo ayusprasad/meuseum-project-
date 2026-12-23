@@ -151,17 +151,22 @@ def _policy(path, method):
         return 'MANAGER'
     if path.startswith('/api/manager/') or path in ('/api/metrics',) or path.startswith('/api/trace/'):
         return 'MANAGER'
-    if path.startswith('/api/curator/') or path in ('/api/upload', '/api/upload-events', '/api/upload-and-ask'):
+    if path == '/api/folders' or path.startswith('/api/folders/'):
+        if method == 'GET' and re.fullmatch(r'/api/folders/[^/]+/(?:qr|documents/[^/]+/(?:source|image))', path):
+            return 'AUDIENCE'
+        if method in ('DELETE','PATCH') or path.endswith(('/approve','/reject','/reindex','/regenerate')):
+            return 'MANAGER'
+        return 'CURATOR'
+    if path.startswith('/api/curator/'):
         return 'CURATOR'
     if path.startswith('/api/reports'):
         return 'AUDIENCE' if method == 'POST' else 'MANAGER'
     if path == '/api/health/deep':
         return 'MANAGER'
     if path in ('/api/health', '/api/voice/config', '/api/stt', '/api/feedback',
-                '/api/match', '/api/scan', '/api/diagnostics', '/api/artifacts', '/api/decode-qr', '/api/chat'):
+                '/api/qr/resolve', '/api/match', '/api/scan', '/api/diagnostics', '/api/artifacts', '/api/decode-qr', '/api/chat'):
         return 'AUDIENCE'
-    if re.fullmatch(r'/api/artifacts/[^/]+(?:/warm)?', path) or (
-            method == 'GET' and re.fullmatch(r'/api/artifacts/[^/]+/(?:source|pdf)', path)):
+    if re.fullmatch(r'/api/artifacts/[^/]+(?:/warm)?', path):
         return 'AUDIENCE'
     return None
 

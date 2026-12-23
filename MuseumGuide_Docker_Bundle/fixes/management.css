@@ -1,0 +1,67 @@
+.desk .dm-dialog {
+  width: min(31rem,calc(100vw - 2rem));
+  max-height: 90dvh;
+  margin: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(18px,4vw,28px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 22px 90px #0c241d35;
+  overflow-wrap: anywhere;
+}
+.desk .dm-dialog::backdrop { background: #0b201e80; }
+.desk .dm-dialog fieldset { margin: 0; border: 0; padding: 0; min-width: 0; }
+.desk .dm-dialog label { display: grid; gap: 6px; }
+.desk .dm-dialog .dm-reply { display: flex; align-items: center; gap: 9px; }
+.desk .dm-reply input[type=checkbox] { width: 18px; min-height: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+.desk .dm-pair { display: flex; flex-wrap: wrap; gap: 12px; }
+.desk .dm-pair > * { flex: 1 1 9rem; }
+.desk .dm-footer { justify-content: flex-end; }
+.desk .dm-note, .desk .dm-code, .desk .dm-answer pre {
+  background: var(--soft); padding: 14px; border-radius: 8px;
+  white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%;
+}
+.desk .dm-code { font-size: 1.3rem; text-align: center; user-select: all; }
+.desk .dm-note { display:grid; gap: 7px; }
+.desk .dm-inbox > article { border-top: 1px solid var(--line); padding-block: 18px; }
+.desk .dm-inbox > article:last-child { padding-bottom: 0; }
+.desk .dm-inbox > article > div { flex: 1 1 17rem; min-width: 0; }
+.desk .dm-inbox strong, .desk .dm-answer .ds-tag, .desk .dm-records th { text-transform: capitalize; }
+.desk .dm-inbox p { margin-block: 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.desk .dm-fit:is(input, select) { width: auto; max-width: 100%; min-width: 0; }
+.desk .dm-records { max-height: 28rem; }
+.desk .dm-accounts .ds-tag { white-space: nowrap; }
+@media(max-width:760px) {
+  .desk .dm-records { max-height:none; }
+  .desk .dm-records :is(table,tbody) { display:block; min-width:0; }
+  .desk .dm-records thead { position:absolute; height:1px; width:1px; overflow:hidden; clip-path:inset(50%); }
+  .desk .dm-records tr { display:grid; border-top:1px solid var(--line); padding:15px 0; gap:8px; }
+  .desk .dm-records td { display:block; border:0; padding:0; }
+  .desk .dm-records td[data-label]::before { content:attr(data-label); display:inline-block; margin-right:8px; color:var(--muted); font-size:13px; }
+  .desk .dm-accounts tr { grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+  .desk .dm-accounts td:nth-child(3) { grid-column:2; grid-row:2; text-align:right; }
+  .desk .dm-accounts td:nth-child(4) { grid-column:1/-1; font-size:13px; }
+  .desk .dm-accounts td:last-child { grid-column:2; grid-row:1; }
+}
+.desk .dm-records th { position: sticky; top: 0; background: var(--soft); }
+.desk .dm-question { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; }
+.desk .dm-question input { min-width: 0; }
+.desk .dm-question button { padding-inline: 22px; }
+.desk .dm-examples .ds-button { font-weight: 500; text-align: left; font-size: .85rem; white-space: normal; }
+.desk .dm-answer { overflow-wrap: anywhere; }
+.desk .dm-answer h2 { white-space: pre-line; }
+.desk .dm-long-answer { white-space: pre-line; font-size: 1.05rem; line-height: 1.65; max-width: 74ch; }
+.desk .dm-answer summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.desk .dm-artifact { display:flex; gap: 16px; padding-top: 18px; border-top: 1px solid var(--line); }
+.desk .dm-artifact img { width: clamp(56px,13vw,110px); height: auto; max-height: 145px; object-fit: contain; align-self: start; background: var(--soft); border-radius: 6px; }
+.desk .dm-artifact p, .desk .dm-artifact h3 { margin-block: 5px; }
+.desk .dm-artifact a, .desk .dm-note a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width:540px) {
+  .desk .dm-fit:is(input, select) { width: 100%; }
+  .desk .dm-question { grid-template-columns: minmax(0,1fr); }
+  .desk .dm-examples .ds-button { justify-content: flex-start; width: 100%; }
+  .desk .dm-artifact { flex-wrap: wrap; }
+}

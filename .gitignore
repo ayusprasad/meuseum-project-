@@ -10,15 +10,27 @@
 !/MuseumGuide_Docker_Bundle/SHA256SUMS.txt
 !/MuseumGuide_Docker_Bundle/fixes/
 **/.env*
+!/MuseumGuide_Docker_Bundle/.env.docker.example
 **/node_modules/
 **/__pycache__/
 **/assets/*-096023f818.js
 **/assets/*-c1e5d8b7c9.js
+!/Start Museum Guide.bat
+!/Stop Museum Guide.bat
+!/start_museum_guide.sh
+!/MuseumShare/
+/MuseumShare/*
+!/MuseumShare/Phone/
+MuseumShare/Phone/*.idsig
+MuseumShare/Phone/*.p12
+MuseumShare/Phone/*.keystore
+MuseumShare/Phone/password.txt
 !/scripts/
 !/MuseumGuide_Docker_Bundle/backend/
 !/MuseumGuide_Docker_Bundle/docker/
 /MuseumGuide_Docker_Bundle/docker/*
 !/MuseumGuide_Docker_Bundle/docker/knowledge*
+!/MuseumGuide_Docker_Bundle/docker/ollama.Dockerfile
 !/MuseumGuide_Docker_Bundle/scripts/
 !/MuseumGuide_Docker_Bundle/.dockerignore
 !/README_WORKSPACE.md
@@ -28,3 +40,39 @@
 
 MuseumGuide_Docker_Bundle/scan-status/
 !/MuseumGuide_Docker_Bundle/docker/isolation-image.txt
+!/MuseumGuide_Docker_Bundle/docker/postgres-init.sh
+# Keep the portable recipes and test tooling. Never track generated museum data or secrets.
+!/packaging/
+/packaging/*
+!/packaging/*.py
+!/packaging/*.ps1
+!/packaging/*.cmd
+!/packaging/*.sh
+!/packaging/*.md
+!/packaging/docker-compose.yml
+!/packaging/.env.example
+!/packaging/docs/
+!/packaging/context/
+/packaging/context/*
+!/packaging/context/.dockerignore
+!/packaging/context/Caddyfile
+!/packaging/context/Dockerfile*
+!/packaging/context/glue/
+!/packaging/arm-wheel-index.json
+!/packaging/test-arm.yml
+!/packaging/context/arm-warmup.py
+
+# LAN deployment. Runtime credentials remain untracked.
+!/docker-compose.yml
+!/.dockerignore
+!/Dockerfile.visitor
+!/Dockerfile.visitor.dockerignore
+!/.env.example
+!/start-museum.bat
+!/stop-museum.bat
+!/MuseumGuide_Docker_Bundle/retrieval-rs/
+/MuseumGuide_Docker_Bundle/retrieval-rs/target/
+!/MuseumGuide_Docker_Bundle/docker/ollama-start.sh
+!/MuseumGuide_Docker_Bundle/docker/health.py
+!/MuseumGuide_Docker_Bundle/docker/install-paddle.sh
+!/MuseumGuide_Docker_Bundle/docker/paddle*.requirements

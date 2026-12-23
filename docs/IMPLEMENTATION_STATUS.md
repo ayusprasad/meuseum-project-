@@ -1,0 +1,47 @@
+# Multilingual document RAG implementation status
+
+This report separates implemented code from acceptance evidence. The ingestion, multilingual retrieval, graph and deployment changes are in the source bundle and Docker-share overlay. The work is **not fully accepted yet** because several required components and real-book measurements are still missing.
+
+## Implemented
+
+- A polling watcher reads collection subfolders from `DOCS_DIR`, waits for stable file metadata, hashes content, skips unchanged sources and queues changed ones. Missing or unreadable mounts do not trigger mass deletion. Numbered page photos can be grouped into one ordered document.
+- PDF, JPG/PNG, DOCX, PPTX, XLSX, CSV, TXT and Markdown extraction streams page-sized records. The PDF path detects likely scanned pages and falls back to local Tesseract with English, Hindi, Marathi, Bengali and Spanish language data. ZIP limits and macro checks protect Office parsing.
+- SQLite records watched sources, document status, progress, retries, cancellation and graph status. PostgreSQL commits each page and its checkpoint together; a retry resumes after the last committed page and skips its OCR. Status/retry/cancel APIs and curator views are wired into the app.
+- PostgreSQL pgvector keeps a versioned 1024-dimensional multilingual index with collection, document, page, section, language and parent metadata. Committed pages become searchable while a document is processing; cancellation hides them immediately. Retrieval combines dense search with PostgreSQL `simple` text search and stays inside the approved document set for the requested folder.
+- BGE-M3 is the default Ollama embedder. A script compares it with Qwen3-Embedding against curator-labeled corpus/query JSONL. Follow-up rewriting, language selection, grounded citations and response-language checks are implemented in the Python path.
+- A background graph worker stores source-quoted entities and relations in PostgreSQL and returns graph matches as source chunks. PostgreSQL is reused as the graph store; no Neo4j service was added.
+- Query-time retrieval now runs through a Rust/Axum service with Tokio and a PostgreSQL connection pool. It performs scoped dense plus `simple` full-text reciprocal-rank search, checks collection/document/hash/model/dimension constraints, and supports a bearer token. The Python client fails closed when the configured service is unavailable.
+- `scripts/benchmark_rust_retrieval.py` measures the Python and Rust retrieval paths with the same approved hashes and query vector, reports round-trip p50/p95, and checks top-k overlap. Embedding latency is reported separately when Ollama supplies the vector.
+- Repeated chat embeddings are cached for five minutes (up to 512 query vectors); candidate retrieval is cached for 45 seconds (up to 256 keys) with collection, model, query vector and approved document hashes in the key. A changed document hash or an empty collection invalidates that collection's candidate cache; graph lookup still runs per question.
+- The Docker-share overlay and Compose files include watched-folder mounts, health checks, model initialization, Qwen 3.5 9B defaults, configurable Gemma 4, BGE-M3 and Qwen embedding setup. The application boundary check passes in both the source image and the packaged overlay.
+
+## Still incomplete
+
+- **Worker restart acceptance:** page checkpoints and parser skipping are implemented and covered by a PostgreSQL resume test. A real container kill during OCR followed by a full worker restart has not yet been exercised.
+- **Scanned-page quality:** OCR uses Tesseract only. PaddleOCR/PaddleOCR-VL, rotation and deskew, perspective/page-curve correction, shadow cleanup, two-page splitting, blur checks, OCR confidence and a recapture report are not implemented.
+- **Multilingual reranking:** the default is now a locally packaged, SHA-256-pinned mMARCO multilingual MiniLM cross-encoder. Retrieval sends cross-language question/passage pairs through the model and reserves up to four of 20 reranking slots for source-linked graph evidence. A synthetic smoke test ranked one relevant and one distractor passage correctly in English, Hindi, Marathi, Bengali and Spanish. This is not a curator-labeled evaluation of the Shivaji books.
+- **Real-corpus benchmark:** a 50-request comparison over a synthetic 5,000-chunk pgvector table measured Python at p50 **83.5 ms** / p95 **115.8 ms** and Rust at p50 **65.3 ms** / p95 **81.0 ms**, with **100% top-32 overlap**. The fixed test vector excluded model inference. These are useful regression numbers, but they do not establish retrieval quality or latency on a large real collection.
+- **Priority and concurrency:** chat priority relative to OCR and graph jobs and cache behavior under concurrent ingestion have not been load-tested. The caches have unit coverage but no production-like concurrency measurements. On the packaged CPU image, a warmed synthetic 20-candidate, roughly 300-token reranker run measured 580.2 ms p50 / 600.5 ms p95. It excludes query embedding, database search and answer generation.
+- **Real-data acceptance:** no curator-provided Shivaji books, labeled multilingual questions, or 600+ page scanned book were available in the workspace. There is no measured OCR error rate, recall@k/MRR on the collection, citation correctness, refusal accuracy, answer-language accuracy, ingestion time, p50/p95 retrieval latency, or first-token latency. The embedding comparison script is ready, but its scores are not available until reviewed corpus/query labels are supplied.
+- **Full Compose startup:** Compose configuration validates, and the packaged backend, Rust retrieval and Ollama runtime images build. The updated stack has not been started end to end. Existing Ollama was using about 5.1 GiB in a 15.47 GiB Docker VM alongside the existing app/database workloads, so I left all running services and their volumes untouched.
+
+## Verification performed
+
+- Python source syntax check passed with the workspace virtual environment.
+- `museum-guide-folders:multilingual-check` built successfully and passed the store-boundary check.
+- The isolated Python unit suite passed: **71 tests, 5 skipped** (database-only cases). The 8-test multilingual pipeline suite also passed after the final app rebuild.
+- The folder RAG suite against a disposable PostgreSQL/pgvector container passed: **12 tests**, including page-checkpoint resume. The temporary container was stopped and removed; it had no persistent volume.
+- The Rust Docker build passed all **3 Rust unit tests** and built the release binary. A live call against a disposable pgvector database returned the expected document/page, and a request without the bearer token returned **401**. Both temporary containers were stopped and removed.
+- The Rust/Python benchmark ran **50 measured requests per path** after five warmups on **5,000 synthetic chunks**. It exposed and then verified a fix for rank/tokenization drift: the final top-32 overlap was **1.0**.
+- The offline multilingual cross-encoder loaded from the packaged model cache with network disabled. Its synthetic relevance pairs ranked correctly in English, Hindi, Marathi, Bengali and Spanish. The initial 10-pair inference took 320.5 ms, including CPU model overhead. A warmed 20-candidate batch of roughly 300-token passages measured p50 580.2 ms and p95 600.5 ms. This synthetic model test is not a full retrieval benchmark.
+- The updated Docker app image loaded the offline model archive into a fresh disposable volume and verified all **86** pinned model and support files. No existing containers or volumes were started or modified.
+- The native Android debug APK rebuilt and passed `apksigner verify`. The JVM scanner check passed token validation, folder resolution, origin restrictions and revocation checks.
+- `museum-share-app:2` was rebuilt after updating its pinned multilingual model manifest; `museum-share-retrieval:1` and `museum-share-ollama:2` remain built from the updated Docker-share sources. The application store-boundary check passed.
+- Ruff passed on the changed Python files. PowerShell parser checks passed for the overlay, image build and archive scripts.
+- `docker compose config -q` passed for the Docker-share bundle and the source bundle. The source-bundle check used temporary validation-only environment values; no secrets were written to disk.
+- The refreshed AMD64 `museum-guide.tar` contains all 10 required Compose image tags, including the latest `museum-share-app:2`, the retrieval service and both build bases. The archive was checked before replacement and the prior archive is preserved under `docker share/backups`. `SHA256SUMS.txt` covers 64 release files. The ARM64 archive was not regenerated in this pass.
+- No production containers were restarted and no existing named volumes were changed.
+
+## Acceptance still needed
+
+Run the scanned-book and multi-language tests on the two books intended for the Shivaji collection. Use curator-reviewed passage labels and questions to report retrieval and citation metrics, then test a real worker interruption/resume and file add/change/delete/corrupt cases. Add and evaluate PaddleOCR preprocessing, benchmark Rust against Python with model inference included, and build and start the new Compose project on a machine with enough free RAM for the configured local models before calling the full brief complete.

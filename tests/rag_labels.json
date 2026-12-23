@@ -1,0 +1,23 @@
+{
+  "labels": "Machine-generated synthetic English page text and answer keys. No human reference.",
+  "collection": "Field station RAG acceptance",
+  "pages": [
+    "The Marula lens is made of violet glass.\nThe lens is kept in the coastal gallery.",
+    "Nira Patel designed the Marula lens in 1892.\nNira Patel studied at the Harbor School.",
+    "The Harbor School is located in Lumen Bay.\nThe school opened in 1861."
+  ],
+  "questions": [
+    ["en", "What material is the Marula lens made of?", [1], "violet glass"],
+    ["hi", "मारुला लेंस किस चीज़ से बना है?", [1], "काँच|कांच|शीश"],
+    ["mr", "मारुला लेन्स कशाची बनलेली आहे?", [1], "काच"],
+    ["bn", "মারুলা লেন্স কী দিয়ে তৈরি?", [1], "কাচ|কাঁচ"],
+    ["es", "¿De qué material está hecha la lente Marula?", [1], "vidrio|cristal"],
+    ["hi-Latn", "Marula lens kis cheez se bana hai?", [1], "ka+n?ch|kanch|sheesha|shisha"],
+    ["mr-Latn", "Marula lens kashachi banleli aahe?", [1], "ka+ch"],
+    ["en", "Who designed the Marula lens?", [2], "Nira Patel"],
+    ["en", "When did she design it?", [2], "1892", "Who designed the Marula lens?"],
+    ["en", "Where is the school attended by the designer of the Marula lens located?", [2,3], "Lumen Bay"],
+    ["en", "What is the exact weight of the Marula lens in kilograms?", [], ""],
+    ["es", "¿Cuánto cuesta la lente Marula?", [], ""]
+  ]
+}

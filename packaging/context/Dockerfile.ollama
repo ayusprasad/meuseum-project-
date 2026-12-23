@@ -1,0 +1,7 @@
+FROM ollama/ollama:0.40.22 AS upstream
+RUN rm -rf /usr/lib/ollama/cuda_* /usr/lib/ollama/mlx_cuda_* /usr/lib/ollama/include /usr/lib/ollama/vulkan /var/lib/apt/lists/* /var/cache/apt/* /var/log/*
+FROM scratch
+COPY --from=upstream / /
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin OLLAMA_HOST=0.0.0.0:11434 OLLAMA_MODELS=/models OLLAMA_KEEP_ALIVE=30m OLLAMA_NUM_PARALLEL=1
+ENTRYPOINT ["/usr/bin/ollama"]
+CMD ["serve"]

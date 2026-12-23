@@ -22,9 +22,17 @@ foreach ($line in Get-Content SHA256SUMS.txt) {
 }
 if (-not (Test-Path .env.docker)) {
   $lines = Get-Content .env.docker.example | Where-Object { $_ -notmatch '^\s*#' }
-  $lines = $lines | ForEach-Object { if ($_ -match '^HOST_PORT=') { "HOST_PORT=$HostPort" } elseif ($_ -match '^(MYSQL_ROOT_PASSWORD|MYSQL_PASSWORD|MYSQL_READONLY_PASSWORD|MYSQL_SESSION_SALT)=') { ($_.Split('=')[0] + '=' + (New-HexSecret)) } else { $_ } }
+  $lines = $lines | ForEach-Object { if ($_ -match '^HOST_PORT=') { "HOST_PORT=$HostPort" } elseif ($_ -match '^(MYSQL_ROOT_PASSWORD|MYSQL_PASSWORD|MYSQL_READONLY_PASSWORD|MYSQL_SESSION_SALT|VECTOR_DB_PASSWORD|VECTOR_DB_ADMIN_PASSWORD)=') { ($_.Split('=')[0] + '=' + (New-HexSecret)) } else { $_ } }
   [System.IO.File]::WriteAllLines((Join-Path $bundle '.env.docker'), [string[]]$lines)
 }
+if (-not (Get-Content .env.docker | Where-Object { $_ -match '^VECTOR_DB_PASSWORD=' })) {
+  Add-Content -LiteralPath .env.docker -Value ('VECTOR_DB_PASSWORD=' + (New-HexSecret))
+}
+if (-not (Get-Content .env.docker | Where-Object { $_ -match '^VECTOR_DB_ADMIN_PASSWORD=' })) {
+  Add-Content -LiteralPath .env.docker -Value ('VECTOR_DB_ADMIN_PASSWORD=' + (New-HexSecret))
+}
+$runtimeEnv = Get-Content .env.docker | Where-Object { $_ -notmatch '^VECTOR_DB_ADMIN_PASSWORD=' }
+[System.IO.File]::WriteAllLines((Join-Path $bundle '.env.docker.app'), [string[]]$runtimeEnv)
 $expected=(Get-Content -LiteralPath docker/isolation-image.txt -Raw).Trim()
 $present=& $dockerExe image ls --no-trunc --format '{{.ID}}' museum-guide-knowledge:local
 $installed=@(& $dockerExe image ls --format '{{.Repository}}:{{.Tag}}')
@@ -40,7 +48,25 @@ if (-not (Test-Path -LiteralPath $env:KNOWLEDGE_DIR -PathType Container)) {
 }
 & ./scripts/scan_placeholders.ps1 -KnowledgeRoot $env:KNOWLEDGE_DIR
 if ((& $dockerExe image inspect --format '{{.Id}}' museum-guide-knowledge:local) -ne $expected) {throw 'Wrong Museum image in archive.'}
-& $dockerExe compose --env-file .env.docker -p $ProjectName up -d --no-build --pull never
+& $dockerExe compose --env-file .env.docker -p $ProjectName pull postgres
+if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL/pgvector image download failed.' }
+& $dockerExe image inspect ollama/ollama:0.40.22 *> $null
+if ($LASTEXITCODE -ne 0) {
+  & $dockerExe pull ollama/ollama:0.40.22
+  if ($LASTEXITCODE -ne 0) { throw 'Ollama runtime download failed.' }
+}
+& $dockerExe compose --env-file .env.docker -p $ProjectName build ollama
+if ($LASTEXITCODE -ne 0) { throw 'Ollama image build failed.' }
+& $dockerExe compose --env-file .env.docker -p $ProjectName up -d --no-deps ollama
+if ($LASTEXITCODE -ne 0) { throw 'Ollama did not start.' }
+& $dockerExe compose --env-file .env.docker -p $ProjectName exec -T ollama ollama show gemma4:e2b-it-q4_K_M *> $null
+if ($LASTEXITCODE -ne 0) {
+  & $dockerExe compose --env-file .env.docker -p $ProjectName exec -T ollama ollama pull gemma4:e2b-it-q4_K_M
+  if ($LASTEXITCODE -ne 0) { throw 'Gemma 4 E2B model download failed.' }
+}
+& $dockerExe compose --env-file .env.docker -p $ProjectName build app
+if ($LASTEXITCODE -ne 0) { throw 'Museum Guide image build failed.' }
+& $dockerExe compose --env-file .env.docker -p $ProjectName up -d --no-build
 if ($LASTEXITCODE -ne 0) { throw 'The stack did not start. Check docker compose logs.' }
 $ready = $false
 for ($i=0; $i -lt 120; $i++) {
@@ -61,6 +87,6 @@ if ($LASTEXITCODE -eq 0) {
 }
 $portLine = Get-Content .env.docker | Where-Object { $_ -match '^HOST_PORT=' } | Select-Object -First 1
 $url = 'http://localhost:' + ($portLine -split '=')[1] + '/'
-& $dockerExe compose --env-file .env.docker -p $ProjectName exec -T app python -c "import json,pathlib; f=pathlib.Path('/state/logs/knowledge.json'); d=json.loads(f.read_text()) if f.exists() else {}; print('Knowledge',d.get('status','warming'),len(d.get('documents',[])),'folders',d.get('errors',0),'errors')"
+& $dockerExe compose --env-file .env.docker -p $ProjectName exec -T app python -c "from backend.app.knowledge.engine import report; d=report(); print('Knowledge',d['status'],d['indexed'],'indexed',d['queued'],'queued',d['errors'],'errors')"
 Start-Process $url
 Write-Host "Museum Guide: $url"

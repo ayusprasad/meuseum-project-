@@ -1,0 +1,50 @@
+Museum Guide 3.0
+The native Java shell uses Android API 26+ and ZXing core 3.5.3 (Apache 2.0,
+see ZXing-LICENSE.txt). It opens the current dashboard in a WebView. It
+requires a running guide. Enter the phone URL printed by Start Museum
+Guide in Server settings. Use a private LAN or trusted HTTPS origin.
+
+Building on Windows
+Install a JDK with java, javac, jar and keytool on PATH. Tested with
+Temurin 25. Extract the following SDK packages to one tools directory.
+https://dl.google.com/android/repository/build-tools_r35_windows.zip
+https://dl.google.com/android/repository/platform-35_r02.zip
+This gives android-15\aapt2.exe and android-35\android.jar. From this
+directory run the following, substituting the tools path as needed.
+The default tools path is %TEMP%\museum-apk.
+
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -DebugApk -Tools C:\path\to\tools
+
+The debug build produces MuseumLens-debug.apk (org.museum.lens.debug).
+It uses its own signing key under %LOCALAPPDATA%\MuseumLens\debug. You
+can install it alongside the normal app. The normal build command omits
+-DebugApk and writes MuseumLens.apk (org.museum.lens). The original
+release APK predates folder codes until this command is run. The normal
+build uses %LOCALAPPDATA%\MuseumLens for signing. Keep release and debug
+keys and passwords private and backed up. Reuse the original key for
+in-place upgrades.
+
+Checking the scanner on a JVM
+Run this from the Phone directory after preparing the tools above.
+The JVM-only JSON dependency replaces Android's built-in org.json.
+
+$tools = Join-Path $env:TEMP 'museum-apk'
+curl.exe -fsSL https://repo.maven.apache.org/maven2/org/json/json/20250107/json-20250107.jar -o "$tools\json-20250107.jar"
+$cp = "core-3.5.3.jar;$tools\json-20250107.jar;$tools"
+javac --release 17 -Xlint:all -encoding UTF-8 -d $tools -cp $cp Guide.java Check.java
+java -cp $cp org.museum.lens.Check
+
+This checks camera decoding, pasted tokens, invalid and expired links,
+and that scans stay on the configured server. To also retrieve and decode
+each public folder's QR, append the origin of a disposable server to the
+last command. An optional second argument limits the sample, for example
+`java -cp $cp org.museum.lens.Check http://127.0.0.1:18148 3`.
+The optional test may affect analytics. Test the Android
+permission flow, WebView, printing and optical quality on a device.
+
+Camera, photo picker and manual entry all use the same resolver on HTTP.
+HTTPS uses the dashboard scanner, with WebView video capture restricted
+to the configured origin. Folder chat, citations, missing image
+placeholders and PDF forms come from the live dashboard. The native file
+chooser passes content URIs to WebView without reading PDFs into memory.
+The scanner down-samples photos for decoding and has no upload byte cap.

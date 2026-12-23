@@ -1,0 +1,220 @@
+name: museum-share
+x-common: &common
+  # Let Docker choose the host architecture for this release.
+  networks: [museum]
+  security_opt: ["no-new-privileges:true"]
+  logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+x-app: &app
+  <<: *common
+  image: ${IMAGE_PREFIX:-}museum-share-app:1
+x-check: &check
+  interval: 5s
+  timeout: 10s
+  start_period: 10s
+  retries: 100
+services:
+  # Local credentials are generated once per installation, before DB startup.
+  credentials:
+    <<: *app
+    user: "0:0"
+    command: [keys]
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:-}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-}"
+      MYSQL_READONLY_PASSWORD: "${MYSQL_READONLY_PASSWORD:-}"
+      MYSQL_SESSION_SALT: "${MYSQL_SESSION_SALT:-}"
+      VECTOR_DB_ADMIN_PASSWORD: "${VECTOR_DB_ADMIN_PASSWORD:-}"
+      VECTOR_DB_PASSWORD: "${VECTOR_DB_PASSWORD:-}"
+      MANAGER_PASSWORD: "${MANAGER_PASSWORD:-}"
+      CURATOR_PASSWORD: "${CURATOR_PASSWORD:-}"
+      MUSEUM_RAG_TOKEN: "${MUSEUM_RAG_TOKEN:-}"
+    volumes: [keys:/run/keys]
+
+  # 1. Start both SQL servers. Wait for TCP readiness after initialization.
+  db:
+    <<: *common
+    image: mysql:8.4.7
+    depends_on: {credentials: {condition: service_completed_successfully}}
+    environment:
+      MYSQL_DATABASE: museum_logs
+      MYSQL_USER: museum_app
+      MYSQL_PASSWORD_FILE: /run/keys/MYSQL_PASSWORD
+      MYSQL_ROOT_PASSWORD_FILE: /run/keys/MYSQL_ROOT_PASSWORD
+      MYSQL_ROOT_HOST: "%"
+      TZ: ${TZ:-Asia/Kolkata}
+    volumes: [mysql:/var/lib/mysql, keys:/run/keys:ro]
+    healthcheck:
+      <<: *check
+      test: [CMD, mysqladmin, ping, -h, 127.0.0.1, --silent]
+    restart: unless-stopped
+  postgres:
+    <<: *common
+    image: pgvector/pgvector:1.0.0-pg16-trixie
+    depends_on: {credentials: {condition: service_completed_successfully}}
+    environment:
+      POSTGRES_DB: museum_vectors
+      POSTGRES_USER: museum_owner
+      POSTGRES_PASSWORD_FILE: /run/keys/VECTOR_DB_ADMIN_PASSWORD
+      TZ: ${TZ:-Asia/Kolkata}
+    volumes: [pg:/var/lib/postgresql/data, keys:/run/keys:ro]
+    healthcheck:
+      <<: *check
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, museum_owner, -d, museum_vectors]
+    restart: unless-stopped
+
+  # 2. Apply migrations, provision roles, seed MySQL and restore SQLite and PDFs.
+  migrate:
+    <<: *app
+    user: "0:0"
+    depends_on:
+      db: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+    command: [seed]
+    volumes: [keys:/run/keys:ro, state:/state, knowledge:/knowledge, vectors:/vectors]
+
+  # 3. Start local inference and import or download the pinned Gemma model.
+  ollama:
+    <<: *common
+    image: ${IMAGE_PREFIX:-}museum-share-ollama:1
+    depends_on: {migrate: {condition: service_completed_successfully}}
+    volumes: [ollama:/models]
+    healthcheck:
+      <<: *check
+      test: [CMD, ollama, list]
+    restart: unless-stopped
+  gemma:
+    <<: *app
+    user: "0:0"
+    command: [ollama]
+    depends_on: {ollama: {condition: service_healthy}}
+    volumes: [ollama:/models, "./assets:/offline:ro"]
+
+  # 4. Import or download pinned embedding, reranking, speech and OCR files.
+  ml:
+    <<: *app
+    user: "0:0"
+    command: [ml]
+    depends_on: {gemma: {condition: service_completed_successfully}}
+    volumes: [models:/state/models, "./assets:/offline:ro"]
+
+  # 5. Restore the folder and document chunk index in one transaction.
+  index:
+    <<: *common
+    image: pgvector/pgvector:1.0.0-pg16-trixie
+    depends_on:
+      postgres: {condition: service_healthy}
+      ml: {condition: service_completed_successfully}
+    volumes: [keys:/run/keys:ro, vectors:/vectors]
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        #!/bin/sh
+        set -eu
+        export PGHOST=postgres PGUSER=museum_app PGDATABASE=museum_vectors
+        export PGPASSWORD="$$(cat /run/keys/VECTOR_DB_PASSWORD)"
+        if [ "$$(psql -XAtc "select to_regclass('public.folder_chunks') is not null")" = t ]; then
+          echo 'pgvector cached'
+        elif [ ! -f /vectors/seed.dump ]; then
+          echo 'Existing deployment. Backend will reconcile its own persisted catalogue.'
+          exit 0
+        else
+          # Owner installed the extension. Do not restore its superuser-only comment.
+          pg_restore --list /vectors/seed.dump | grep -v 'EXTENSION .*vector' > /tmp/restore.list
+          pg_restore --use-list=/tmp/restore.list --exit-on-error --single-transaction --no-owner --no-privileges --dbname="$$PGDATABASE" /vectors/seed.dump
+          echo 'pgvector restored'
+        fi
+        psql -X -v ON_ERROR_STOP=1 -c "select count(*) as chunks from public.folder_chunks"
+        rm -f /vectors/seed.dump
+
+  # 6. Start FastAPI with its in-process ingestion, analytics and model workers.
+  backend:
+    <<: *app
+    depends_on:
+      index: {condition: service_completed_successfully}
+      db: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+      ollama: {condition: service_healthy}
+    volumes: [keys:/run/keys:ro, state:/state, knowledge:/knowledge:ro, models:/state/models:ro]
+    environment:
+      MUSEUM_STACK: "${COMPOSE_PROJECT_NAME}"
+      TZ: ${TZ:-Asia/Kolkata}
+      HOST_PORT: "${HOST_PORT:-8000}"
+      PUBLIC_BASE_URL: "${PUBLIC_BASE_URL:-http://localhost:${HOST_PORT:-8000}}"
+      ALLOWED_ORIGINS: "http://localhost:${HOST_PORT:-8000},http://127.0.0.1:${HOST_PORT:-8000},${PUBLIC_BASE_URL:-}"
+      LLM_BASE_URL: http://ollama:11434/v1
+      LLM_API_KEY: ollama
+      LLM_MODEL: "gemma4:e2b-it-q4_K_M"
+      LLM_FAST_MODEL: "gemma4:e2b-it-q4_K_M"
+      MYSQL_ENABLED: "true"
+      MYSQL_HOST: db
+      MYSQL_USER: museum_app
+      MYSQL_DB: museum_logs
+      MYSQL_READONLY_USER: museum_readonly
+      VECTOR_DB_HOST: postgres
+      VECTOR_DB_NAME: museum_vectors
+      VECTOR_DB_USER: museum_app
+      VECTOR_DB_PORT: "5432"
+      AUTH_ENABLED: "true"
+      ENABLE_LOCAL_MODELS: "true"
+      STORAGE_DIR: /state/storage
+      KNOWLEDGE_DIR: /knowledge
+      PENDING_UPLOAD_DIR: /state/document-reviews
+      UPLOAD_ENABLED: "true"
+      UPLOAD_REQUIRE_ADMIN_APPROVAL: "true"
+      UPLOAD_RATE_LIMIT_PER_HOUR: "30"
+      UPLOAD_RATE_LIMIT_PER_MINUTE: "10"
+      KNOWLEDGE_OCR_LANGUAGE: eng
+      SERVE_FRONTEND: "true"
+      STT_BACKEND: server
+      STT_MODEL: tiny.en
+      STRICT_RECORD_ONLY: "false"
+      ROAMING_RAG: "false"
+      ENABLE_WEB_FALLBACK: "false"
+      WEB_SEARCH_PROVIDER: auto
+    healthcheck:
+      <<: *check
+      test: [CMD, python, /glue/start.py, health]
+    restart: unless-stopped
+
+  # 7. Serve the dashboard and stream API traffic through one browser origin.
+  frontend:
+    <<: *common
+    image: ${IMAGE_PREFIX:-}museum-share-frontend:1
+    depends_on: {backend: {condition: service_healthy}}
+    ports: ["${MUSEUM_BIND:-127.0.0.1}:${HOST_PORT:-8000}:8000"]
+    healthcheck:
+      <<: *check
+      test: [CMD, wget, -qO, /dev/null, http://127.0.0.1:8000/api/health]
+    restart: unless-stopped
+  visitor:
+    <<: *app
+    command: [web]
+    environment: {GUIDE_URL: "http://backend:8000"}
+    ports: ["${MUSEUM_BIND:-127.0.0.1}:${VISITOR_PORT:-8767}:8767"]
+    depends_on: {backend: {condition: service_healthy}}
+    healthcheck:
+      <<: *check
+      test: [CMD, curl, -fsS, http://127.0.0.1:8767/api/health]
+    restart: unless-stopped
+  worker:
+    <<: *app
+    command: [worker]
+    environment: {GUIDE_URL: "http://backend:8000"}
+    volumes: [keys:/run/keys:ro]
+    ports: ["127.0.0.1:${BRIDGE_PORT:-8766}:8766"]
+    depends_on: {backend: {condition: service_healthy}}
+    healthcheck:
+      <<: *check
+      test: [CMD-SHELL, 'curl -fsS -H "Authorization: Bearer $$(cat /run/keys/MUSEUM_RAG_TOKEN)" http://127.0.0.1:8766/health']
+    restart: unless-stopped
+networks:
+  museum: {driver: bridge}
+volumes:
+  keys: {}
+  mysql: {}
+  pg: {}
+  state: {}
+  knowledge: {}
+  vectors: {}
+  models: {}
+  ollama: {}

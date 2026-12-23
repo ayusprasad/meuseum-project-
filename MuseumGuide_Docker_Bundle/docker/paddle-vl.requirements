@@ -1,0 +1,4 @@
+-r paddle.requirements
+paddleocr[doc-parser]==3.8.0
+# Keep the optional local parser on the original httpx-based SDK generation.
+openai==1.109.1

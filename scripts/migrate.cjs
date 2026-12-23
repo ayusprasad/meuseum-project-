@@ -1,3 +1,4 @@
+// Legacy seed archive preparation only. Upgrade the live catalogue with upgrade-folders.ps1.
 const fs=require('fs'),p=require('path'),crypto=require('crypto')
 const base=p.resolve(__dirname,'..'),bundle=p.join(base,'MuseumGuide_Docker_Bundle')
 const root=p.resolve(bundle,process.env.KNOWLEDGE_DIR||'knowledge')

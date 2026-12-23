@@ -1,0 +1,37 @@
+services:
+  credentials:
+    image: museum-share-app:arm64
+    platform: linux/arm64
+  db:
+    image: museum-share-mysql:arm64
+    platform: linux/arm64
+  postgres:
+    image: museum-share-pgvector:arm64
+    platform: linux/arm64
+  migrate:
+    image: museum-share-app:arm64
+    platform: linux/arm64
+  ollama:
+    image: museum-share-ollama:arm64
+    platform: linux/arm64
+  gemma:
+    image: museum-share-app:arm64
+    platform: linux/arm64
+  ml:
+    image: museum-share-app:arm64
+    platform: linux/arm64
+  index:
+    image: museum-share-pgvector:arm64
+    platform: linux/arm64
+  backend:
+    image: museum-share-app:arm64
+    platform: linux/arm64
+  frontend:
+    image: museum-share-frontend:arm64
+    platform: linux/arm64
+  visitor:
+    image: museum-share-app:arm64
+    platform: linux/arm64
+  worker:
+    image: museum-share-app:arm64
+    platform: linux/arm64

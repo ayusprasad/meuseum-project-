@@ -1,35 +1,43 @@
-# Museum Guide runtime fixes
+# Museum Guide dashboard
 
-The knowledge Dockerfile packages these Python modules and the built frontend in the application image. The knowledge folder stays mounted read-only. Keep this directory with the bundle. The original image, database volumes, archive and extracted source snapshot remain separate.
+The FastAPI container serves the compiled React dashboard and the visitor guide on one origin. The Android WebView uses this same interface. [Workspace setup and migration](../../README_WORKSPACE.md) covers the database, the worker and the address to use on phones.
 
-Use **Museum: Start Docker stack** in VS Code. The task uses the configured private LAN address if available and falls back to the local computer when that address is absent. On another network, set the intended private IPv4 address in `PUBLIC_BASE_URL` in the bundle's `.env.docker` before restarting with this task. Regenerate printed codes if their address changes. Camera access depends on the browser's secure context. Localhost or HTTPS supports camera access.
+## Staff workflow
 
-The main staff login is [on port 8000](http://127.0.0.1:8000/login). The separate local preview redirects staff navigation there. It has independent data and cookies.
+Use **Folders** as a curator or **Documents → Artifact folders** as a manager. Search or create a folder, then open it to see the display name, stable storage name, folder QR, and documents. The **Download QR code** and **Print QR code** controls refer to the whole folder. Regenerating the QR invalidates previous links. Replace printed labels after a rotation or a change of public address.
 
-## QR scanner
+Choose **Add document**, select one or more PDFs, and optionally enter a different alphanumeric ID for each file. The browser reads the five-byte PDF signature and sends one multipart upload for each selected file. The server generates the final filename. The form keeps the original name as metadata. If an upload fails, retry only the unsubmitted files.
 
-Choose **Scan QR code** at [the museum PC scanner](http://127.0.0.1:8000/). On localhost and HTTPS, allow the camera and hold the artifact QR inside the frame. Scanning ends when a code is found, the page is hidden, or the visitor stops it. Camera failures, unmatched codes and scans that time out show **Try again**.
+**My uploads** shows personal submissions and notifications. Managers use **Approval queue** or the folder page to review a pending PDF. Approval queues extraction and indexing. Rejection removes the PDF and sends a reason to its uploader. An approved document is searchable once its status reads **Indexed**. Managers can delete a document or reindex a folder. Delete all documents before deleting a folder. The **Knowledge** tab shows indexing progress and can reindex all folders.
 
-On the HTTP LAN address, mobile browsers can offer device photo capture. Some browsers show a file picker instead. On the museum PC use the localhost link above. On a different desktop use HTTPS for live video or choose **Upload a QR image** on the LAN page. Live frames and camera captures are decoded on the device. The guide resolves the decoded text through its own artifact lookup.
+## Visitor guide
 
-## Document scope
+The collection and saved list use the public catalogue at `/api/artifacts`. The `id` on a collection card is a folder ID. The scanner submits an opaque token or a URL ending in `/f/{token}` to the local API. Opening a valid link in a browser also leads to `/artifact/{folder_id}` and the scoped chat. Live camera access in a browser requires localhost or trusted HTTPS. The Android app has a native scanner for local HTTP.
 
-The published artifact ID determines QR lookup, catalogue fields, indexed text, retrieval, prompt evidence and cached responses. Missing evidence cannot trigger a search of other records or the internet. Source PDFs and transcript downloads are disabled. A citation opens a scoped text preview.
+The guide posts `folder_id` and the question to `/api/chat`. Citations identify each PDF by its stored filename, document ID, and page. Click a page chip to read the document excerpt with the supporting text highlighted. Missing pictures show **No picture available**. The guide starts silent. Visitors can request playback of a verified answer or enable playback for voice questions.
 
-## Verification
+## Editing and building
 
-From the workspace root run `./doctor.ps1` to check QR decoding, matching, the record and retrieval. The manager dashboard has the same **Check pipeline** action. A warm-up in progress reports `warmed=false` until the prefix is ready. The running service watches the read-only `knowledge` mount. The sibling `dataset` folder remains an untouched original copy.
+The supplied Vite export under `docker-image-source/frontend/dist` is the input to `build-ui.cjs`. The builder compiles the editable JSX, CSS, scanner, voice, and source viewer overlays and checks the TypeScript API client. It writes versioned assets into `fixes/folder-dist`. The Dockerfile copies this directory into the app image. The old `fixes/dist` directory is excluded. Rebuild the application image after updating the frontend.
 
-From the project root in PowerShell, run the following command while the main app is healthy.
+Run from the workspace root with Node and the TypeScript installation in `github-source/app/mobile/node_modules`. The three fixture tests use Playwright and Edge without contacting a running server.
 
 ```powershell
-Get-Content -Raw -Encoding UTF8 MuseumGuide_Docker_Bundle/fixes/check.py | docker exec -i museum_guide-app-1 python -B -
+node MuseumGuide_Docker_Bundle/fixes/build-ui.cjs --check
+node MuseumGuide_Docker_Bundle/fixes/build-ui.cjs
+node tests/document-review-ui.cjs
+node tests/folder-chat-ui.cjs
+node tests/staff-dashboard.cjs
 ```
 
-The script uses an in-memory identity database, reads the published collection and decodes the served QR images. It does not change staff accounts.
+The following checks use the isolated Compose project defined by `tests/compose.folder-test.yaml`. The workflow checks create test users and temporary folders. Use a dedicated project and volumes. The live scanner and gallery checks require an indexed folder with suitable text for a question about materials or dates.
 
-## Maintenance
-
-The original app export contains compiled frontend assets. The reproducible edits are in `build-ui.cjs`, `scan-controller.js`, `museum-api.ts` `voice.js` and `source-panel.js`. The builder uses the TypeScript installation under `github-source/app/mobile/node_modules`. From the project root, use `node MuseumGuide_Docker_Bundle/fixes/build-ui.cjs` to regenerate versioned assets from the original snapshot. Recalculate the bundle checksums for any intentional file changes before running the offline installer. Rebuild the knowledge image and recreate just the app service to deploy changes. For distribution, export the updated images.tar and refresh docker/isolation-image.txt before calculating checksums.
-
-The pre-change Compose files, workspace file and checksum list are in `museum-before-scope` at the project root. The original image has no registry support. Do not point the legacy app at a changed knowledge database. Preserve all volumes and use a separate restored snapshot for rollback.
+```powershell
+$env:MUSEUM_URL = 'http://127.0.0.1:18148'
+node tests/document-workflow.cjs --project museum_foldertest
+node tests/document-review-browser.cjs --project museum_foldertest
+node tests/qr-refresh.cjs --project museum_foldertest
+node tests/qr-browser.cjs
+node tests/gallery-proof.cjs
+./tests/served.ps1 -Project museum_foldertest
+```

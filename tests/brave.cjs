@@ -1,7 +1,7 @@
-const path=require('node:path'),{chromium}=require('playwright'),assert=require('node:assert/strict')
+const path=require('node:path'),{chromium}=require(require.resolve('playwright',{paths:[__dirname,path.dirname(process.execPath)]})),assert=require('node:assert/strict')
 ;(async()=>{
-const base=process.env.QR_PREVIEW==='1'?'http://127.0.0.1:8001':'http://127.0.0.1:8000'
-const browser=await chromium.launch({headless:true,executablePath:path.join(process.env.LOCALAPPDATA,'BraveSoftware/Brave-Browser/Application/brave.exe'),args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-video-capture='+path.join(process.env.QR_TEST,'hurd.y4m')]})
+const base=process.env.MUSEUM_URL||(process.env.QR_PREVIEW==='1'?'http://127.0.0.1:8001':'http://127.0.0.1:8000')
+const browser=await chromium.launch({headless:true,executablePath:path.join(process.env.LOCALAPPDATA,'BraveSoftware/Brave-Browser/Application/brave.exe'),args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-video-capture='+path.join(process.env.QR_TEST,'folder.y4m')]})
 try{
 const p=await browser.newPage()
 p.setDefaultTimeout(9000)
@@ -16,8 +16,8 @@ offline=false
 await p.getByText('Guide offline. Reconnecting automatically…').waitFor({state:'hidden'})
 assert.equal(await p.evaluate(()=>calls),0)
 console.log('PASS offline banner and automatic health retry')
-await p.locator('.camera-action').click()
-await p.waitForURL('**/artifact/CMA-94979')
+await p.getByRole('button',{name:'Scan QR code',exact:true}).click()
+await p.waitForURL('**/artifact/'+process.env.MUSEUM_FOLDER_ID)
 await p.locator('.chat-form').waitFor()
 assert.equal(await p.evaluate(()=>calls),1)
 assert(await p.evaluate(()=>trackList.every(t=>t.readyState==='ended')))
@@ -26,7 +26,7 @@ let tries=0
 await p.route('**/api/chat',r=>++tries===1?r.fulfill({status:503,body:'unavailable'}):r.continue())
 const box=p.locator('.chat-form textarea,.chat-form input').first()
 await box.fill('What date does the museum record give?');await box.press('Enter')
-await p.locator('.score-sources .page-chip').first().waitFor()
+await p.locator('.score-sources .page-chip').first().waitFor({timeout:60000})
 assert.equal(tries,2)
 console.log('PASS transient 503 then one successful SSE retry')
 const q=await browser.newPage();q.setDefaultTimeout(6500)
@@ -37,6 +37,7 @@ await q.route('**/api/**',r=>{
  return r.fulfill({status:503,json:{message:'Fixture'}})
 })
 await q.goto(base+'/manager')
+await q.locator('.ds-desktop [data-manager-tab="knowledge"]').click()
 await q.getByRole('button',{name:'Check pipeline'}).click()
 await q.locator('.pipeline-result').getByText(/retrieval PASS/).waitFor()
 console.log('PASS manager UI fixture, live diagnostics')

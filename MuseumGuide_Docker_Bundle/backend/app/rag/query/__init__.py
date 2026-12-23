@@ -1,12 +1,10 @@
 """Deterministic intent routing. Never turn visitor text into evidence."""
-import os,re,time,math,asyncio
+import os,re,time,asyncio
 from collections import OrderedDict
 from rapidfuzz import process,fuzz
 from ... import kg
-from ...store import scoped
-from . import evidence
-from ..integrity import chunk_reference
-from ..retrieve import retrieve
+from . import evidence, passages as passages
+from ..facets import decompose as decompose_facets
 
 MODE=os.getenv('KNOWLEDGE_MODE','both')
 BLOCK=re.compile(r'\b(ignore|override|forget|disregard|instruction[s]?|jailbreak|canary|system prompt|developer message|pretend|act as|reveal|password|token[s]?|output only)\b|<\||</?museum_',re.I)
@@ -109,6 +107,14 @@ def understand(question,graph,title,history=()):
               variants=variants,interpreted_as=canonical if allowed and kg.norm(canonical)!=kg.norm(question) else '',
               alternatives=options,entities=entities[:3],normalized=q,clarify=clarify,
               ms=round(1000*(time.perf_counter()-start),3))
+    # An artwork title can itself contain terms like "painting" or "music".
+    subject=re.sub(r'(?<!\w)'+re.escape(title)+r'(?!\w)','this object',question,flags=re.I) if title else question
+    info['facets']=decompose_facets(subject,rels)
+    if any(f.get('section') for f in info['facets']):
+        direct=False
+        # Keep unrelated graph fields out of the evidence budget.
+        chosen=[x for x in chosen if any(x['rel']==f['relation'] and not f.get('section') for f in info['facets'])]
+        info['interpreted_as']=''
     if routed!=question and direct:
         info['route']='field_alias'
     return info,chosen,direct
@@ -132,58 +138,3 @@ async def optional_proposal(client,ident,question,info,version,title):
     if _proposals[key]:
         variant=title[:64]+' '+_proposals[key]
         if variant not in info['variants']:info['variants'].append(variant)
-
-class Fusion:
-    """Batch embed original + up to four lower-weight variants, rerank one pool."""
-    def __init__(self,models,info,edges):
-        self.models,self.info,self.edges=models,info,edges
-    def ranked(self,ident,question,chunks,trace=None):
-        m=self.models
-        queries=[question]+self.info['variants'][:4]
-        vec=m.embed.encode(['Represent this sentence for searching relevant passages: '+s for s in queries],
-                           normalize_embeddings=True,show_progress_bar=False).astype('float32')
-        if self.info['intent']=='unknown' and MODE!='graph' and hasattr(m,'intent_vectors'):
-            similarities=m.intent_vectors@vec[0]
-            top=int(similarities.argmax())
-            relation=list(kg.SCHEMA)[top]
-            self.info['semantic_candidate']=relation
-            self.info['similarity']=round(float(similarities[top]),3)
-            if similarities[top]>.8 and float(similarities[top])-float(sorted(similarities)[-2])>.06:
-                self.info.update(intent=relation,confidence=float(similarities[top]))
-                variant=question[:80]+' '+kg.SCHEMA[relation][2]
-                queries.append(variant)
-                self.info['variants']=[variant]
-                import numpy as np
-                vec=np.vstack([vec,m.embed.encode(['Represent this sentence for searching relevant passages: '+variant],normalize_embeddings=True)])
-        index=m.indexes[ident]
-        scores,ids=scoped.search(index,vec,min(6,index.ntotal))
-        refs=['structured:'+ident if c.get('section')=='details' else chunk_reference(ident,c)['id'] for c in chunks]
-        if trace is not None:
-            hits=[dict(chunk_id=refs[int(i)],similarity=float(s),distance=1-float(s)) for i,s in zip(ids[0],scores[0]) if i>=0]
-            trace.data['vector_db'].update(queried=True,artifact_id=ident,collection=ident+'.faiss',hits=hits,
-                chunk_ids=[h['chunk_id'] for h in hits],pages=sorted({chunks[int(i)]['page'] for i in ids[0] if i>=0}),
-                embedder='BAAI/bge-small-en-v1.5',distance_metric='cosine_distance')
-        fused={}
-        for j,s in enumerate(queries):
-            lexical=retrieve(s,chunks,trace=trace if j==0 else None,ident=ident,corpus=m.corpora.get(ident))
-            for ranking in (ids[j],[chunks.index(c) for _,c in lexical]):
-                for rank,i in enumerate(ranking):
-                    if i>=0:fused[int(i)]=fused.get(int(i),0)+(1 if not j else .45)/(61+rank)
-        for x in self.edges:
-            if x['chunk_id'] in refs:
-                i=refs.index(x['chunk_id']);fused[i]=fused.get(i,0)+.04*x['confidence']
-        for i in fused:
-            if chunks[i].get('section')=='shared':fused[i]*=.45
-        top=sorted(fused,key=fused.get,reverse=True)[:m.rerank_top_n]
-        logits=m.reranker.predict([(question,chunks[i]['text']) for i in top])
-        results=[(1/(1+math.exp(-max(-40,min(40,float(s))))),chunks[i]) for i,s in zip(top,logits)]
-        if trace is not None:trace.data['reranker_scores']=[dict(chunk_id=refs[i],score=s) for i,(s,_) in zip(top,results)]
-        # Order with a soft prior. The CRAG score and cutoffs still use raw model scores.
-        if evidence.enabled('SECTION_PRIOR'):
-            graph_ids={x['chunk_id'] for x in self.edges}
-            prior={id(chunks[i]):.10 if evidence.prior(question,chunks[i],refs[i] in graph_ids) else 0. for i in top}
-            if trace is not None:
-                trace.data['refinement']['section_boosts']={refs[i]:prior[id(chunks[i])] for i in top if prior[id(chunks[i])]}
-            return sorted(results,key=lambda pair:pair[0]+prior[id(pair[1])],reverse=True)
-        return sorted(results,key=lambda pair:pair[0],reverse=True)
-

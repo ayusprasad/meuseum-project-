@@ -1,0 +1,50 @@
+artifacts 204 CREATE TABLE artifacts (id TEXT PRIMARY KEY, pdf TEXT, hash TEXT, payload TEXT, normalized TEXT, title TEXT, details TEXT, summary TEXT, questions TEXT, confidence TEXT, issue TEXT, source TEXT NOT NULL DEFAULT 'original', uploaded_at REAL, deleted_at REAL, publication TEXT NOT NULL DEFAULT 'published', original_sha256 TEXT, ingest_status TEXT NOT NULL DEFAULT 'ready')
+chunks 2547 CREATE TABLE chunks (artifact_id TEXT, page INTEGER, section TEXT, text TEXT)
+evidence_spans 6966 CREATE TABLE evidence_spans (
+        id TEXT PRIMARY KEY, artifact_id TEXT NOT NULL, page INTEGER NOT NULL,
+        section TEXT NOT NULL, text TEXT NOT NULL, text_sha256 TEXT NOT NULL,
+        parent_id TEXT NOT NULL, parent_sha256 TEXT NOT NULL, sentence_index INTEGER NOT NULL)
+web_documents 0 CREATE TABLE web_documents (id TEXT PRIMARY KEY, artifact_id TEXT NOT NULL, url TEXT NOT NULL, text TEXT NOT NULL, text_sha256 TEXT NOT NULL, fetched_at REAL NOT NULL, request_id TEXT NOT NULL)
+web_search_cache 0 CREATE TABLE web_search_cache (artifact_id TEXT NOT NULL, query_hash TEXT NOT NULL, document_ids TEXT NOT NULL, request_id TEXT NOT NULL, created_at REAL NOT NULL, PRIMARY KEY (artifact_id,query_hash))
+uploads 208 CREATE TABLE uploads (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, sha256 TEXT, artifact_id TEXT,
+        status TEXT NOT NULL, text_hash TEXT, title TEXT, filename TEXT,
+        created_at REAL NOT NULL, reason TEXT, qr_url TEXT)
+sqlite_sequence 1 CREATE TABLE sqlite_sequence(name,seq)
+knowledge_registry 204 CREATE TABLE knowledge_registry(
+      normalized TEXT PRIMARY KEY,artifact_id TEXT UNIQUE,artifact_no TEXT,doc_id TEXT,
+      seq INTEGER UNIQUE,index_version INTEGER NOT NULL,retired INTEGER DEFAULT 0)
+knowledge_files 202 CREATE TABLE knowledge_files(
+      path TEXT PRIMARY KEY,sha TEXT,doc_id TEXT,raw TEXT,stamp TEXT)
+knowledge_state 202 CREATE TABLE knowledge_state(
+      artifact_id TEXT PRIMARY KEY,version INTEGER,folder TEXT,signature TEXT,vector_path TEXT)
+knowledge_control 1 CREATE TABLE knowledge_control(id INTEGER PRIMARY KEY,request TEXT)
+nodes 3792 CREATE TABLE nodes(id text primary key,doc_id text,artifact_id text,type text,name text,norm_name text,props text)
+aliases 4005 CREATE TABLE aliases(node_id text,alias text,primary key(node_id,alias))
+edges 3590 CREATE TABLE edges(src text,rel text,dst text,doc_id text,artifact_id text,evidence_chunk_id text,
+        span_start integer,span_end integer,page integer,confidence real,source text,index_version integer,
+        sha text,section text,primary key(src,rel,dst,evidence_chunk_id))
+artifact_pages 539 CREATE TABLE artifact_pages(
+       artifact_id text,page integer,path text,source_page integer,sha text,primary key(artifact_id,page))
+document_requests 5 CREATE TABLE document_requests(
+      id INTEGER PRIMARY KEY, artifact_id TEXT NOT NULL, artifact_name TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK(kind IN ('new','update')), folder TEXT NOT NULL, filename TEXT NOT NULL,
+      folder_key TEXT NOT NULL, filename_key TEXT NOT NULL, reason TEXT NOT NULL,
+      original_file TEXT, original_hash TEXT, sha TEXT NOT NULL, size INTEGER NOT NULL,
+      submitter_id INTEGER NOT NULL, submitted_by TEXT NOT NULL, submitter_role TEXT NOT NULL,
+      created_at TEXT NOT NULL, manager_id INTEGER, decided_by TEXT, decided_at TEXT,
+      rejection_reason TEXT, previous_version INTEGER NOT NULL, version INTEGER NOT NULL,
+      approval TEXT NOT NULL DEFAULT 'pending' CHECK(approval IN ('pending','approved','rejected')),
+      ingestion TEXT NOT NULL DEFAULT 'not_started' CHECK(ingestion IN ('not_started','queued','processing','ready','failed')),
+      version_status TEXT NOT NULL DEFAULT 'staged' CHECK(version_status IN ('staged','inactive','active','superseded','rejected')),
+      stage TEXT NOT NULL DEFAULT 'not_started', error TEXT, ingested_at TEXT, attempt INTEGER DEFAULT 0
+    )
+document_notifications 21 CREATE TABLE document_notifications(
+      id INTEGER PRIMARY KEY, recipient_id INTEGER NOT NULL, artifact_id TEXT NOT NULL,
+      request_id INTEGER NOT NULL REFERENCES document_requests(id), filename TEXT NOT NULL,
+      event TEXT NOT NULL, message TEXT NOT NULL, created_at TEXT NOT NULL, read_at TEXT,
+      UNIQUE(recipient_id,request_id,event)
+    )
+document_audit 16 CREATE TABLE document_audit(
+      id INTEGER PRIMARY KEY, request_id INTEGER, actor_id INTEGER, action TEXT NOT NULL, created_at TEXT NOT NULL
+    )

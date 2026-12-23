@@ -1,0 +1,16 @@
+[package]
+name = "museum-retrieval"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+
+[dependencies]
+axum = "=0.8.9"
+deadpool-postgres = "=0.15.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.55.0", features = ["macros", "rt-multi-thread", "net", "signal", "time"] }
+tokio-postgres = "=0.7.19"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+

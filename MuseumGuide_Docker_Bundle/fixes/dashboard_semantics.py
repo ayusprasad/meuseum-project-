@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 import re
-from collections import Counter
 from datetime import datetime, timezone
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -113,7 +112,6 @@ def parse_dimensions(raw: str | None) -> dict:
     """Convert explicitly unit-bearing dimensions to cm without guessing axis order."""
     values_cm: list[float] = []
     axes: dict[str, float] = {}
-    has_unit = False
     raw = str(raw or '').strip()
     for segment in re.split(r'\s*;\s*', raw):
         visible = list(segment)
@@ -134,7 +132,6 @@ def parse_dimensions(raw: str | None) -> dict:
             unit_matches = list(_UNIT_RE.finditer(searchable))
         if not unit_matches:
             continue
-        has_unit = True
         number_matches = list(_VALUE_RE.finditer(searchable))
         for number in number_matches:
             following = next((unit for unit in unit_matches if unit.start() >= number.end()), None)
@@ -218,11 +215,12 @@ def load_artifact_facts(data_dir: Path) -> tuple[list[dict], dict]:
                 "WHERE publication = 'published' AND deleted_at IS NULL ORDER BY id"
             )
         rows = db.execute(query).fetchall()
-        from .store import scoped
-        chunk_rows = scoped.dashboard(db)
-        chunk_map: dict[str, list[tuple[int, str]]] = {}
-        for ident, page, text in chunk_rows:
-            chunk_map.setdefault(str(ident), []).append((int(page), str(text or '')))
+        from .knowledge import storage
+        from .knowledge.documents import image_url
+        import sqlite3
+        db.row_factory = sqlite3.Row
+        covers = {r['folder_id']: image_url(r['folder_id'],r['cover']) for r in db.execute(storage.FOLDERS)}
+        chunk_map = {}
 
     facts = []
     for ident, pdf, title, raw_details, summary in rows:
@@ -241,7 +239,6 @@ def load_artifact_facts(data_dir: Path) -> tuple[list[dict], dict]:
         origin = _detail(details, 'Culture or place', 'Origin', 'Place')
         material = _detail(details, 'Materials and technique', 'Material')
         maker = _detail(details, 'Maker', 'Artist')
-        image_path = Path(data_dir) / 'images' / f'{ident}.webp'
         facts.append({
             'artifact_id': str(ident),
             'artifact_no': str(ident),
@@ -258,7 +255,7 @@ def load_artifact_facts(data_dir: Path) -> tuple[list[dict], dict]:
             'summary_chars': len(str(summary or '')),
             'source_pdf': str(pdf) if pdf else None,
             'source_page': _source_page(chunk_map, str(ident), dim_raw),
-            'image_url': f'/media/images/{ident}.webp' if image_path.is_file() else None,
+            'image_url': covers.get(ident),
             'page_url': f'/artifact/{ident}',
             'raw_details': details,
         })
@@ -329,7 +326,6 @@ def _classify_artifact_question(question: str, facts: list[dict], vocabularies: 
     """Classify supported object-fact questions; return None for unrelated analytics/content RAG."""
     q = question.casefold().strip()
     artifact = match_artifact(question, facts)
-    is_rank = bool(re.search(r'\b(?:which|what|who|show|list|top|most|least|longest|shortest|heaviest|lightest|oldest|newest|biggest|largest|smallest|tallest|widest|fewest|highest|lowest)\b', q))
     is_long = bool(re.search(r'\b(?:long|longer|longest|too long|length|dimension|dimensions|size|largest|biggest|small|short|shorter|shortest|height|tall|tallest|width|wide|widest|depth|heav(?:y|ier|iest)|weight|lightest)\b', q))
     explicit_description = any(term in q for term in ('description', 'summary', 'catalog text', 'write-up', 'writeup'))
     explicit_answer = any(term in q for term in ('answer', 'response'))
