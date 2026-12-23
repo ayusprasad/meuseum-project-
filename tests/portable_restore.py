@@ -217,5 +217,31 @@ class ModelRestore(Fixtures):
         self.assertFalse((self.models / ".museum-restore-v1/complete").exists())
 
 
+class VectorRestore(Fixtures):
+    def test_missing_dump_never_counts_as_success(self):
+        self.invoke(PG, success=False)
+
+    def test_changed_dump_is_rejected_before_import(self):
+        self.pg_fixture()
+        (self.backup / "pgvector_state.dump").write_bytes(b"corrupt")
+        self.invoke(PG, success=False)
+        self.assertFalse((self.root / "restore.args").exists())
+
+    def test_list_failure_with_partial_output_cannot_begin_import(self):
+        self.pg_fixture()
+        self.fake("pg_restore", 'if [ "$1" = -l ]; then echo partial; exit 1; '
+                  'else echo unexpected > restore.args; fi')
+        self.invoke(PG, success=False)
+        self.assertFalse((self.root / "restore.args").exists())
+
+    def test_transaction_required_and_failed_import_never_grants_privileges(self):
+        self.pg_fixture()
+        self.fake("pg_restore", 'if [ "$1" = -l ]; then echo "100 TABLE public folder_chunks"; '
+                  'else printf "%s\\n" "$@" > restore.args; exit 1; fi')
+        self.invoke(PG, success=False)
+        self.assertIn("--single-transaction", (self.root / "restore.args").read_text().splitlines())
+        self.assertFalse((self.root / "grants.sql").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
