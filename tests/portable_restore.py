@@ -180,5 +180,42 @@ class Catalogue(Fixtures):
         self.assertEqual(db.stat().st_ino, inode)
 
 
+class ModelRestore(Fixtures):
+    def test_legacy_complete_install_does_not_require_archive(self):
+        for relative, content in self.assets.items():
+            dest = self.models / relative
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(content)
+        self.invoke(MODELS)
+        self.assertEqual((self.models / self.manifest).read_bytes(), self.assets[self.manifest])
+
+    def test_half_restored_legacy_volume_fails_with_original_files_intact(self):
+        self.archive("ollama_models.tar", self.assets)
+        manifest = self.models / self.manifest
+        manifest.parent.mkdir(parents=True)
+        manifest.write_bytes(self.assets[self.manifest])
+        self.invoke(MODELS, success=False)
+        self.assertEqual(manifest.read_bytes(), self.assets[self.manifest])
+        self.assertFalse((self.models / "blobs").exists())
+
+    def test_incomplete_model_not_published(self):
+        self.archive("ollama_models.tar", {self.manifest: self.assets[self.manifest]})
+        self.invoke(MODELS, success=False)
+        self.assertFalse((self.models / "manifests").exists())
+
+    def test_interrupted_publication_resumes_without_overwriting_custom_files(self):
+        self.archive("ollama_models.tar", self.assets)
+        self.fake("mv", 'if [ "$1" = "-n" ]; then exit 1; fi; exec /usr/bin/mv "$@"')
+        self.invoke(MODELS, success=False)
+        self.assertFalse((self.models / "manifests").exists())
+        self.fake("mv", 'exec /usr/bin/mv "$@"')
+        local = self.models / "blobs"
+        local.mkdir()
+        (local / "custom").write_bytes(b"local")
+        self.invoke(MODELS, success=False)
+        self.assertEqual((local / "custom").read_bytes(), b"local")
+        self.assertFalse((self.models / ".museum-restore-v1/complete").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
