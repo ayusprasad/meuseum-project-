@@ -85,6 +85,10 @@ class LanguageTests(unittest.IsolatedAsyncioTestCase):
                 if "format" not in body:
                     self.assertEqual(data["excerpts"]["1"], self.passage.text)
                     content = "1: " + translation
+                elif "queries" in body["format"]["properties"]:
+                    content = '{"queries":["stone","shade","stone colour"],"wide":false,"steps":[]}'
+                elif "checks" in body["format"]["properties"]:
+                    content = '{"checks":[true],"supported":true,"conflict":false}'
                 elif "sources" in body["format"]["properties"]:
                     self.assertEqual(data["question"], question)
                     self.assertEqual(data["excerpts"]["1"], self.passage.text)
@@ -102,7 +106,8 @@ class LanguageTests(unittest.IsolatedAsyncioTestCase):
                   patch.object(folders, "retrieve", side_effect=[[self.passage], []])):
                 async with httpx.AsyncClient(transport=httpx.MockTransport(provider)) as client:
                     answer = await ask(client, question)
-                    self.assertEqual(answer["answer"], translation + " [doc-a1-test.pdf p. 15]")
+                    self.assertEqual(answer["blocks"][0]["text"], translation)
+                    self.assertTrue(answer["answer"].endswith("[1] doc-a1-test.pdf p. 15"))
                     self.assertEqual(answer["citations"][0]["text"], self.passage.text)
                     refusal = await ask(client, question)
                     self.assertEqual(refusal, folders._no_answer(language))
@@ -122,7 +127,11 @@ class LanguageTests(unittest.IsolatedAsyncioTestCase):
             else:
                 self.assertEqual(data["question"], rewritten)
                 self.assertNotIn(history[-1]["text"], str(data))
-                result = {"sources": [1]} if "sources" in properties else {"supported": True}
+                if "queries" in properties:
+                    result = {"queries": ["stone", "shade", "stone colour"], "wide": False, "steps": []}
+                else:
+                    result = {"sources": [1]} if "sources" in properties else {
+                        "supported": True, "checks": [True], "conflict": False}
             return httpx.Response(200, json={"message": {"content": json.dumps(result)}})
 
         with (patch.multiple(config, LLM_BASE_URL="http://ollama:11434/v1", LLM_MODEL="test", LLM_FAST_MODEL="test"),
@@ -131,7 +140,8 @@ class LanguageTests(unittest.IsolatedAsyncioTestCase):
                 answer = await folders.answer(self.folder, "What color?", FixedModels(), client,
                                               self.approved, history=history)
         self.assertEqual(retrieve.call_args.args[1], rewritten)
-        self.assertEqual(answer["answer"], self.passage.text + " [doc-a1-test.pdf p. 15]")
+        self.assertEqual(answer["blocks"][0]["text"], self.passage.text)
+        self.assertIn("doc-a1-test.pdf p. 15", answer["answer"])
 
     def test_revision_and_partial_page_invalidate_same_file(self):
         with (patch.object(store, "search", return_value=[self.passage]) as search,
@@ -153,7 +163,7 @@ class LanguageTests(unittest.IsolatedAsyncioTestCase):
     async def test_romanized_translation_retries_once_and_keeps_original_page(self):
         with (patch.object(folders, "retrieve", return_value=[self.passage]),
               patch.object(generate, "select_excerpts", return_value=[1]),
-              patch.object(folders, "_supported", return_value=True),
+              patch.object(folders, "_supported", return_value=(True, False)),
               patch.object(folders, "_check_answer_language", return_value="hi"),
               patch.object(generate, "translate_selected", side_effect=[
                   ["पत्थर नीला है।"], ["Patthar neela hai."],
@@ -290,7 +300,7 @@ class LanguageTests(unittest.IsolatedAsyncioTestCase):
     async def test_unsupported_translation_fails_closed_after_single_retry(self):
         with (patch.object(folders, "retrieve", return_value=[self.passage]),
               patch.object(generate, "select_excerpts", return_value=[1]),
-              patch.object(folders, "_supported", return_value=True),
+              patch.object(folders, "_supported", return_value=(True, False)),
               patch.object(folders, "_check_answer_language", return_value="mr"),
               patch.object(generate, "translate_selected", return_value=["हा दगड निळा आहे."]) as translated):
             result = await folders.answer(self.folder, "किस रंग का है?", None, object(), self.approved)
@@ -397,7 +407,7 @@ class DatabaseTests(unittest.TestCase):
                                          (paraphrase, "0", []), (paraphrase, "1", [1, 40])]:
             with (patch.dict(os.environ, {"GRAPH_RETRIEVAL": enabled, "RUST_RETRIEVAL_URL": ""}),
                   patch.object(generate, "select_excerpts", choose),
-                  patch.object(folders, "_supported", return_value=True)):
+                  patch.object(folders, "_supported", return_value=(True, False))):
                 result = asyncio.run(folders.answer(self.doc, query, FixedModels(), None, self.approved))
                 self.assertEqual([item["page"] for item in result["citations"]], expected)
         store.delete_document(self.doc["doc_id"])

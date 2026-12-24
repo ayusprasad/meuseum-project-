@@ -1,0 +1,10 @@
+diff --git a/build/web/useWebQRScanner.js b/build/web/useWebQRScanner.js
+--- a/build/web/useWebQRScanner.js
++++ b/build/web/useWebQRScanner.js
+@@ -61,5 +61,5 @@
+ };
+ const decode = createWorkerAsyncFunction(qrWorkerMethod, [
+-    'https://cdn.jsdelivr.net/npm/jsqr@1.2.0/dist/jsQR.min.js',
++    typeof window === 'undefined' ? '' : new URL('/data/jsQR.js', window.location.origin).href,
+ ]);
+ export function useWebQRScanner(video, { isEnabled, captureOptions, interval, onScanned, onError, }) {

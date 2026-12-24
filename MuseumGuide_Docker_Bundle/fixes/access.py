@@ -164,7 +164,7 @@ def _policy(path, method):
     if path == '/api/health/deep':
         return 'MANAGER'
     if path in ('/api/health', '/api/voice/config', '/api/stt', '/api/feedback',
-                '/api/qr/resolve', '/api/match', '/api/scan', '/api/diagnostics', '/api/artifacts', '/api/decode-qr', '/api/chat'):
+                '/api/qr/resolve', '/api/match', '/api/scan', '/api/diagnostics', '/api/artifacts', '/api/chat'):
         return 'AUDIENCE'
     if re.fullmatch(r'/api/artifacts/[^/]+(?:/warm)?', path):
         return 'AUDIENCE'

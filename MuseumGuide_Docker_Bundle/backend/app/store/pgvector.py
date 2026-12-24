@@ -502,6 +502,7 @@ def inventory() -> dict[str, dict]:
 def source(folder_id: str, doc_id: str, page: int, sha256: str) -> str:
     """Return the approved page text for a citation, never a same-named document."""
     with connect() as db:
+        db.execute("SET LOCAL statement_timeout='5s'")
         row = db.execute(
             """
             SELECT string_agg(c.text,' ' ORDER BY c.chunk_index)
@@ -511,6 +512,34 @@ def source(folder_id: str, doc_id: str, page: int, sha256: str) -> str:
             (folder_id, doc_id, page, sha256),
         ).fetchone()
     return row[0] or ""
+
+
+def sources_batch(folder_id: str, items: Sequence[tuple[str, int, str]]) -> dict[tuple[str, int], str]:
+    """Fetch approved page texts for multiple (doc_id, page, sha256) tuples in one query."""
+    unique = list(dict.fromkeys(items))
+    if not unique:
+        return {}
+    doc_ids = [d for d, _, _ in unique]
+    pages = [p for _, p, _ in unique]
+    hashes = [h for _, _, h in unique]
+    with connect() as db:
+        db.execute("SET LOCAL statement_timeout='5s'")
+        rows = db.execute(
+            """
+            WITH req AS (
+                SELECT * FROM unnest(%s::text[], %s::integer[], %s::text[]) AS r(doc_id, page, sha256)
+            )
+            SELECT c.doc_id, c.page, string_agg(c.text, ' ' ORDER BY c.chunk_index)
+              FROM req r
+              JOIN folder_chunks_v2 c
+                ON c.folder_id=%s AND c.doc_id=r.doc_id AND c.page=r.page
+              JOIN folder_documents d
+                ON d.doc_id=c.doc_id AND d.folder_id=c.folder_id AND d.sha256=r.sha256
+             GROUP BY c.doc_id, c.page
+            """,
+            (doc_ids, pages, hashes, folder_id),
+        ).fetchall()
+    return {(doc_id, page): text or "" for doc_id, page, text in rows}
 
 
 @dataclass(frozen=True)
@@ -526,6 +555,29 @@ class Evidence:
     language: str = "und"
     section: str | None = None
     parent_index: int = 0
+
+
+def adjacent_chunks(folder_id: str, folder_name: str, approved: Mapping[str, str],
+                    positions: Sequence[tuple[str, int]]) -> list[Evidence]:
+    """Fetch only the requested offsets of currently approved document versions."""
+    keys = sorted({(doc, index, approved[doc]) for doc, index in positions if doc in approved and index >= 0})
+    if not keys:
+        return []
+    docs, indices, hashes = map(list, zip(*keys, strict=True))
+    with connect() as db:
+        db.execute("SET LOCAL statement_timeout='5s'")
+        rows = db.execute("""
+            WITH requested AS (
+                SELECT * FROM unnest(%s::text[], %s::bigint[], %s::text[]) AS r(doc_id,chunk_index,sha256)
+            )
+            SELECT c.folder_id,c.folder_name,c.doc_id,c.doc_name,c.page,c.chunk_index,c.text,d.sha256,
+                   c.language,c.section,c.parent_index
+              FROM folder_chunks_v2 c
+              JOIN folder_documents d USING (folder_id,doc_id)
+              JOIN requested r ON r.doc_id=c.doc_id AND r.chunk_index=c.chunk_index AND r.sha256=d.sha256
+             WHERE c.folder_id=%s AND c.folder_name=%s
+        """, (docs, indices, hashes, folder_id, folder_name)).fetchall()
+    return [Evidence(*row) for row in rows]
 
 
 def search(

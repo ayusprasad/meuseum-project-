@@ -11,8 +11,7 @@ function RecordView({item,open}){
   const uploaded=item.source==='uploaded'
   const primary=['Date','Culture or place','Materials and technique','Accession number'].filter(k=>details[k])
   const other=Object.keys(details).filter(k=>!primary.includes(k)&&k!=='Maker'&&k!=='Object type')
-  const summary=item.summary?.trim()
-  const generated=summary?.startsWith('The catalogue lists ')
+  const summary=item.description_verified&&item.summary?.trim()
   const rows=keys=><dl>{keys.map(key=><div key={key}><dt>{key==='Materials and technique'?'Medium':key}</dt><dd>{details[key]}</dd></div>)}</dl>
   return <div className="mg-object">
     <div className="mg-breadcrumbs">
@@ -20,22 +19,24 @@ function RecordView({item,open}){
       <Link className="mg-link" to="/"><Icon name="scan" size={18}/>Scan another</Link>
     </div>
     <section className="mg-record">
-      <div className="mg-mat">
+      <figure className="mg-figure">
+        <div className="mg-mat">
         {failed||!item.image_url?.trim()?<NoPicture/>:<button type="button" className="visitor-image-open"
           onClick={open} aria-label={'View a larger image of '+item.name}>
           <img src={item.image_url} alt={item.name} onError={()=>fail(true)}/>
           <span className="mg-circle"><Icon name="expand"/></span>
         </button>}
-      </div>
+        </div>
+        {summary&&<figcaption className="mg-summary">{summary}</figcaption>}
+      </figure>
       <div className="mg-info">
         <div className="mg-category">{[details['Object type'],item.id].filter(Boolean).join('   /   ')}</div>
         <h1>{item.name}</h1>
         {details.Maker&&<p className="mg-maker">{details.Maker}</p>}
         {uploaded&&<p>Community contribution {item.uploaded_at&&' · '+new Date(item.uploaded_at*1000).toLocaleDateString()}</p>}
-        {summary&&!generated&&<p className="mg-summary">{summary}</p>}
         {primary.length>0&&rows(primary)}
-        {(other.length>0||generated)&&<details><summary>More about this object</summary>
-          {generated&&<p className="mg-summary">{summary}</p>}{rows(other)}
+        {other.length>0&&<details><summary>More about this object</summary>
+          {rows(other)}
         </details>}
         <div className="mg-actions">
           <button className="mg-action" onClick={()=>{
@@ -58,28 +59,17 @@ function RecordView({item,open}){
   </div>
 }
 
-function GuideIntro({item,ask,focus,busy,change}){
-  const [docs,update]=React.useState(item.documents||[])
-  const [stale,warn]=React.useState(false)
-  React.useEffect(()=>{
-    const ctl=new AbortController()
-    let timer
-    async function refresh(){
-      try{
-        const result=await fetch('/api/artifacts/'+encodeURIComponent(item.id)+'?via=refresh',{cache:'no-store',signal:ctl.signal})
-        if(!result.ok)throw Error()
-        const row=await result.json()
-        if(row.folder_id!==item.folder_id)throw Error()
-        if(!ctl.signal.aborted){update(row.documents);warn(false)}
-      }catch{if(!ctl.signal.aborted)warn(true)}
-      if(!ctl.signal.aborted)timer=setTimeout(refresh,15000)
-    }
-    timer=setTimeout(refresh,15000)
-    return ()=>{ctl.abort();clearTimeout(timer)}
-  },[item.id])
-  React.useEffect(()=>{
-    if(focus&&!busy&&!docs.some(d=>d.doc_id===focus))change('')
-  },[docs,focus,busy])
+function AnswerBody({message}){
+  const blocks=message.result?.blocks
+  if(!blocks?.length||message.error||message.stopped)return <span className="bubble-text">{message.text}</span>
+  const line=block=><>{block.text}{block.refs?.map(n=><sup key={n}> [{n}]</sup>)}</>
+  return <div className="bubble-text guide-answer">
+    <p>{line(blocks[0])}</p>
+    {blocks.length>1&&<ul>{blocks.slice(1).map((block,i)=><li key={i}>{line(block)}</li>)}</ul>}
+  </div>
+}
+
+function GuideIntro({item,ask}){
   const prompts=[]
   const details=item.details||{}
   if(details.Date)prompts.push('When was this made?')
@@ -88,15 +78,6 @@ function GuideIntro({item,ask,focus,busy,change}){
   return <div className="mg-guide-intro">
     <h2>Ask the guide</h2>
     <p>Explore <em>{item.name}</em> with answers from this folder’s approved documents.</p>
-    {docs.length>0&&<label className="mg-focus">Prioritize a document
-      <select disabled={busy} value={focus} onChange={event=>change(event.target.value)}>
-        <option value="">All approved documents</option>
-        {docs.map(d=><option key={d.doc_id} value={d.doc_id} disabled={!d.chunk_count||d.search_status==='failed'}>
-          {d.original_filename} · {d.search_status.replace('_',' ')}{d.index_status==='processing'?' ('+d.progress_current+' / '+(d.progress_total||'…')+' pages)':''}
-        </option>)}
-      </select>
-    </label>}
-    {stale&&<small role="status">Could not refresh document status. Retrying…</small>}
     <div className="mg-prompts">{prompts.map(q=><button type="button" key={q} onClick={()=>ask(q,false)}>{q}</button>)}</div>
   </div>
 }

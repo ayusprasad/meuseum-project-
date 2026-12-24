@@ -52,7 +52,7 @@ Optional settings can be supplied by copying **.env.example** to **.env** before
 
 ### Phone access
 
-For a phone on the same trusted Wi-Fi, set MUSEUM_BIND=0.0.0.0 and PUBLIC_BASE_URL to the computer's LAN origin such as http://192.168.1.20:8000 in .env. Apply with **docker compose up -d --wait**. Allow the dashboard port on the private network. Set the phone app's Server settings to the same origin. HTTP phone browsers can restrict camera and microphone access. Use the native scanner, QR image upload or a trusted HTTPS origin. Keep staff access on a trusted computer. The public Cloudflare tunnel is deliberately outside local startup.
+For a phone on the same trusted Wi-Fi, set MUSEUM_BIND=0.0.0.0 and PUBLIC_BASE_URL to the computer's LAN origin such as http://192.168.1.20:8000 in .env. Apply with **docker compose up -d --wait**. Allow the dashboard port on the private network. Set the phone app's Server settings to the same origin. HTTP phone browsers can restrict camera and microphone access. Use the native scanner or a trusted HTTPS origin. Keep staff access on a trusted computer. The public Cloudflare tunnel is deliberately outside local startup.
 
 ## Stop, restart or reset
 

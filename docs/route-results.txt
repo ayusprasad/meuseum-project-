@@ -45,7 +45,6 @@ backend GET /media/{folder}/{filename:path} 200,404
 backend GET /{full_path:path} 200
 backend POST /api/artifacts/{ident}/warm 202
 backend POST /api/chat 200
-backend POST /api/decode-qr 200
 backend POST /api/feedback 202
 backend POST /api/manager/knowledge/rescan 200
 backend POST /api/match 200

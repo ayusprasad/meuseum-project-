@@ -62,10 +62,10 @@ def check(client, principal):
         assert doc["chunk_count"] == pgvector.inventory()[key]["chunk_count"] > 0
         print("Automatically indexed", doc["original_filename"], doc["chunk_count"], storage.search_status(doc))
 
-    def ask(question, focus, expected=200, artifact=folder):
+    def ask(question, expected=200, artifact=folder):
         sign_in(VISITOR)
         response = client.post("/api/chat", json={"folder_id": folder, "artifact_id": artifact,
-                                                   "document_id": focus, "question": question})
+                                                   "question": question})
         assert response.status_code == expected, response.text
         if expected != 200:
             return
@@ -86,34 +86,32 @@ def check(client, principal):
     data = pdf("MAKER\nAmelia Quince\nDATE\n1955\nNOTES\nA studio record for the archive sample.")
     key = upload("studio.pdf", data)
     upload("duplicate.pdf", data, 409)
-    ask("Who made it?", key, 404)
-    assert not ask("Who made it?", None)["citations"]
+    assert not ask("Who made it?")["citations"]
     assert key not in pgvector.inventory()
     print("PASS duplicate and unapproved")
     approve(key)
     assert client.get("/api/diagnostics").json()["scan_to_chat"]["status"] == "PASS"
-    ask("Who made it?", key, 404, other)
-    assert "Amelia Quince" in ask("Who made it?", key)["answer"]
+    ask("Who made it?", 404, other)
+    assert "Amelia Quince" in ask("Who made it?")["answer"]
     second = upload("note.pdf", pdf("MATERIALS AND TECHNIQUE\nviolet porcelain\nDATE\n1960\nNOTES\nThe studio archive catalogue."))
     approve(second)
-    assert "violet porcelain" in ask("What is the material?", key)["answer"]
-    conflict = ask("What is the date?", key)
+    assert "violet porcelain" in ask("What is the material?")["answer"]
+    conflict = ask("What is the date?")
     assert {c["doc_id"] for c in conflict["citations"]} == {key,second}
     assert all(year in conflict["answer"] for year in ["1955","1960"])
     print("PASS supporting file, folder checks and conflict")
     change = upload("revision.pdf", pdf("MAKER\nOrion Azure\nNOTES\nA corrected maker attribution from the studio."), previous=key)
-    assert "Amelia Quince" in ask("Who made it?", key)["answer"]
+    assert "Amelia Quince" in ask("Who made it?")["answer"]
     approve(change)
-    ask("Who made it?", key, 404)
     assert key not in pgvector.inventory()
     assert any(p.read_bytes() == data for p in (storage.ROOT/".versions").glob("*.pdf"))
-    assert "Orion Azure" in ask("Who made it?", change)["answer"]
+    assert "Orion Azure" in ask("Who made it?")["answer"]
     sign_in(MANAGER)
     assert client.delete(f"{path}/{second}").status_code == 200
-    ask("What is the material?", second, 404)
+    assert not ask("What is the material?")["citations"]
     assert second not in pgvector.inventory()
     assert client.get(f"{path}/{second}/source?page=1").status_code == 404
-    assert "violet porcelain" not in ask("Who made it?", change)["answer"]
+    assert "violet porcelain" not in ask("Who made it?")["answer"]
     print("PASS replacement, archive and removal")
     wait_for(change, lambda d: d["graph_status"] == "ready")
     print("PASS background graph ready")
@@ -122,7 +120,7 @@ def check(client, principal):
     repaired = wait_for(change, lambda d: d["index_epoch"] > 0 and d["index_status"] == "indexed")
     assert repaired["chunk_count"] == pgvector.inventory()[change]["chunk_count"] == 1
     wait_for(change, lambda d: d["graph_status"] == "ready")
-    assert "Orion Azure" in ask("Who made it?", change)["answer"]
+    assert "Orion Azure" in ask("Who made it?")["answer"]
     print("PASS automatic periodic repair without duplicates")
 
 

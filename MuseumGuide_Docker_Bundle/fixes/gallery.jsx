@@ -10,7 +10,6 @@ const paths = {
   sun:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4',
   bookmark:'M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z',
   scan:'M3 8V4a1 1 0 0 1 1-1h4m8 0h4a1 1 0 0 1 1 1v4m0 8v4a1 1 0 0 1-1 1h-4m-8 0H4a1 1 0 0 1-1-1v-4M7 7h3v3H7Zm7 0h3v3h-3ZM7 14h3v3H7Zm7 0h.1m2.9 0v3h-3',
-  upload:'M12 16V3m-5 5 5-5 5 5M3 14v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5',
   left:'M20 12H4m7-7-7 7 7 7', right:'M4 12h16m-7-7 7 7-7 7', diag:'M5 19 19 5M6 5h13v13',
   close:'M5 5l14 14M5 19 19 5', expand:'M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6',
   search:'M17.5 10.5a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM16 16l5 5',
@@ -105,6 +104,7 @@ export function GalleryCard({item,priority=false}) {
       </div>
       <h3>{item.name}</h3>
       <p>{credit(item)||item.id}</p>
+      {item.summary&&<p className="mg-summary">{item.summary}</p>}
     </Link>
     <SaveButton item={item}/>
   </article>

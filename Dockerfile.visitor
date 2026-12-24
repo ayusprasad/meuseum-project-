@@ -2,20 +2,20 @@ FROM node:24-bookworm-slim AS web
 WORKDIR /src/app/mobile
 ENV CI=1 EXPO_NO_TELEMETRY=1 EXPO_NO_DOTENV=1
 RUN npm install --global --no-audit --no-fund pnpm@11.25.0
-COPY github-source/app/mobile/package.json github-source/app/mobile/pnpm-lock.yaml github-source/app/mobile/pnpm-workspace.yaml ./
-COPY github-source/app/mobile/patches/ patches/
+COPY app/mobile/package.json app/mobile/pnpm-lock.yaml app/mobile/pnpm-workspace.yaml ./
+COPY app/mobile/patches/ patches/
 RUN pnpm install --frozen-lockfile
 
 # The catalogue generator resolves this file relative to app/mobile/scripts.
-COPY github-source/streamlit_data/exhibits.json /src/streamlit_data/
-COPY github-source/app/mobile/scripts/prepare-web-data.mjs scripts/
-COPY github-source/app/mobile/*.ts github-source/app/mobile/*.tsx github-source/app/mobile/app.config.js github-source/app/mobile/tsconfig.json ./
+COPY streamlit_data/exhibits.json /src/streamlit_data/
+COPY app/mobile/scripts/prepare-web-data.mjs scripts/
+COPY app/mobile/*.ts app/mobile/*.tsx app/mobile/app.config.js app/mobile/tsconfig.json ./
 # Leave EXPO_PUBLIC_API_URL unset so each browser uses its own origin.
 RUN pnpm run build:web --max-workers 2 && test -s dist/index.html && test -s dist/data/exhibits-index.json && test -s dist/data/jsQR.js
 
 FROM museum-guide-app:local
 WORKDIR /visitor
-COPY github-source/integration/bridge.py integration/
+COPY integration/bridge.py integration/
 COPY --from=web /src/app/mobile/dist/ app/mobile/dist/
 COPY --from=web /src/app/mobile/public/data/exhibits/ app/mobile/public/data/exhibits/
 USER museum

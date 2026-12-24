@@ -18,8 +18,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -DebugApk -Tools
 The debug build produces MuseumLens-debug.apk (org.museum.lens.debug).
 It uses its own signing key under %LOCALAPPDATA%\MuseumLens\debug. You
 can install it alongside the normal app. The normal build command omits
--DebugApk and writes MuseumLens.apk (org.museum.lens). The original
-release APK predates folder codes until this command is run. The normal
+-DebugApk and writes MuseumLens.apk (org.museum.lens). Rebuild before
+installing to include changes to the native scanner. The normal
 build uses %LOCALAPPDATA%\MuseumLens for signing. Keep release and debug
 keys and passwords private and backed up. Reuse the original key for
 in-place upgrades.
@@ -42,9 +42,8 @@ last command. An optional second argument limits the sample, for example
 The optional test may affect analytics. Test the Android
 permission flow, WebView, printing and optical quality on a device.
 
-Camera, photo picker and manual entry all use the same resolver on HTTP.
+The live camera and manual entry use the same resolver on HTTP.
 HTTPS uses the dashboard scanner, with WebView video capture restricted
 to the configured origin. Folder chat, citations, missing image
 placeholders and PDF forms come from the live dashboard. The native file
 chooser passes content URIs to WebView without reading PDFs into memory.
-The scanner down-samples photos for decoding and has no upload byte cap.

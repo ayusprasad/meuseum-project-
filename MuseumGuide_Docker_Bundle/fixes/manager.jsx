@@ -267,7 +267,7 @@ function Recent({data}){
     {!items.length&&<p className="ds-blank ds-muted">No activity recorded for this period.</p>}
     {items.slice(0,expanded?30:5).map(item=>{
       const scanned=item.kind==='scan'
-      const source=({camera:'Camera scan',upload:'QR upload',paste:'Pasted QR code',qr:'QR scan',link:'Direct link',collection:'Collection'})[item.source]||'Artwork opened'
+      const source=({camera:'Camera scan',qr:'QR scan',link:'Direct link',collection:'Collection'})[item.source]||'Artwork opened'
       const body=<>
         <span className={'ds-event-icon '+item.kind}><Glyph name={scanned?'scan':'chat'} size={17}/></span>
         <div>
