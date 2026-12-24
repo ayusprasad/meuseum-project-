@@ -281,6 +281,10 @@ def migrate():
             db.execute("UPDATE documents SET priority=0 WHERE uploaded_by='migration'")
             db.execute("UPDATE documents SET priority=20 WHERE origin='watch'")
             db.execute('INSERT INTO folder_migrations VALUES (?,?)', (QUEUE_VERSION, s.now()))
+        # Re-evaluate cached descriptions once when verification rules change.
+        if db.execute("INSERT OR IGNORE INTO folder_migrations VALUES (?,?)",
+                      ("verified-captions-v1", s.now())).rowcount:
+            db.execute("DELETE FROM artifact_descriptions")
         db.execute(s.CATALOG_VIEW)
         s.refresh_qrs(db)
     # Repeat cleanup after interruptions. Only the old private QR directory is eligible.

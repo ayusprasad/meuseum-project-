@@ -38,7 +38,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\MuseumShare\Phone\build.ps
 & "$env:TEMP\museum-apk\platform-tools\adb.exe" install -r ".\MuseumShare\Phone\MuseumLens-debug.apk"
 ```
 
-The [debug APK](../MuseumShare/Phone/MuseumLens-debug.apk) installs as
+The freshly built debug APK installs as
 `org.museum.lens.debug` alongside the older release. On first launch,
 select **Server settings** and paste the phone URL from the launcher.
 Use **Menu → Server settings** if the network or port changes. Do not
@@ -71,4 +71,4 @@ To verify scanning, follow the [JVM checks](../MuseumShare/Phone/DEVELOPMENT.txt
 On a phone, scan an approved folder, ask a question with evidence across
 two PDFs and check the document and page on each citation. Check the
 **No picture available** placeholder with an imageless folder. Repeat
-with a revoked code, camera access denied and a QR image from the picker.
+with a revoked code and with camera access denied.

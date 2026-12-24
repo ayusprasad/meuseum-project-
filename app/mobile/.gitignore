@@ -1,0 +1,12 @@
+.expo/
+node_modules/
+.env
+.env.local
+.env.*
+.dev.vars*
+.wrangler/
+android/
+ios/
+dist/
+public/data/
+worker-configuration.d.ts

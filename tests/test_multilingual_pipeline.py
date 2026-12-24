@@ -157,7 +157,7 @@ class MultilingualPipelineTests(unittest.TestCase):
         self.assertEqual(hits, [evidence])
         self.assertEqual(models.reranker.seen, [(question, passage)])
 
-    def test_reranker_caps_candidates_and_keeps_graph_evidence(self):
+    def test_reranker_budget_never_excludes_documents_or_graph_evidence(self):
         folders._clear_candidate_cache()
         question = "Which source records the event?"
 
@@ -194,12 +194,13 @@ class MultilingualPipelineTests(unittest.TestCase):
         models = Models()
         with (
             patch.dict(os.environ, {"RERANK_CANDIDATE_LIMIT": "8"}),
-            patch.object(pgvector, "search", return_value=vectors),
+            patch.object(pgvector, "search", side_effect=lambda f, slug, allowed, *a, **kw:
+                         [v for v in vectors if v.doc_id in allowed]),
             patch.object(pgvector, "graph_search", return_value=[graph]),
         ):
             folders.retrieve(folder, question, models, approved)
 
-        self.assertEqual(len(models.reranker.seen), 8)
+        self.assertEqual(len(models.reranker.seen), len(approved))
         self.assertIn((question, graph.text), models.reranker.seen)
 
     def test_graph_keeps_only_exactly_cited_source_relations(self):

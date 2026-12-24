@@ -202,7 +202,7 @@ if p.exists():
 
 
 def build_ui():
-    ts=ROOT/'github-source/app/mobile/node_modules/typescript/lib/typescript.js'
+    ts=ROOT/'app/mobile/node_modules/typescript/lib/typescript.js'
     if not ts.exists() and not (BUNDLE/'fixes/node_modules/typescript/lib/typescript.js').exists():
         tool=shutil.which('npm') or shutil.which('pnpm')
         if not tool:

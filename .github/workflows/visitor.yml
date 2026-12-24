@@ -1,0 +1,35 @@
+name: Visitor and Worker
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  visitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_NO_DOTENV: "1"
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Reproduce the Workers Builds command at the repository root
+        run: npm install --prefix app/mobile --no-package-lock --no-audit --no-fund && npm run build:web --prefix app/mobile
+      - run: npm run typecheck --prefix app/mobile
+      - run: npm run test:worker --prefix app/mobile
+      - name: Validate the Worker and static assets without deploying
+        run: |
+          test -s app/mobile/dist/index.html
+          test -s app/mobile/dist/data/jsQR.js
+          test -s app/mobile/dist/data/exhibits-index.json
+          app/mobile/node_modules/.bin/wrangler deploy --dry-run --config wrangler.jsonc --outdir "$RUNNER_TEMP/worker"

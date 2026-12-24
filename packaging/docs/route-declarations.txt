@@ -45,7 +45,6 @@ main.py app GET /media/{folder}/{filename:path}
 main.py app GET /{full_path:path}
 main.py app POST /api/artifacts/{ident}/warm
 main.py app POST /api/chat
-main.py app POST /api/decode-qr
 main.py app POST /api/feedback
 main.py app POST /api/manager/knowledge/rescan
 main.py app POST /api/match

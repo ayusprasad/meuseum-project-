@@ -12,7 +12,6 @@ import android.widget.*;
 import java.net.URL;
 import android.webkit.*;
 import android.print.PrintManager;
-import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.concurrent.*;
 
@@ -68,7 +67,7 @@ public class Lens extends Activity {
     PermissionRequest permission;
     ValueCallback<Uri[]> picker;
     String download;
-    static final int LIVE=1, WEB_CAMERA=2, PICK=3, SAVE=4, PHOTO=5;
+    static final int LIVE=1, WEB_CAMERA=2, PICK=3, SAVE=4;
 
     boolean trusted(Uri uri){
         return uri!=null && server.equals(uri.getScheme()+"://"+uri.getAuthority());
@@ -164,12 +163,6 @@ public class Lens extends Activity {
         card.loadUrl(server+"/api/folders/"+id+"/qr");
     }
     void toast(String message){Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
-    void upload(){
-        release();
-        try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*")
-            .addCategory(Intent.CATEGORY_OPENABLE),PHOTO);}
-        catch(ActivityNotFoundException e){toast("No image picker available.");}
-    }
     @Override protected void onActivityResult(int code,int result,Intent intent){
         super.onActivityResult(code,result,intent);
         if(code==PICK && picker!=null){
@@ -184,30 +177,6 @@ public class Lens extends Activity {
                     Guide.download(url,out);
                     runOnUiThread(()->toast("QR code saved."));
                 }catch(Exception e){runOnUiThread(()->toast("Could not save the QR code."));}
-            });
-        }else if(code==PHOTO){
-            scanning=false; reset(); int ticket=generation;
-            label("Reading QR code…",20,WHITE);
-            worker.execute(()->{
-                try{
-                    BitmapFactory.Options opts=new BitmapFactory.Options();
-                    opts.inJustDecodeBounds=true;
-                    try(InputStream in=getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(in,null,opts);}
-                    opts.inJustDecodeBounds=false;opts.inSampleSize=1;
-                    while(Math.max(opts.outWidth,opts.outHeight)/opts.inSampleSize>2048)opts.inSampleSize*=2;
-                    Bitmap bitmap;
-                    try(InputStream in=getContentResolver().openInputStream(uri)){bitmap=BitmapFactory.decodeStream(in,null,opts);}
-                    int w=bitmap.getWidth(),h=bitmap.getHeight();
-                    byte[] pixels=new byte[w*h];int[] row=new int[w];
-                    for(int y=0;y<h;y++){
-                        bitmap.getPixels(row,0,w,0,y,w,1);
-                        for(int x=0;x<w;x++)pixels[y*w+x]=(byte)Color.green(row[x]);
-                    }
-                    bitmap.recycle();
-                    String payload=Guide.decode(pixels,w,h);
-                    if(payload==null)throw new java.io.IOException();
-                    runOnUiThread(()->{if(ticket==generation)lookup(payload);});
-                }catch(Exception e){runOnUiThread(()->{if(ticket==generation)problem("No QR code detected. Choose a clear photo.");});}
             });
         }
     }
@@ -237,7 +206,6 @@ public class Lens extends Activity {
             }else start();
         });
         button("Enter folder code",()->input(false));
-        button("Upload QR image",this::upload);
         button("Back to guide",this::home);
         preview.setSurfaceTextureListener(new TextureView.SurfaceTextureListener(){
             public void onSurfaceTextureAvailable(SurfaceTexture t,int w,int h){ start(); }
@@ -291,7 +259,7 @@ public class Lens extends Activity {
     void start(){
         if(!active || !scanning || opening || !preview.isAvailable())return;
         if(checkSelfPermission(CAMERA)!=PackageManager.PERMISSION_GRANTED){
-            status.setText("Camera access is off. Tap for Settings or upload a QR image.");
+            status.setText("Camera access is off. Tap for Settings or enter a folder code.");
             if(!asked){asked=true;requestPermissions(new String[]{CAMERA},LIVE);}
             return;
         }
@@ -345,7 +313,7 @@ public class Lens extends Activity {
     void cameraError(int ticket){
         if(ticket!=session)return;
         release();
-        status.setText("Camera unavailable. Tap to retry or upload a QR image.");
+        status.setText("Camera unavailable. Tap to retry or enter a folder code.");
     }
     void next(int ticket,int width,int height){
         if(ticket!=session || camera==null)return;
@@ -359,7 +327,7 @@ public class Lens extends Activity {
     void problem(String message){
         scanning=false;reset();label(message,20,WHITE);
         button("Try again",this::scanner);
-        button("Upload QR image",this::upload);
+        button("Enter folder code",()->input(false));
         button("Server settings",()->input(true));
         button("Back to guide",this::home);
     }

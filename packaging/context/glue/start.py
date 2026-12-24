@@ -183,10 +183,12 @@ def ml():
 def health():
  with urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=8) as r:h=json.load(r)
  ready=h.get('readiness',{})
- sys.exit(0 if h.get('status')=='ok' and h.get('llm_state')=='warm' and ready.get('indexes')=='ready' and ready.get('knowledge')=='ready' and ready.get('knowledge_errors')==0 else 1)
+ # Keep the dashboard available to repair individual quarantined documents.
+ sys.exit(0 if h.get('status')=='ok' and h.get('llm_state')=='warm' and ready.get('indexes')=='ready' and ready.get('knowledge')=='ready' else 1)
 def serve(mode):
  if mode=='backend':
   db_env()
+  E['MUSEUM_RAG_TOKEN']=key('MUSEUM_RAG_TOKEN')
   app,port='backend.app.main:app','8000'
  else:
   E['BRIDGE_MODE']=mode

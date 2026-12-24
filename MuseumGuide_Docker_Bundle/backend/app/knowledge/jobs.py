@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 from ..store import pgvector
-from . import legacy, reviews, storage as s
+from . import descriptions, legacy, reviews, storage as s
 
 log = logging.getLogger('museum.jobs')
 
@@ -416,5 +416,6 @@ async def run(state):
     # cannot block the next upload or the periodic repair sweep.
     async with asyncio.TaskGroup() as tasks:
         tasks.create_task(_maintenance(state))
+        tasks.create_task(descriptions.run(state))
         for _ in range(2):
             tasks.create_task(_worker(state))

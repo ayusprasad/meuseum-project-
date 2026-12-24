@@ -1,6 +1,7 @@
 // Test a dynamically chosen public folder's QR against MUSEUM_URL.
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,require('node:path').dirname(process.execPath)]}))
 const assert=require('node:assert/strict')
+const {decodeLabel,scanLabel}=require('./qr-frame.cjs')
 const url=process.env.MUSEUM_URL||'http://127.0.0.1:8000'
 const scan='Scan QR code'
 async function verify(){
@@ -8,7 +9,10 @@ async function verify(){
   assert(folder,'At least one published folder is required')
   const target='/artifact/'+folder.id
   const image=Buffer.from(await (await fetch(url+'/api/folders/'+folder.id+'/qr')).arrayBuffer())
-  const browser=await chromium.launch({channel:'msedge',args:['--use-fake-device-for-media-stream']})
+  // Test the secure camera branch on the LAN with a temporary, fake-device
+  // browser. The ordinary HTTP browser path is exercised by lan-smoke.
+  const browser=await chromium.launch({channel:'msedge',args:['--use-fake-device-for-media-stream',
+    '--no-proxy-server','--unsafely-treat-insecure-origin-as-secure='+new URL(url).origin]})
   try{
     const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
     const page=await ctx.newPage()
@@ -36,10 +40,11 @@ async function verify(){
     await ctx.grantPermissions([])
     await button(scan).click()
     await page.locator('.scan-status').filter({hasText:/denied/i}).waitFor()
-    await page.getByRole('dialog').getByText('Upload QR image').waitFor()
+    await button('Try again').waitFor()
     await button('Close scanner').click()
     console.log('PASS mobile dark theme, slide counter, bottom navigation, tap targets and denied camera')
-    await page.getByLabel('Choose QR image').setInputFiles({name:'folder_qr.png',mimeType:'image/png',buffer:image})
+    const label=await decodeLabel(image,url)
+    await page.goto(label.href)
     await page.waitForURL('**'+target)
     await button('Show QR code').click()
     const download=page.waitForEvent('download')
@@ -52,23 +57,13 @@ async function verify(){
     assert(await page.locator('.mg-print-card').isVisible())
     await page.emulateMedia({media:'screen'})
     await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')))
-    console.log('PASS folder QR upload → '+target+', Download and print-only layout')
+    console.log('PASS folder QR redirect → '+target+', Download and print-only layout')
     await page.goto(url)
     await page.evaluate(()=>{navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('Missing','NotFoundError')}})
     await button(scan).click()
     await page.getByText(/No camera was found/).waitFor()
     await button('Close scanner').click()
-    await page.evaluate(async b64=>{
-      const im=new Image()
-      im.src='data:image/png;base64,'+b64
-      await im.decode()
-      const canvas=document.createElement('canvas')
-      canvas.width=im.width;canvas.height=im.height
-      const draw=()=>canvas.getContext('2d').drawImage(im,0,0)
-      draw()
-      navigator.mediaDevices.getUserMedia=async()=>{setInterval(draw,100);return canvas.captureStream(10)}
-    },image.toString('base64'))
-    await button(scan).click()
+    await scanLabel(page,image)
     await page.waitForURL('**'+target).catch(async e=>{console.log(await page.locator('body').innerText(),errors);throw e})
     await page.locator('.mg-info h1').filter({hasText:folder.name}).waitFor()
     assert.deepEqual(errors,[])
@@ -77,8 +72,10 @@ async function verify(){
       await page.goto(process.env.MUSEUM_LAN)
       await button(scan).click()
       await page.getByText(/Live video is blocked/).waitFor()
-      await page.getByRole('dialog').getByText('Upload QR image').waitFor()
-      console.log('PASS insecure LAN upload fallback')
+      await button('Close scanner').click()
+      await page.getByText('View collection').click()
+      await page.waitForURL('**/collection')
+      console.log('PASS insecure LAN collection browsing')
     }
   }finally{await browser.close()}
 }

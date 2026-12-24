@@ -13,7 +13,7 @@ from typing import Literal
 import uuid
 
 import httpx
-from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, FileResponse, JSONResponse, Response, StreamingResponse
@@ -24,7 +24,7 @@ from .db import mysql as mysql_db
 from .db.sqlite_util import connect_db
 from .knowledge import documents, engine, graph, jobs, migration, storage, watcher
 from .qr.util import decode_image
-from .rag import folders
+from .rag import folders, generate as generation
 from .rag.generate import ProviderError, stream_answer
 from .rag.trace import PipelineTrace, append_trace, find_trace
 from .store import pgvector
@@ -98,7 +98,7 @@ def _load_local_resources():
 PERMISSIONS = 'camera=(self), microphone=(self)'
 DOCUMENT_POLICY = (
     "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; "
+    "style-src 'self' 'unsafe-inline'; font-src 'self'; "
     "connect-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'"
 )
 
@@ -261,7 +261,7 @@ async def guard_and_headers(request: Request, call_next):
         queue.append(now)
 
     try:
-        if request.url.path in ('/api/chat', '/api/reports', '/api/stt', '/api/decode-qr') or (
+        if request.url.path in ('/api/chat', '/api/reports', '/api/stt') or (
             request.method=='POST' and request.url.path.endswith('/documents')):
             response = await call_next(request)
         else:
@@ -320,7 +320,7 @@ async def guard_and_headers(request: Request, call_next):
 
 class Match(BaseModel):
     payload: str = Field(min_length=1, max_length=4096)
-    source: Literal['camera', 'upload', 'paste', 'link'] = 'camera'
+    source: Literal['camera', 'link'] = 'camera'
 
 
 class ChatTurn(BaseModel):
@@ -331,10 +331,7 @@ class ChatTurn(BaseModel):
 class Chat(BaseModel):
     folder_id: str = Field(min_length=1, max_length=100)
 
-    # The published artifact is the catalogue projection of a folder. A
-    # visitor may additionally open an individual document in that artifact.
     artifact_id: str | None = Field(default=None, min_length=1, max_length=100)
-    document_id: str | None = Field(default=None, pattern=r'^[A-Za-z0-9]{1,64}$')
 
     question: str = Field(min_length=1, max_length=2000)
     history: list[ChatTurn] = Field(default_factory=list, max_length=12)
@@ -524,6 +521,7 @@ class ArtifactPayload(BaseModel):
     details: dict
     summary: str
     two_line_summary: str
+    description_verified: bool
     suggested_questions: list[str]
     warmed: bool
     source: str
@@ -539,7 +537,8 @@ def catalogue_payload(row):
     return ArtifactPayload(id=ident, folder_id=ident, artifact_id=ident,
         artifact_no=str(details.get('Accession number') or ident), name=row['display_name'],
         image_url=documents.image_url(ident, row['cover']), details=details,
-        summary=row['description'], two_line_summary=row['description'].split('\n')[0],
+        summary=row.get('caption') or '', two_line_summary=row.get('caption') or '',
+        description_verified=bool(row.get('caption')),
         suggested_questions=json.loads(row['questions'] or '[]'), source=row['source'],
         confidence=None, uploaded_at=row['uploaded_at'], warmed=bool(state.get('models')),
         documents=row.get('documents', []))
@@ -603,9 +602,10 @@ async def browse_artifacts(request: Request, response: Response, search: str = '
         raise HTTPException(422, 'Invalid collection search')
 
     with storage.database() as db:
-        catalog = {r['id']:dict(r) for r in db.execute("""SELECT a.*, (SELECT d.doc_id FROM documents d
+        catalog = {r['id']:dict(r) for r in db.execute("""SELECT a.*, c.caption, (SELECT d.doc_id FROM documents d
             WHERE d.folder_id=a.id AND d.status='approved' AND d.has_images AND d.index_status='indexed'
-            ORDER BY d.id LIMIT 1) cover FROM artifacts a""")}
+            AND d.cancel_requested=0 ORDER BY d.id LIMIT 1) cover FROM artifacts a
+            LEFT JOIN artifact_descriptions c ON c.folder_id=a.id""")}
     if selected:
         rows = [catalog[key] for key in selected if key in catalog]
     else:
@@ -622,7 +622,7 @@ async def browse_artifacts(request: Request, response: Response, search: str = '
         info = json.loads(r.get('details') or '{}')
         return {'id': r['id'], 'folder_id': r['id'], 'name': r['title'], 'source': r['source'],
                 'uploaded_at': r.get('uploaded_at'), 'image_url': documents.image_url(r['id'],r['cover']),
-                'maker': info.get('Maker'), 'date': info.get('Date'),
+                'summary': r['caption'] or '', 'maker': info.get('Maker'), 'date': info.get('Date'),
                 'place': info.get('Culture or place'), 'kind': info.get('Object type')}
 
     query = search.strip().casefold()
@@ -645,20 +645,6 @@ def _upload_guard(request, count):
     if len(queue) + count > config.UPLOAD_RATE_LIMIT_PER_HOUR or sum(t > now - 60 for t in queue) + count > int(os.getenv('UPLOAD_RATE_LIMIT_PER_MINUTE','10')):
         raise HTTPException(429, 'Too many document uploads; please try again later')
     queue.extend([now] * count)
-
-
-@app.post('/api/decode-qr')
-async def decode(file: UploadFile = File(...)):
-    if file.content_type not in {'image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/bmp'}:
-        raise HTTPException(415, 'Please upload an image')
-
-    try:
-        payload = await asyncio.to_thread(decode_image, file.file)
-    except Exception:
-        raise HTTPException(400, 'Could not read image')
-    if not payload:
-        raise HTTPException(422, 'No QR code found in image')
-    return {'payload': payload}
 
 
 @app.get('/api/artifacts/{ident}', response_model=ArtifactPayload)
@@ -688,12 +674,9 @@ def event(kind, data):
     return f'event: {kind}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n'
 
 
-async def folder_answer(ident: str, question: str, history=None, answer_language=None, document_id=None) -> dict:
+async def folder_answer(ident: str, question: str, history=None, answer_language=None) -> dict:
     row, approved = await asyncio.to_thread(storage.snapshot, ident)
-    row['_open_document'] = document_id
     language = folders.reply_language(question, answer_language)
-    if document_id and document_id not in approved:
-        return folders.processing_answer(language) if row['_processing'] else folders._no_answer(language)
     if not approved and row['_processing']:
         return folders.processing_answer(language)
     async with state['chat_slots']:
@@ -704,23 +687,31 @@ async def folder_answer(ident: str, question: str, history=None, answer_language
         latest, current = storage.snapshot(ident)
         versions = {key: version for key, version, _ in latest['_search_revision']}
         prior = {key: version for key, version, _ in row['_search_revision']}
-        if document_id and (document_id not in current or versions.get(document_id) != prior.get(document_id)):
+        if result['citations'] and (current != approved or latest['_search_revision'] != row['_search_revision']
+                                    or latest['_names'] != row['_names']):
             return False
-        pages = {}
+        if result['citations']:
+            refs = {c['ref'] for c in result['citations']}
+            bound = {number for block in result.get('blocks', []) for number in block['refs']}
+            if not refs or bound != refs:
+                return False
+        needed = []
         for citation in result['citations']:
             key, page = citation['doc_id'], citation['page']
             if (citation['folder_id'] != ident or key not in current or current[key] != approved.get(key)
+                    or citation['doc_name'] != latest['_names'].get(key)
                     or versions.get(key) != prior.get(key)):
                 return False
-            if (key, page) not in pages:
-                pages[key, page] = pgvector.source(ident, key, page, current[key])
-            if not citation['text'] or citation['text'] not in pages[key, page]:
+            needed.append((key, page, current[key]))
+        pages = pgvector.sources_batch(ident, needed) if needed else {}
+        for citation in result['citations']:
+            if not citation['text'] or citation['text'] not in pages.get((citation['doc_id'], citation['page']), ''):
                 return False
         return True
 
     if not await asyncio.to_thread(verified):
-        return folders._no_answer(folders.reply_language(question, answer_language))
-    if not result['citations'] and row['_processing']:
+        raise ProviderError('Source changed during verification')
+    if not result['citations'] and row['_processing'] and result.get('search_status') != 'incomplete':
         return folders.processing_answer(language)
     return result
 
@@ -733,20 +724,12 @@ async def chat(body: Chat, request: Request):
         raise HTTPException(503, 'The guide is warming up. Try again shortly.')
     ident = body.folder_id
     # Middleware checks the configured audience login and session policy.
-    # Resolve the public artifact server-side and validate the optional file
-    # against the same approval allowlist used by public source downloads.
     access.require(request, 'AUDIENCE')
     if body.artifact_id is not None and body.artifact_id != ident:
         raise HTTPException(404, 'Artifact unavailable in this folder.')
     body.artifact_id = ident
     def lookup():
         with storage.database() as db:
-            if body.document_id:
-                selected = db.execute("""SELECT doc_id FROM documents WHERE folder_id=? AND doc_id=?
-                    AND status='approved' AND cancel_requested=0""", (ident, body.document_id)).fetchone()
-                if not selected:
-                    raise HTTPException(404, 'Document unavailable in this folder.')
-                body.document_id = selected['doc_id']
             return storage.folder(db, ident)
     row = await asyncio.to_thread(lookup)
     body.session_id = body.session_id or request.state.visitor_session
@@ -766,28 +749,47 @@ async def chat(body: Chat, request: Request):
         try:
             yield event('status', dict(branch='retrieving', pages=[], request_id=rid))
             token = folders.request_timings.set(timings)
+            usage = {}
+            stats_token = generation.request_stats.set(usage)
             try:
-                async with asyncio.timeout(float(os.getenv('CHAT_TIMEOUT_SECONDS', '240'))):
-                    result = await folder_answer(
-                        ident, body.question, [turn.model_dump() for turn in body.history], body.answer_language,
-                        body.document_id
-                    )
+                deadline = asyncio.timeout(float(os.getenv('CHAT_TIMEOUT_SECONDS', '240')))
+                try:
+                    async with deadline:
+                        result = await folder_answer(
+                            ident, body.question, [turn.model_dump() for turn in body.history], body.answer_language
+                        )
+                except TimeoutError:
+                    if not deadline.expired():
+                        raise
+                    result = folders.incomplete(folders.reply_language(body.question, body.answer_language))
             finally:
                 folders.request_timings.reset(token)
+                generation.request_stats.reset(stats_token)
+                timings.update({k: usage.get(k, 0) for k in ('llm_calls', 'prompt_tokens', 'completion_tokens')})
             citations = result['citations']
+            verified = result.get('verified') is True and bool(citations)
+            if citations and not verified:
+                raise ProviderError('Missing verification result')
+            timings['verification'] = ('partial' if result.get('partial') else 'passed') if verified else (
+                result.get('search_status', 'no_evidence'))
             pages = sorted({c['page'] for c in citations})
             path = 'corrective_rag_extract' if citations else 'refusal_no_evidence'
             ids = [f"{c['doc_id']}:{c['chunk_index']}" for c in citations]
             trace = PipelineTrace(ident)
             trace.data.update(request_id=rid, folder_id=ident, path=path, source='folder',
-                              integrity={'passed':True}, generation={'chunk_ids':ids})
+                              integrity={'passed':verified}, generation={'chunk_ids':ids})
             trace.data['vector_db'].update(queried=True, artifact_id=ident, folder_id=ident,
                                           collection='folder_chunks_v2', chunk_ids=ids, pages=pages)
-            trace.data['llm'].update(model=config.LLM_MODEL, used=bool(citations))
+            trace.data['llm'].update(model=config.LLM_MODEL, used=bool(usage.get('llm_calls')),
+                                     prompt_tokens=usage.get('prompt_tokens'), output_tokens=usage.get('completion_tokens'))
             pipeline = dict(trace.pipeline(), folder_id=ident, artifact_id=ident,
-                            document_id=body.document_id, citations=citations)
-            scores = dict(status='ready', search_status=result.get('search_status', 'searchable'), refusal={'refused':not citations},
-                          supported_count=len(citations), unsupported_count=0, hallucination_check='Passed')
+                            verification=timings['verification'], citations=citations)
+            claims = [block for block in result.get('blocks', []) if block['refs']]
+            scores = dict(status='ready', search_status=result.get('search_status', 'searchable'),
+                          refusal={'refused': not citations,
+                                   'reason_code': None if citations or result.get('search_status') else 'not_in_records'},
+                          supported_count=len(claims), scored_sentence_count=len(claims), unsupported_count=0,
+                          hallucination_check='Passed' if verified else 'Not applicable')
             answer_text = result['answer']
             timings['ttft_ms'] = round((time.perf_counter()-started)*1000, 2)
             for start in range(0, len(answer_text), 120):
@@ -803,24 +805,27 @@ async def chat(body: Chat, request: Request):
                         total_ms=round((time.perf_counter()-started)*1000,2), error=False,
                         session_salt=state['qa_session_salt'], user_id=who.get('id'), role=who.get('role','AUDIENCE'))
                     scores['qa_id'] = state['qa_logger'].enqueue_qa(entry, sources)
-            except Exception:
-                log.exception('Could not save chat analytics')
+            except Exception as exc:
+                log.warning('Could not save chat analytics request=%s cause=%s', rid, type(exc).__name__)
             yield event('sources', pages)
-            yield event('result', dict(result, audio_ready=bool(citations),
-                validation={'crag_grade':'Correct' if citations else 'Incorrect',
-                            'claim_checks':[dict(doc_id=c['doc_id'],page=c['page'],supported=True)
+            yield event('result', dict(result, audio_ready=verified, verified=verified,
+                validation={'crag_grade':('Partial' if result.get('partial') else 'Correct') if verified else 'Incorrect',
+                            'claim_checks':[dict(doc_id=c['doc_id'], page=c['page'], supported=verified,
+                                                 claims=[i for i, block in enumerate(claims, 1)
+                                                         if c['ref'] in block['refs']])
                                             for c in citations],
                             'hallucination_check':scores['hallucination_check']}))
-            yield event('done', dict(request_id=rid, groundedness={'ok':bool(citations)}, pipeline=pipeline))
+            yield event('done', dict(request_id=rid, groundedness={'ok':verified}, pipeline=pipeline))
             yield event('scores', scores)
         except Exception as exc:
             outcome = type(exc).__name__
+            timings['verification'] = 'unavailable'
             log.warning('Chat verification interrupted request=%s cause=%s', rid, outcome)
             yield event('error', 'The guide could not verify an answer. Please try again.')
         finally:
             state['chat_active'] -= 1
             timings['total_ms'] = round((time.perf_counter()-started)*1000, 2)
-            state['metrics']['last_chat_ms'] = timings
+            state['metrics']['last_chat_ms'] = {k: v for k, v in timings.items() if k.endswith('_ms')}
             logging.getLogger('uvicorn.error').info(json.dumps(
                 dict(event='chat', request_id=rid, outcome=outcome, **timings), separators=(',', ':')
             ))

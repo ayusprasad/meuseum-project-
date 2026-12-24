@@ -1,6 +1,7 @@
 // Run only on a disposable Compose project. See document-workflow.cjs for the volume guards.
 const {origin,owner,nonce}=require('./document-workflow.cjs')
 const {run}=require('./folder-browser.cjs')
+const {decodeLabel,scanLabel}=require('./qr-frame.cjs')
 const assert=require('node:assert/strict')
 
 async function refresh(browser){
@@ -24,13 +25,8 @@ async function refresh(browser){
     const label=await visitor.request.get(path+'/qr')
     assert(label.ok())
     const image=await label.body()
-    const decoded=await visitor.request.post(origin+'/api/decode-qr',{
-      multipart:{file:{name:'folder_qr.png',mimeType:'image/png',buffer:image}}
-    })
-    const {payload}=await decoded.json()
-    const url=new URL(payload)
-    assert.match(url.pathname,/^\/f\/[a-zA-Z0-9_-]{43}$/)
-    assert(!payload.includes(id))
+    const url=await decodeLabel(image,origin)
+    assert(!url.href.includes(id))
     const token=url.pathname.slice(3)
     const match=await visitor.request.get(origin+'/api/qr/resolve?code='+token)
     assert.equal((await match.json()).folder_id,id)
@@ -49,7 +45,7 @@ async function refresh(browser){
     await guide.getByText(/not available in the documents of this folder/i).first().waitFor()
     assert.equal(await guide.locator('.score-sources .page-chip').count(),0)
     await guide.goto(origin)
-    await guide.getByLabel('Choose QR image').setInputFiles({name:'folder_qr.png',mimeType:'image/png',buffer:image})
+    await scanLabel(guide,image)
     await guide.waitForURL('**/artifact/'+id)
     await box.waitFor()
     await guide.close()
@@ -61,7 +57,7 @@ async function refresh(browser){
     path=null
     await collection.getByText('No artworks found').waitFor({timeout:17000})
     assert.deepEqual(errors,[])
-    console.log('PASS new folder appears on focus, token and image open scoped chat, absent evidence refused, deletion refreshes collection and invalidates token')
+    console.log('PASS new folder appears on focus, token and camera open scoped chat, absent evidence refused, deletion refreshes collection and invalidates token')
   }finally{
     if(path)await manager.request.delete(path,{headers})
     await manager.close()

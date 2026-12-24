@@ -87,8 +87,7 @@ body:has(.mg-dialog[open]) {overflow:hidden}
 .mg-hero .mg-action{min-height:52px;font-size:16px;font-weight:630;padding:0 23px}
 .mg-hero .mg-scan{background:var(--mg-gold);color:#14251f}
 .mg-hero .mg-scan:hover{background:#fbe2b3}
-.mg-hero .mg-upload{background:#101c1870;border-color:#fff9e7aa;color:#fffdf7}
-.mg-hero .mg-upload:hover,.mg-pager button:hover{background:#fff3;border-color:#fff}
+.mg-pager button:hover{background:#fff3;border-color:#fff}
 .mg-hero-foot,.mg-title-row,.mg-breadcrumbs{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .mg-pager{gap:10px;font:500 13px/1 var(--font-body);font-variant-numeric:tabular-nums;letter-spacing:.045em}
 .mg-pager button{width:38px;height:38px;border-color:#fff9;background:transparent;color:inherit}
@@ -160,7 +159,9 @@ body:has(.mg-dialog[open]) {overflow:hidden}
 .mg-category{font:650 12px/1.4 var(--font-body);text-transform:uppercase;letter-spacing:.14em;color:var(--accent);white-space:pre-wrap}
 #main-content .mg-info h1{margin:14px 0 20px;font-size:clamp(38px,3.8vw,64px);line-height:1.07;text-wrap:pretty}
 #main-content .mg-info .mg-maker{font:italic 430 21px/1.45 var(--font-display);margin:-10px 0 22px;color:var(--muted)}
-#main-content .mg-info .mg-summary{font-size:17px;line-height:1.6;white-space:pre-line;margin:18px 0}
+.mg-figure{min-width:0;margin:0}
+.mg-figure .mg-summary{font-size:clamp(16px,1.2vw,18px);line-height:1.55;white-space:pre-line;overflow-wrap:anywhere;margin:14px 0 0}
+#main-content .mg-card p.mg-summary{display:block;overflow:visible;margin-top:9px;color:inherit}
 .mg-info dl{margin:0;font-size:15px;line-height:1.5}
 .mg-info dl>div{display:grid;grid-template-columns:minmax(110px,29%) 1fr;gap:20px;padding:13px 0;border-top:1px solid var(--line)}
 .mg-info dt{font-weight:520;color:var(--muted)}
@@ -403,5 +404,9 @@ body:has(.mg-dialog[open]) {overflow:hidden}
   @keyframes mg-appear{from{opacity:.5}}
 }
 @media(prefers-reduced-motion:reduce){html:root{scroll-behavior:auto}}
-.mg-focus{display:grid;gap:6px;text-align:left;margin:12px 0;font-size:.9rem;min-width:0}
-.mg-focus select{font:inherit;color:inherit;border:1px solid currentColor;border-radius:8px;background:transparent;padding:8px;width:100%;min-width:0}
+.guide-answer{overflow-wrap:anywhere;white-space:normal}
+.guide-answer p{margin:0}
+.guide-answer ul{margin:.6rem 0 0;padding-inline-start:1.35rem}
+.guide-answer li+li{margin-top:.4rem}
+.guide-answer sup{font-size:.72em;font-weight:600}
+.guide-source-heading{display:block;margin-top:.8rem}

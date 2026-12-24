@@ -7,7 +7,7 @@ const {networkInterfaces} = require('node:os')
 const path = require('node:path')
 const ip = parseEnv(readFileSync(path.join(__dirname, '..', '.env'), 'utf8')).MUSEUM_LAN_IP
 assert(Object.values(networkInterfaces()).flat().some(n => n.family === 'IPv4' && !n.internal && n.address === ip))
-const site = 'http://' + ip
+const site = 'http://' + ip + ':8000'
 const folder = 'DOC-706579267322'
 
 async function ask(origin, question) {
@@ -54,7 +54,7 @@ async function main() {
     assert(page.text.includes(ref.text) && ref.text.length > 0)
   }
   console.log('PASS streamed answer, manuscript attribution and source pages', {qa_id:events.scores.qa_id})
-  const visitor = await (await ask(site + ':8767', 'What is the material?')).json()
+  const visitor = await (await ask('http://' + ip + ':8767', 'What is the material?')).json()
   assert.equal(visitor.outcome, 'answered')
   assert.match(visitor.answer, /paper/i)
   assert(visitor.sources.length && visitor.sources.every(s => refs.some(r => s.doc_id === r.doc_id)))

@@ -1,6 +1,7 @@
 // Node 20+ acceptance test. Only a dedicated test stack and its disposable volumes are allowed.
 // node tests/document-workflow.cjs --project museum_foldertest
 const assert=require('node:assert/strict')
+const {decodeLabel}=require('./qr-frame.cjs')
 const crypto=require('node:crypto')
 const {execFileSync}=require('node:child_process')
 const {parseArgs}=require('node:util')
@@ -131,11 +132,7 @@ async function run(){
   }
   async function code(folder){
     const png=await visitor.request(folder+'/qr',{raw:true})
-    const body=new FormData()
-    body.set('file',await png.blob(),'folder_qr.png')
-    const {payload}=await visitor.post('/api/decode-qr',body)
-    assert.match(payload,/\/f\/[a-zA-Z0-9_-]{43}$/)
-    return payload
+    return (await decodeLabel(Buffer.from(await png.arrayBuffer()),origin)).href
   }
   try{
     const a=await create('Folder A'),b=await create('Folder B')
@@ -147,7 +144,7 @@ async function run(){
     await visitor.request('/api/qr/resolve?code='+encodeURIComponent(codeA),{expected:404})
     const current=await code(pa)
     assert.notEqual(current,codeA)
-    assert.equal((await visitor.post('/api/scan',{payload:current,source:'upload'})).folder_id,a.folder_id)
+    assert.equal((await visitor.post('/api/scan',{payload:current,source:'camera'})).folder_id,a.folder_id)
     console.log('PASS roles, CSRF, distinct tokens, revocation and QR scan')
 
     const bytes=pdf()
