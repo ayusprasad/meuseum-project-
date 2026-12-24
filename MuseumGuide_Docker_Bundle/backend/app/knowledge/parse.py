@@ -405,6 +405,10 @@ def table_pages(rows, first_page, title=''):
 def extract_source(path, first_page=1, resume_page=1):
     """Stream supported source formats into page-like citation units."""
     suffix = path.suffix.casefold()
+    # Each photo maps to one known page. Already committed pages need no file I/O.
+    if suffix in PHOTO_SUFFIXES and first_page < resume_page:
+        yield dict(page=first_page, text='', thumb=None, flagged=False, ocr=False, skip=True)
+        return
     if path.stat().st_size > int(os.getenv('KNOWLEDGE_MAX_MB', '4096')) * 1024 * 1024:
         fail('file_limit')
     if suffix in {'.docx', '.pptx', '.xlsx'}:
@@ -416,9 +420,6 @@ def extract_source(path, first_page=1, resume_page=1):
                 yield row
         return
     if suffix in PHOTO_SUFFIXES:
-        if first_page < resume_page:
-            yield dict(page=first_page, text='', thumb=None, flagged=False, ocr=False, skip=True)
-            return
         from PIL import Image
         with Image.open(path) as source:
             if source.width * source.height > 64_000_000 or path.stat().st_size > 128 * 1024 * 1024:
