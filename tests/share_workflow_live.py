@@ -12,6 +12,7 @@ import re
 import secrets
 import time
 
+from backend.app.qr.util import decode_image
 import httpx
 from PIL import Image
 import pymupdf
@@ -109,7 +110,7 @@ def curator_access(account):
 def qr(folder, ident):
     def code():
         png = call(guest, folder + '/qr').content
-        return post(guest, '/api/decode-qr', files={'file':('qr.png', png, 'image/png')}).json()['payload']
+        return decode_image(png)
 
     old = code()
     assert call(guest, '/api/qr/resolve', params={'code':old}).json()['folder_id'] == ident

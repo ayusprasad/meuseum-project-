@@ -42,17 +42,22 @@ class GroundingTests(unittest.IsolatedAsyncioTestCase):
             body = json.loads(request.content)
             prompt = body["messages"][0]["content"]
             self.assertIn(FOLDER["display_name"], prompt)
-            if "sources" in body["format"]["properties"]:
+            if "queries" in body["format"]["properties"]:
+                result = {"queries": ["material", "creation date", "material and year"], "wide": False, "steps": []}
+            elif "sources" in body["format"]["properties"]:
                 self.assertEqual(body["options"]["temperature"], 0)
                 result = selection
             else:
-                result = {"supported": support}
+                result = {"supported": support, "conflict": False,
+                          "checks": [support] * len(json.loads(body["messages"][1]["content"])["answer"])}
             return httpx.Response(200, json={"message": {"content": json.dumps(result)}})
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(provider)) as client:
             with (
-                patch.object(store, "search", return_value=rows),
+                patch.object(store, "search", side_effect=lambda f, slug, allowed, *a, **kw:
+                             [r for r in rows if r.doc_id in allowed]),
                 patch.object(store, "graph_search", return_value=[]),
+                patch.object(store, "adjacent_chunks", return_value=[]),
                 patch.multiple(
                     config,
                     LLM_BASE_URL="http://localhost:11434/v1",
@@ -67,7 +72,7 @@ class GroundingTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("fabricated", result["answer"])
         self.assertEqual(
             result["answer"],
-            "The material is stone. [doc-a1-folder_a.pdf p. 1]\nThe date is 1950. [doc-a2-folder_a.pdf p. 4]",
+            "The material is stone. [1]\n- The date is 1950. [2]\n\nSources\n[1] doc-a1-folder_a.pdf p. 1\n[2] doc-a2-folder_a.pdf p. 4",
         )
         self.assertEqual([(c["doc_id"], c["page"]) for c in result["citations"]], [("a1", 1), ("a2", 4)])
 
@@ -78,6 +83,11 @@ class GroundingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(answer["citations"][0]["text"], page)
 
     async def test_exact_field_does_not_mix_values_or_ignore_qualifiers(self):
+        dated = replace(FIRST, text="DATE\nc. 1630\nMAKER\nG. A. Bell\nCOLLECTION\nPortraits")
+        for question, expected in [("What is the date?", "c. 1630"), ("Who made it?", "G. A. Bell")]:
+            answer = await self.ask([dated], {"sources": []}, question=question)
+            self.assertIn(expected, answer["answer"])
+            self.assertIn(expected, answer["citations"][0]["text"])
         page = replace(FIRST, text="DATE\n1950\nMATERIALS AND TECHNIQUE\nblue glass\nMAKER\nunknown")
         result = await self.ask([page], {"sources": []}, question="What is the date?")
         self.assertEqual(result["citations"][0]["text"], "DATE\n1950")
@@ -112,7 +122,7 @@ class GroundingTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(folders, "retrieve", return_value=[FIRST]),
             patch.object(generate, "select_excerpts", new=AsyncMock(return_value=[1])),
-            patch.object(folders, "_supported", new=AsyncMock(return_value=True)),
+            patch.object(folders, "_supported", new=AsyncMock(return_value=(True, False))),
             patch.object(generate, "translate_selected", new=AsyncMock(
                 return_value=["सामग्री पत्थर है।"])),
         ):
@@ -203,6 +213,18 @@ class PgvectorTests(unittest.TestCase):
             self.assertEqual(
                 db.execute("SELECT count(*) FROM folder_chunks_v2 WHERE doc_id='a1'").fetchone()[0], 0
             )
+
+    def test_adjacent_chunks_scoped_by_folder_version_and_offset(self):
+        first = self.index("a1", "A", SHARED)
+        other = self.index("b1", "B", SHARED)
+        store.index_document(first, [(1, "Work started in"), (2, "1950.")], self.models)
+        both = {"a1": first["sha256"], "b1": other["sha256"]}
+        positions = [("a1", 1), ("a1", 1), ("b1", 0)]
+        rows = store.adjacent_chunks("A", "folder_a", both, positions)
+        self.assertEqual([(item.doc_id, item.page, item.text) for item in rows], [("a1", 2, "1950.")])
+        self.assertFalse(store.adjacent_chunks("A", "folder_b", both, positions))
+        self.assertFalse(store.adjacent_chunks("A", "folder_a", {"a1": "outdated"}, positions))
+        self.assertFalse(store.adjacent_chunks("A", "folder_a", {}, positions))
 
     def test_failed_replacement_rolls_back_batches(self):
         doc = self.index("a1", "A", SHARED)

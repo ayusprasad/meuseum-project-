@@ -25,3 +25,6 @@ reports.write_text(source[:source.index('        raw = await screenshot.read')] 
                    source[source.index('        try:\n            picture = Image.open'):].replace('io.BytesIO(raw)', 'screenshot.file'))
 stt = app / 'voice/stt.py'
 stt.write_text(stt.read_text().replace('MAX_BYTES=2*1024*1024', '').replace('av.open(io.BytesIO(data)', 'av.open(data'))
+
+# Keep the original event producers available to the analytics storage overlay.
+(app / 'qa_logging.py').rename(app / '_qa_logging_base.py')

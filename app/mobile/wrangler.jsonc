@@ -1,0 +1,34 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "meuseum-project",
+  "main": "worker/index.ts",
+  "build": {
+    "command": "node scripts/build-worker-assets.mjs"
+  },
+  "previews": {
+    "ratelimits": [
+      {
+        "name": "CHAT_LIMITER",
+        "namespace_id": "6212033502",
+        "simple": { "limit": 15, "period": 60 }
+      }
+    ]
+  },
+  "compatibility_date": "2026-12-03",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
+    "not_found_handling": "single-page-application"
+  },
+  "ratelimits": [
+    {
+      "name": "CHAT_LIMITER",
+      "namespace_id": "6212033501",
+      "simple": {
+        "limit": 15,
+        "period": 60
+      }
+    }
+  ]
+}

@@ -41,7 +41,6 @@ POST /api/auth/password
 POST /api/auth/recover
 POST /api/chat
 POST /api/curator/documents/notifications/{nid}/read
-POST /api/decode-qr
 POST /api/feedback
 POST /api/folders
 POST /api/folders/{folder_id}/documents

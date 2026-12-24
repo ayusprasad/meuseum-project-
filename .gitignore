@@ -22,6 +22,8 @@
 /MuseumShare/*
 !/MuseumShare/Phone/
 MuseumShare/Phone/*.idsig
+MuseumShare/Phone/*.apk
+/MuseumGuide_Docker_Bundle/fixes/dist/
 MuseumShare/Phone/*.p12
 MuseumShare/Phone/*.keystore
 MuseumShare/Phone/password.txt
@@ -84,3 +86,10 @@ MuseumGuide_Docker_Bundle/scan-status/
 !/MuseumGuide_Docker_Bundle/docker/health.py
 !/MuseumGuide_Docker_Bundle/docker/install-paddle.sh
 !/MuseumGuide_Docker_Bundle/docker/paddle*.requirements
+!/app/
+!/integration/
+!/wrangler.jsonc
+!/streamlit_data/
+/streamlit_data/*
+!/streamlit_data/exhibits.json
+!/.github/

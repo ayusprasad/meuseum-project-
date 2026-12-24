@@ -87,6 +87,30 @@ CREATE TRIGGER IF NOT EXISTS reserve_document_id BEFORE INSERT ON documents
 BEGIN
     INSERT INTO document_ids VALUES (NEW.doc_id);
 END;
+
+-- Absence from this table is a durable work item. A NULL caption means
+-- inspected but insufficient evidence. Never use the editable staff note.
+CREATE TABLE IF NOT EXISTS artifact_descriptions(
+    folder_id TEXT PRIMARY KEY REFERENCES folders(folder_id) ON DELETE CASCADE,
+    caption TEXT, doc_id TEXT, page INTEGER, evidence TEXT, generated_at TEXT NOT NULL);
+CREATE TRIGGER IF NOT EXISTS caption_folder_change AFTER UPDATE OF display_name,details,description ON folders
+BEGIN
+    DELETE FROM artifact_descriptions WHERE folder_id=NEW.folder_id;
+END;
+CREATE TRIGGER IF NOT EXISTS caption_doc_insert AFTER INSERT ON documents WHEN NEW.status='approved'
+BEGIN
+    DELETE FROM artifact_descriptions WHERE folder_id=NEW.folder_id;
+END;
+CREATE TRIGGER IF NOT EXISTS caption_doc_delete AFTER DELETE ON documents WHEN OLD.status='approved'
+BEGIN
+    DELETE FROM artifact_descriptions WHERE folder_id=OLD.folder_id;
+END;
+CREATE TRIGGER IF NOT EXISTS caption_doc_change AFTER UPDATE OF
+    folder_id,status,index_status,sha256,revision,index_epoch,has_images,cancel_requested ON documents
+WHEN OLD.status='approved' OR NEW.status='approved'
+BEGIN
+    DELETE FROM artifact_descriptions WHERE folder_id IN (OLD.folder_id,NEW.folder_id);
+END;
 """
 # Compatibility projection for read-only staff analytics. A folder has no primary PDF.
 CATALOG_VIEW = """
@@ -102,10 +126,11 @@ DOCS = """SELECT d.*, f.folder_name, f.display_name,
               AND lower(json_extract(w.paths_json,'$[0]')) LIKE '%.pdf')) has_pdf
           FROM documents d
           JOIN folders f USING(folder_id)"""
-FOLDERS = """SELECT f.*, (SELECT count(*) FROM documents d WHERE d.folder_id=f.folder_id
+FOLDERS = """SELECT f.*, (SELECT caption FROM artifact_descriptions c WHERE c.folder_id=f.folder_id) caption,
+             (SELECT count(*) FROM documents d WHERE d.folder_id=f.folder_id
              AND d.status IN ('pending','approved')) document_count,
              (SELECT d.doc_id FROM documents d WHERE d.folder_id=f.folder_id AND d.has_images
-                AND d.status='approved' AND d.index_status='indexed' ORDER BY d.id LIMIT 1) cover
+                AND d.status='approved' AND d.cancel_requested=0 AND d.index_status='indexed' ORDER BY d.id LIMIT 1) cover
              FROM folders f"""
 
 

@@ -653,6 +653,29 @@ class Evidence:
     parent_index: int = 0
 
 
+def adjacent_chunks(folder_id: str, folder_name: str, approved: Mapping[str, str],
+                    positions: Sequence[tuple[str, int]]) -> list[Evidence]:
+    """Fetch only the requested offsets of currently approved document versions."""
+    keys = sorted({(doc, index, approved[doc]) for doc, index in positions if doc in approved and index >= 0})
+    if not keys:
+        return []
+    docs, indices, hashes = map(list, zip(*keys, strict=True))
+    with connect() as db:
+        db.execute("SET LOCAL statement_timeout='5s'")
+        rows = db.execute("""
+            WITH requested AS (
+                SELECT * FROM unnest(%s::text[], %s::bigint[], %s::text[]) AS r(doc_id,chunk_index,sha256)
+            )
+            SELECT c.folder_id,c.folder_name,c.doc_id,c.doc_name,c.page,c.chunk_index,c.text,d.sha256,
+                   c.language,c.section,c.parent_index
+              FROM folder_chunks_v2 c
+              JOIN folder_documents d USING (folder_id,doc_id)
+              JOIN requested r ON r.doc_id=c.doc_id AND r.chunk_index=c.chunk_index AND r.sha256=d.sha256
+             WHERE c.folder_id=%s AND c.folder_name=%s
+        """, (docs, indices, hashes, folder_id, folder_name)).fetchall()
+    return [Evidence(*row) for row in rows]
+
+
 def search(
     folder_id: str,
     folder_name: str,

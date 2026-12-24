@@ -1,6 +1,7 @@
 """Destructive acceptance checks only for an isolated museum_packtest stack."""
 import os,sys,time,json,secrets,re
 from pathlib import Path
+from backend.app.qr.util import decode_image
 import httpx,pymupdf
 assert os.environ.get('MUSEUM_STACK')=='museum_packtest'
 def key(n):return Path('/run/keys/'+n).read_text()
@@ -39,7 +40,7 @@ def pdf(text):
 
 def label(folder_id):
  card=get('/api/folders/'+folder_id+'/qr',guest).content
- url=post('/api/decode-qr',guest,files={'file':('card.png',card,'image/png')}).json()['payload']
+ url=decode_image(card)
  assert re.fullmatch(re.escape(os.environ['PUBLIC_BASE_URL'].rstrip('/'))+r'/f/[A-Za-z0-9_-]{43}',url)
  return card,url.rsplit('/',1)[-1]
 

@@ -121,7 +121,10 @@ function Ge(options) {
     start,stop,cancel,cleanup:cancel}
 }
 function Ke(text){
-  return text.replace(/!?\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/https?:\/\/\S+/gi,' ')
+  // The plain-text API also includes a numbered source list for non-visual clients.
+  return text.split(/\n\n(?:Sources|Fuentes|स्रोत|সূত্র)\n\[1\] /)[0]
+    .replace(/\s*\[\d+\](?=\s|$)/g,' ')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/https?:\/\/\S+/gi,' ')
     .replace(/\[[^\]\n]+\s+p\.\s*\d+\]/gi,' ')
     .replace(/\[W\d+\]|[\[(]?\s*\bp(?:age)?\.?\s*\d+(?:\s*[,–-]\s*\d+)*\s*[\])]?(?=\s|[.,;!?]|$)/gi,' ')
     .replace(/(?:Backed by the museum record|Faithfulness|Est\. accuracy|Integrity Passed|Hallucination check)[^\n]*/gi,' ')

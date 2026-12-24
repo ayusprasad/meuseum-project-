@@ -1,6 +1,7 @@
 // Run against the LAN bundle using a fresh, muted browser profile.
 const {chromium}=require(require.resolve('playwright',{paths:[__dirname,require('node:path').dirname(process.execPath)]}))
 const assert=require('node:assert/strict')
+const {decodeLabel}=require('./qr-frame.cjs')
 const base=process.env.MUSEUM_URL||'http://127.0.0.1:8000'
 
 const button=(page,name)=>page.getByRole('button',{name,exact:true})
@@ -69,10 +70,9 @@ async function verify(){
     assert.equal(await page.evaluate(()=>soundCount),0)
     console.log('PASS home, bookmarks, catalogue, pagination, search, QR display and lightbox')
     await page.locator('.brand').click()
-    const file=await (await page.request.get(base+'/api/folders/'+id+'/qr')).body()
-    const picker=page.waitForEvent('filechooser')
-    await button(page,'Upload QR image').click()
-    await (await picker).setFiles({name:'museum.png',mimeType:'image/png',buffer:file})
+    const png=await (await page.request.get(base+'/api/folders/'+id+'/qr')).body()
+    const label=await decodeLabel(png,base)
+    await page.goto(label.href)
     await page.waitForURL('**/artifact/'+id)
     await page.locator('.mg-info h1').filter({hasText:name}).waitFor()
     await button(page,'Ask the guide').click()
@@ -87,9 +87,9 @@ async function verify(){
       await button(page,'Close').click()
     }
     assert.equal(await page.evaluate(()=>soundCount),0)
-    assert.equal(requests.filter(p=>p==='/api/scan').length,1)
+    assert.equal(requests.filter(p=>p===label.pathname).length,1)
     assert.equal(requests.filter(p=>p==='/api/chat').length,1)
-    console.log('PASS uploaded QR → correct object → museum answer → cited source, no audio')
+    console.log('PASS QR redirect → correct object → museum answer → cited source, no audio')
     await button(page,'Toggle color theme').click()
     for(const width of [320,360,390,430,731,768,900,1280,1920]){
       await page.setViewportSize({width,height:800})

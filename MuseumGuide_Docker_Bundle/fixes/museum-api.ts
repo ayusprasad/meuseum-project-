@@ -3,6 +3,7 @@ type Http = (url:string, init?:RequestInit) => Promise<Response>
 export interface Artifact {
   id:string; folder_id:string; artifact_no:string; name:string; image_url:string|null
   details:Record<string,unknown>; summary:string; two_line_summary:string; suggested_questions:string[]
+  description_verified:boolean
   warmed:boolean; source:string; uploaded_at:number|null
   confidence:string|number|null
 }
@@ -17,18 +18,22 @@ export interface FolderDocument {
   page_count:number|null; image_url:string|null; error:string|null; rejection_reason:string|null
 }
 export interface SourcePage {folder_id:string;doc_id:string;page:number;title:string;text:string}
-type Chat = {artifact_id:string; folder_id:string; document_id?:string; question:string; history?:{role:'user'|'assistant';text:string}[]
+type Chat = {artifact_id:string; folder_id:string; question:string; history?:{role:'user'|'assistant';text:string}[]
   session_id?:string; allow_web?:boolean; language?:string; input_mode?:string}
 export type ChatResult = {
   answer:string
+  verified:boolean
+  partial?:boolean
+  blocks?:{text:string;refs:number[]}[]
+  source_heading?:string
   citations:{doc_id:string;doc_name:string;page:number;text:string}[]
   supported_facets:string[]
   not_found_facets:string[]
-  validation:{crag_grade:'Correct'|'Partial'|'Incorrect';claim_checks:unknown[];hallucination_check:'Passed'|'Failed'}
+  validation:{crag_grade:'Correct'|'Partial'|'Incorrect';claim_checks:unknown[];hallucination_check:'Passed'|'Failed'|'Not applicable'}
   audio_ready:boolean
 }
 type Report = {status:'PASS'|'FAIL';stages:Record<string,{status:'PASS'|'FAIL';ms:number}>}
-type Payload = {payload:string;source?:'camera'|'paste'|'upload'|'link'}
+type Payload = {payload:string;source?:'camera'|'link'}
 const recordPath=(id:string)=>'/api/artifacts/'+encodeURIComponent(id)
 export const foldersPath='/api/folders'
 export const folderPath=(id:string)=>foldersPath+'/'+encodeURIComponent(id)
@@ -56,7 +61,6 @@ export const museumApi={
     if(data.folder_id!==id||data.doc_id!==docId||data.page!==page)throw Error('Mismatched page')
     return data
   },
-  decode:(http:Http,form:FormData,signal:AbortSignal)=>http('/api/decode-qr',{method:'POST',body:form,signal}),
   health:(http:Http,signal:AbortSignal)=>http('/api/health',{cache:'no-store',signal}),
   async check(signal:AbortSignal){
     return (await typed<{scan_to_chat:Report}>(await fetch('/api/diagnostics',{cache:'no-store',signal}))).scan_to_chat

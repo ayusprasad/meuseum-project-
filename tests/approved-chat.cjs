@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict')
 const {readFileSync} = require('node:fs')
 const {parseEnv} = require('node:util')
-const base = 'http://' + parseEnv(readFileSync(require('node:path').join(__dirname,'../.env'),'utf8')).MUSEUM_LAN_IP
+const base = 'http://' + parseEnv(readFileSync(require('node:path').join(__dirname,'../.env'),'utf8')).MUSEUM_LAN_IP + ':8000'
 const gandhi = 'F-a2fbf2bd90ea402bbb4f9f3513321b34'
 const bhagat = 'F-85063c2348c64edfa14e725990fe0a61'
 const biography = 'faad5189f64e666961c48875f04a25f5'
@@ -20,11 +20,11 @@ const cases = {
   mr:[gandhi,biography,'गांधीजींचा जन्म कुठे झाला?',/[\u0900-\u097f]/],
 }
 async function test(name) {
-  const [folder_id,document_id,question,pattern,previous] = cases[name]
+  const [folder_id,expectedDoc,question,pattern,previous] = cases[name]
   const history = previous ? [{role:'user',text:previous}] : []
   const start = Date.now()
   const response = await fetch(base+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json',Origin:base},
-    body:JSON.stringify({folder_id,artifact_id:folder_id,document_id,question,history}),signal:AbortSignal.timeout(265000)})
+    body:JSON.stringify({folder_id,artifact_id:folder_id,question,history}),signal:AbortSignal.timeout(265000)})
   assert.equal(response.status,200)
   const events={}
   let answer=''
@@ -38,9 +38,11 @@ async function test(name) {
   assert(!events.error,events.error)
   assert.equal(events.result.answer,answer)
   const pipeline=events.done.pipeline
+  console.log('Model usage',pipeline.llm,'Verification',pipeline.verification)
+  assert.equal(events.result.verified,!!pattern)
   assert.equal(pipeline.artifact_id,folder_id)
   assert.equal(pipeline.folder_id,folder_id)
-  assert.equal(pipeline.document_id,document_id)
+  assert(!('document_id' in pipeline))
   const citations=pipeline.citations
   for(const ref of citations){
     assert.equal(ref.folder_id,folder_id)
@@ -56,7 +58,7 @@ async function test(name) {
   }
   if(pattern){
     assert.equal(events.done.groundedness.ok,true)
-    assert(citations.some(r=>r.doc_id===(document_id||biography)))
+    assert(citations.some(r=>r.doc_id===(expectedDoc||biography)))
     assert.match(answer,pattern)
   }else{
     assert.equal(citations.length,0)

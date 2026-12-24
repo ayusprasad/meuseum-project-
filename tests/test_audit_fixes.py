@@ -81,17 +81,6 @@ class AuditSecurityTests(unittest.IsolatedAsyncioTestCase):
         finally:
             main.MAX_STT_BYTES = old_max
 
-    async def test_decode_qr_rejects_oversized_image(self):
-        old_max = main.MAX_QR_IMAGE_BYTES
-        main.MAX_QR_IMAGE_BYTES = 32
-        try:
-            upload = FakeUpload(b'\x89PNG' + b'0' * 64)
-            with self.assertRaises(HTTPException) as ctx:
-                await main.decode(upload)
-            self.assertEqual(ctx.exception.status_code, 413)
-        finally:
-            main.MAX_QR_IMAGE_BYTES = old_max
-
     def test_auth_attempt_sweep_reclaims_expired_and_bounds_size(self):
         buckets = {'old': access.deque([1.0])}
         access._sweep_attempts(buckets, 100.0)

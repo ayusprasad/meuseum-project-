@@ -3,7 +3,7 @@ function PageButton({id,source}) {
   const [visible,setVisible]=a.useState(false)
   const title=source.doc_name+' · Page '+source.page
   return e.jsxs(e.Fragment,{children:[
-    e.jsx("small",{className:"qr-evidence-file",children:source.doc_name}),
+    e.jsx("small",{className:"qr-evidence-file",children:(source.ref?"["+source.ref+"] ":"")+source.doc_name}),
     e.jsx("button",{type:"button",className:"page-chip","aria-haspopup":"dialog",title,"aria-label":title,
       onClick:()=>setVisible(true),children:"p. "+source.page}),
     visible&&e.jsx(SourceDialog,{id,source,close:()=>setVisible(false)})
@@ -23,6 +23,7 @@ function FolderSources({folderId,message}){
   }
   return e.jsxs("div",{className:"answer-check",children:[
     e.jsx(qe,{message}),
+    pages.size>0&&e.jsx("strong",{className:"guide-source-heading",children:message.result?.source_heading||"Sources"}),
     pages.size>0&&e.jsx("div",{className:"score-sources","aria-label":"Answer sources",
       children:Array.from(pages,([key,source])=>e.jsx(PageButton,{id:folderId,source},key))})
   ]})

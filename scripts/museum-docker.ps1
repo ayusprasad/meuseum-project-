@@ -1,5 +1,5 @@
 # Called by the two root batch files. Compatible with Windows PowerShell 5.1.
-param([Parameter(Mandatory)][ValidateSet('start','stop')][string]$Action)
+param([Parameter(Mandatory)][ValidateSet('start','stop')][string]$Action, [switch]$Refresh)
 
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
@@ -109,6 +109,7 @@ function Read-MuseumPage([string]$Url) {
 
 function Wait-MuseumServices([string]$Address, [string[]]$Services) {
     $url = "http://${Address}:8000"
+    $visitor = "http://${Address}:8767"
     $timer = [Diagnostics.Stopwatch]::StartNew()
     $last = ''
     $nextReport = 0
@@ -141,11 +142,14 @@ function Wait-MuseumServices([string]$Address, [string[]]$Services) {
                     Where-Object { $health.readiness.$_ -ne 'ready' })
                 if ($health.status -eq 'ok' -and $health.llm_state -eq 'warm' -and -not $waiting) {
                     if ((Read-MuseumPage "$url/") -notmatch '<html\b') { throw "$url did not return the museum page." }
+                    $visitorHealth = Read-MuseumPage "$visitor/api/health" | ConvertFrom-Json
+                    if ($visitorHealth.status -ne 'ready') { throw "$visitor is not ready." }
+                    if ((Read-MuseumPage "$visitor/") -notmatch '<html\b') { throw "$visitor did not return the visitor page." }
                     return
                 }
                 $status = "API status $($health.status), language model $($health.llm_state), waiting for $($waiting -join ', ')"
             } catch {
-                $status = "Cannot verify $url. $($_.Exception.Message)"
+                $status = "Cannot verify the guide and visitor sites. $($_.Exception.Message)"
             }
         }
         $seconds = [int]$timer.Elapsed.TotalSeconds
@@ -187,12 +191,15 @@ try {
     } else {
         $services = (Invoke-MuseumProbe ($Compose + @('config','--services'))) -split '\r?\n'
         if ('app' -notin $services) { throw 'Expected the Museum Guide app service in docker-compose.yml.' }
-        Write-Host "Building and starting Museum Guide on http://$env:MUSEUM_LAN_IP ..."
-        & $Docker @Compose up -d --build --no-recreate
+        Write-Host "Building and starting Museum Guide on http://${env:MUSEUM_LAN_IP}:8000 ..."
+        $upArgs = @('up','-d','--build')
+        if (-not $Refresh) { $upArgs += '--no-recreate' }
+        & $Docker @Compose @upArgs
         if ($LASTEXITCODE) { throw "Compose startup failed with exit code $LASTEXITCODE. Review the build output and service logs." }
         Wait-MuseumServices $env:MUSEUM_LAN_IP $services
         $url = "http://${env:MUSEUM_LAN_IP}:8000/"
         Write-Host "Museum Guide is ready at $url"
+        Write-Host "Visitor site is ready at http://${env:MUSEUM_LAN_IP}:8767/"
         if ($env:MUSEUM_NO_BROWSER -ne '1') { Start-Process -FilePath $url }
     }
     exit 0

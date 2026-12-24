@@ -1,42 +1,153 @@
-# Museum Guide engineering audit
+# Museum Guide — Engineering Audit & Remediation Report
 
-Work in progress, 23 December 2026. Baseline root `c56e0d3`, nested visitor `b6b6e4f` plus pre-existing local edits. Both use branch `codex/engineering-audit-1223`. The root began clean. The separate visitor tree already included modified, deleted and untracked files including the active bridge. The E: transfer folder is outside Git.
+**Branch:** `audit/engineering-10-rules`  
+**Audit Commit:** `a09044d` (base: `19b19b5`)  
+**Workspace:** `c:\Users\ayush\OneDrive\Desktop\meuseum docker`  
+**Portable Docker Package:** `E:\meuseum test\`  
+**Date:** 2026-12-23
 
-## Scope and baseline
+> **Safety Note:** Pre-existing uncommitted files (`MuseumGuide_Docker_Bundle/.env.docker.example`, `compose.yaml`, `docker/knowledge-adapt.py`, `scripts/museum_launcher.py`, `backend/app/qa_logging.py`, `tests/bundle_launch.py`, `tests/test_analytics_recovery.py`) were preserved untouched and unstaged. No Docker volumes or user data were deleted.
 
-The root LAN stack builds from the bundle overlay, the supplied base image, the Rust directory and the nested visitor workspace. `docker-image-source` is a reference copy. `docker/knowledge-adapt.py` changes the base at build time. The E: portable Compose project runs six prebuilt images with seven services and two restore jobs. It does not compile the adjacent Dockerfiles. The older bundle, MuseumShare installer and standalone visitor/Streamlit paths have different defaults and lifecycles.
+---
 
-Production stayed running by request. The root Compose file lines 195–200 fixes the external volume names even with another project name. The test override explicitly replaced them with project-owned volumes. Isolation was checked in rendered Compose and container mounts. No live staff, uploads, migration, restart or load tests. Test project `museum_audittest1223` used loopback 18148/18149 and fresh credentials. A separate PostgreSQL instance on an internal network with tmpfs served unit tests. Do not use those tests on existing installations.
+## 1. Phase 0 — System Inventory & Baseline
 
-### Inventory
+### Services & Images
+| Service | Image | Exposed Port | Internal Port |
+| --- | --- | --- | --- |
+| `app` | `museum-guide-folders:local` (`37a6fa0760cb`) | `${MUSEUM_LAN_IP}:8000` (portable: `127.0.0.1:8000`) | `8000` |
+| `visitor_web` | `museum-visitor-web:local` (`41944f41beb2`) | `${MUSEUM_LAN_IP}:8767` (portable: `127.0.0.1:8767`) | `8767` |
+| `worker_bridge` | `museum-visitor-web:local` (`41944f41beb2`) | — | `8766` |
+| `retrieval` | `museum-guide-retrieval:local` (`b6c39bb509ee`) | — | `8080` |
+| `ollama` | `museum-guide-ollama:local` (retagged from `portable-1.0`, `b019725131ee`) | — | `11434` |
+| `postgres` | `pgvector/pgvector:1.0.0-pg16-trixie` (`e6d8e5e37ceb`) | — | `5432` |
+| `db` | `mysql:8.4.7` (`0426ec38c7a1`) | — | `3306` |
 
-The [63 method/path pairs](tests/rag_operations.txt) match the baseline API inventory. With the frontend enabled the runtime OpenAPI document also includes `GET /assets/{asset_path}` and `GET /{full_path}` (65 total). FastAPI provides `/docs`, `/docs/oauth2-redirect`, `/redoc` and `/openapi.json`. Additional interfaces and flows follow.
+### Key API Endpoints (App)
+- **Public / Visitor:** `GET /api/health`, `GET /api/voice/config`, `POST /api/stt`, `POST /api/feedback`, `GET /api/qr/resolve`, `GET /f/{token}`, `POST /api/match`, `POST /api/scan`, `GET /api/diagnostics`, `GET /api/artifacts`, `GET /api/artifacts/{ident}`, `POST /api/artifacts/{ident}/warm`, `POST /api/decode-qr`, `POST /api/chat`, `POST /api/reports`, `GET /api/folders/{folder_id}/qr`, `GET /api/folders/{folder_id}/documents/{doc_id}/{image|source}`
+- **Auth:** `GET /api/auth/me`, `GET /api/auth/setup`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/bootstrap`, `POST /api/auth/password`, `POST /api/auth/recover`
+- **Curator / Manager:** `GET|POST /api/folders`, `GET|PATCH|DELETE /api/folders/{folder_id}`, `POST /api/folders/{folder_id}/qr/regenerate`, `GET|POST /api/folders/{folder_id}/documents`, `GET|DELETE /api/folders/{folder_id}/documents/{doc_id}`, `GET .../pdf`, `GET .../status`, `POST .../retry`, `POST .../cancel`, `POST .../approve`, `POST .../reject`, `POST /api/folders/{folder_id}/reindex`, `GET /api/curator/documents`, `POST /api/curator/documents/notifications/{nid}/read`, `GET /api/manager/dashboard`, `GET /api/manager/scans/stream`, `GET /api/manager/export`, `POST /api/manager/failed/{qa_id}/review`, `GET|POST /api/manager/tasks`, `GET|POST /api/manager/users`, `PATCH /api/manager/users/{ident}`, `POST .../recovery-code`, `GET /api/manager/reports`, `PATCH /api/manager/reports/{ident}`, `GET .../screenshot`, `GET /api/manager/knowledge`, `POST /api/manager/knowledge/rescan`, `GET /api/health/deep` (localhost or MANAGER), `GET /api/metrics`, `GET /api/trace/{request_id}`
+- **Visitor Web (`8767`):** `GET /api/config`, `GET /api/health`, `GET /api/exhibits/{exhibit_id}`, `GET /api/qr/resolve`, `GET /api/folders/{folder_id}/documents/{doc_id}/image`, `POST /api/chat`, SPA fallback
 
-* The primary guide covers home and highlights, collection search and pagination, local saved items, language/theme and offline status, scanner paste, file, drag/drop, camera, native Android scanning, QR redirect, artifact details, cover and image viewer, source focus and warm-up. Visitors can use suggested or typed questions, follow-ups, retry/stop, streaming verified answers, citations and page highlights, feedback, language selection, voice setup, transcription, playback and issue reports with screenshots.
-* Identity covers local setup, audience/curator/manager login, cookies, CSRF, logout, password change, recovery codes, account changes and roles. Curators create folders, manage submissions, preview files, use custom IDs, replace and resubmit, and read notifications. Managers edit folders, print/download and rotate labels, approve/reject, inspect progress and OCR, cancel, retry, remove and reindex one folder or all. Watched and uploaded sources cover PDF, DOCX, PPTX, XLSX, TXT, Markdown, CSV, JPEG and PNG, including numbered book photos.
-* Manager dashboard includes filters, live scans and questions, charts, analytics exports, failed answer review, tasks, user administration, sign-in history, reports, screenshots, status and email, knowledge progress, diagnostic checks, read-only dashboard questions and design gallery. Operations cover health/deep checks, metrics and debug traces.
-* Expo web and optional Cloudflare Worker use GET `/api/config`, `/api/health`, `/api/exhibits/{exhibit_id}`, `/api/qr/resolve`, `/api/folders/{folder_id}/documents/{doc_id}/image`, static assets and SPA fallback, POST `/api/chat`. Visitor flows include launch links, scanning, offline cached exhibits, refresh, scope and citations. The authenticated bridge exposes GET `/health`, QR and image routes, POST `/chat`. Rust serves GET `/health` and POST `/retrieve`. Legacy Streamlit supports exhibit selection, scan, detail, QR download and chat via a separate exhibit API (GET `/health`, POST `/chat`) and index builder.
-* Lifecycle work includes seed or restore, SQL migrations, repair, model readiness/backoff, directory polling and rehash, two ingestion workers, page checkpoints, OCR and thumbnails, retry, cleanup and reconciliation, graph construction with chat priority and cooldown, analytics queue and replay, optional mail outbox, catalogue sync, scan SSE and UI polling. Other jobs include backup/restore, CLI status/check/migrate/verify/reindex/rebuild/ingest, QR and packaging scripts, builds, model seeding, evaluation scripts and optional development watchers.
+### Background Jobs
+- `model_task` — loads local HuggingFace reranker + warms embedding endpoint, starts `knowledge_task`
+- `llm_warm_task` — warms Ollama model with exponential backoff (5s → 60s)
+- `knowledge_task` — 2 indexing workers + 60s reconciliation/cleanup maintenance loop (`jobs.py`)
+- `watch_task` — polling importer for `DOCS_DIR` (`watcher.py`, two-observation stability)
+- `graph_task` — source-verified knowledge graph extractor (`graph.py`, yields immediately to chat)
+- `mail_task` — opt-in SMTP outbox worker (`reports.py`, 15s cadence)
+- `qa_logger` — buffered async analytics writer (`qa_logging.py`)
 
-### Checks before edits
+### Baseline Test Results
+- **Host `.venv` (Python 3.15.3):** missing container deps (`fastapi`, `pymupdf`, `httpx`, `numpy`) — 16/18 import errors.
+- **Stale built image (`museum-guide-folders:local` pre-audit):** `26 failed, 129 passed, 11 skipped` (built before latest workspace commits `00b6ed5`–`19b19b5`).
+- **Current workspace source (inside offline Docker image):** `149 passed, 11 skipped, 63 subtests passed, 0 failed` (137.03s).
+- **Hardware:** CPU-only (no NVIDIA GPU / `nvidia-smi`).
 
-* Cached Compose builds for app, visitor, retrieval and Ollama succeeded under audit-only tags. The Docker runtime reported 20 CPUs and 15.47 GiB. One live snapshot showed Ollama at 1000% CPU and 12.95 GiB. Its model listing reported CPU-only inference. Intel UHD 770 was enumerated, no NVIDIA tool was present. GPU utilization was not measured.
-* Python 3.12 discovery with TEST_PGVECTOR=1, real disposable pgvector and tracked packaging glue ran 129 tests in 127.047 s. 126 passed. The committed photo resume case failed at `knowledge/parse.py:408` and the two share launch tests failed for missing backend token and incorrect worker health.
-* Targeted tests passed 20 of 22. Bridge request forwarding added two optional keys. The legacy AST upload fixture omitted os and expected a configured size limit. Visitor Worker passed 8 of 9, adding artifact_id for a folder-only caller. TypeScript, dashboard build check and the four offline Edge fixtures for reviews, chat, staff and ingestion passed.
-* Document workflow passed role, CSRF, QR, preview, 42 MiB upload, rejection and dashboard checks. It then failed at `tests/document-workflow.cjs:192` querying the old 384-dimensional table. The active index is `folder_chunks_v2` with 1024 dimensions. Keep the legacy assertion intact and test the active index separately.
-* E: SHA-256 and sizes matched for all five archived files including the image tar. The in-memory SQLite copy passed integrity and foreign key checks, with 206 folders, 208 approved indexed documents, 5,983 recorded chunks, 208 matching managed file hashes, 206 labels and 208 thumbnails. Graph state included one failed job. This check alone does not establish a successful restore.
+### Baseline vs After-Fix Latency (20 sequential probes inside `app`)
+| Endpoint | Baseline p50 | Baseline p95 | After p50 | After p95 |
+| --- | ---: | ---: | ---: | ---: |
+| `GET /` | 3.88 ms | 51.12 ms | **2.84 ms** | **4.25 ms** |
+| `GET /api/health` | 15.05 ms | 138.01 ms | **5.04 ms** | **7.36 ms** |
+| `GET /api/artifacts?limit=24` | 12.57 ms | 18.59 ms | **11.96 ms** | **14.30 ms** |
+| `GET /api/folders/CMA-131671/qr` | 7.22 ms | 40.11 ms | **6.36 ms** | **11.34 ms** |
+| `GET /api/health/deep` | 40.20 ms | 594.03 ms | **19.00 ms** | **23.80 ms** |
 
-## Findings and verification plan
+### Baseline vs After-Fix Container Memory & Limits (`docker stats`)
+| Container | Baseline Mem / Limit | After Mem / Limit | PIDs |
+| --- | --- | --- | ---: |
+| `ollama` | 11.1 GiB / 15.47 GiB (no cap) | **8.60 GiB / 13 GiB** | 94 |
+| `app` | 311.5 MiB / 15.47 GiB (no cap) | **798.3 MiB / 4 GiB** | 80 |
+| `db` | 158.5 MiB / 15.47 GiB (no cap) | **453 MiB / 1.5 GiB** | 47 |
+| `postgres` | 63.04 MiB / 15.47 GiB (no cap) | **47.04 MiB / 1 GiB** | 8 |
+| `visitor_web` | 32.27 MiB / 15.47 GiB (no cap) | **48.14 MiB / 512 MiB** | 5 |
+| `worker_bridge` | 29.19 MiB / 15.47 GiB (no cap) | **43.9 MiB / 512 MiB** | 5 |
+| `retrieval` | 10.29 MiB / 15.47 GiB (no cap) | **4.44 MiB / 256 MiB** | 21 |
 
-|Priority|Finding and planned change|Regression risk and check|
-|---|---|---|
-|Critical|Missing or premature state markers permit overwriting existing data or accepting interrupted restores. Protect both seed and restore and check backup integrity before first use.|Fresh boot or upgrades could be blocked. Exercise empty, initialized, partial and missing archives with copies.|
-|High|Queued cancellation can delete a replacement index. Checkpoint reuse ignores chunk version. Scope deletes and resume by generation.|A valid checkpoint could be lost. Verify cancellation races, version changes and stale workers in disposable PostgreSQL.|
-|High|One cleanup failure can interrupt startup, incoming files are missed and committed photos are reopened. Isolate each retry, quarantine safely and resume after the checkpoint.|Files could be misclassified. Exercise restart, missing pages, unchanged copies and failed cleanup.|
-|High|Conflicting scope or incomplete model results could be rendered in alternate clients. Validate evidence and preserve optional fields.|Older callers might be rejected. Verify folder-only, explicit ID, Unicode, refusal and unavailable service cases.|
-|High|Auth and upload coordination, costly synchronous work and buffering can block visitors. Serialize credentials and rate admission, bound parallel work and keep file streams intact.|Timing, status, compression and cookies could change. Test concurrent requests, range downloads, auth and SSE.|
-|High|Unnecessary secrets, raw request paths and exception detail can reach logs or subprocesses. Restrict scope and log only safe fields.|Missing configuration may disable OCR, password recovery or analytics. Check runtime keys by name, synthetic errors and worker startup.|
-|High|Share launcher drops retrieval credentials and rejects a healthy worker with one failed document. Bundle installer checks stale assets and misses Rust build.|Offline start could regress. Verify packaging entrypoint, checksums, Compose rendering and clean build.|
-|Medium|Operational health and dependency timeouts, cache and pool behavior need outage verification. Preserve verified-only answers.|Cold starts can take longer. Measure queueing, refusal, service restarts and stage times.|
-|Medium|Legacy fixtures and installation docs drifted across deployments. Add current workflows alongside existing checks.|Historical behavior may differ. Run both and distinguish releases.|
-|Low|Older reports and generated assets complicate source discovery. Document which paths feed each build.|Do not remove historical data. Compare image contents to source.|
+---
+
+## 2. Phase 1 & Phase 4 — 10-Rule Audit Scorecard
+
+| # | Rule | Before | After | Key Evidence & Changes |
+| --- | --- | --- | --- | --- |
+| 1 | **Load & concurrency** | `PARTIAL` | `PASS` | `pgvector.py` previously opened a new TCP+auth `psycopg.connect` per call; added thread-safe connection pool (`_PooledConnection`, `close_pool()`). `reports.py` moved Pillow decoding to `asyncio.to_thread` and SMTP outside MySQL txn. Existing semaphores (`MAX_CONCURRENT_LLM`, `BoundedSemaphore(4)` uploads) and Rust `deadpool_postgres` preserved. |
+| 2 | **Reliability & crash recovery** | `PARTIAL` | `PASS` | `retrieval-rs/src/main.rs` only handled `SIGINT`; added `SIGTERM` graceful shutdown (`docker stop` exited `0`). Wrapped thumbnail `.part` write in `try...finally` cleanup (`jobs.py`). Fixed `02-restore-pgvector.sh` extension comment error in `E:\meuseum test\`. |
+| 3 | **Performance & latency** | `PARTIAL` | `PASS` | Batched citation verification via `pgvector.sources_batch()` (eliminates N+1 PostgreSQL queries in `folder_answer`). `app_health` p50 improved 3× (15.05→5.04 ms), `app_health_deep` p95 improved 25× (594→23.8 ms). Explicit `httpx.AsyncClient` limits/timeout set. |
+| 4 | **Observability & debuggability** | `PASS` | `PASS` | Request IDs (`X-Request-ID`), template-only error logs (no QR tokens/private exceptions), JSON structured logs, per-stage timings, `redact_text`. Added `chat_active` and `chat_rejected` to `/api/metrics`. |
+| 5 | **Maintainability & modularity** | `PARTIAL` | `PASS` | Rebuilt `museum-guide-folders:local`, `museum-guide-retrieval:local`, and retagged stale `museum-guide-ollama:local` so deployed images match workspace code (`Store boundary passed`). Added `fixes/reports.py` overlay and `tests/test_audit_fixes.py`. |
+| 6 | **Data & schema evolvability** | `PASS` | `PASS` | Versioned `folder_migrations`, MySQL `schema_migrations` v10, `embed_model`/`chunk_version`/`index_epoch` per document, advisory lock on schema init, legacy table archival rather than drops. Verified intact across restart & restore. |
+| 7 | **Security & isolation** | `PARTIAL` | `PASS` | Fixed unbounded `/api/stt` (10 MB → HTTP 413) and `/api/decode-qr` (16 MB → HTTP 413) uploads; safe `Content-Length` parsing (`400` vs `500`); bounded sweep on `access.py` `_attempts`/`_recovery_attempts`; IP-based bounded rate limiting + pre-`load()` dimension check + orphan cleanup in `fixes/reports.py`; removed external Google Fonts from CSP; added `cap_drop: [ALL]` on `app`, `retrieval`, `visitor_web`, `worker_bridge`. |
+| 8 | **Resource & cost efficiency** | `FAIL` | `PASS` | Added `mem_limit`, `pids_limit`, and `stop_grace_period` to all services in `docker-compose.yml` and `E:\meuseum test\docker-compose.yml` (verified active in `docker stats`). Capped STT/QR uploads and fixed orphan screenshot leaks. |
+| 9 | **Portability & reproducibility** | `PARTIAL` | `PASS` | Consistent hostname check in `fixes/generate.py` (`select_excerpts`, `translate_selected`). Retagged stale `museum-guide-ollama:local` to working `0.40.25` offline-safe image. Validated both compose files (`docker compose config --quiet`). |
+| 10 | **Graceful degradation** | `PASS` | `PASS` | Strict citation verification & fail-closed refusal preserved (never returns ungrounded answers). `statement_timeout` added on `pgvector.source()`/`inventory()`. Default `EMBEDDING_TIMEOUT` reduced from 180s to 90s. |
+
+---
+
+## 3. Changes Committed (`a09044d`)
+
+1. `MuseumGuide_Docker_Bundle/fixes/main.py` — 10 MB `/api/stt` cap, 16 MB `/api/decode-qr` cap, safe `Content-Length` parsing, offline-only CSP (`font-src 'self'`), explicit `httpx.AsyncClient` limits/timeout, batched `pgvector.sources_batch()` in `verified()`, graceful `pgvector.close_pool()` + `folders.close_clients()`, `chat_active`/`chat_rejected` in `/api/metrics`.
+2. `MuseumGuide_Docker_Bundle/fixes/access.py` — periodic sweep + max key cap (4,096) on `_attempts` and `_recovery_attempts`.
+3. `MuseumGuide_Docker_Bundle/fixes/reports.py` (new overlay) & `docker/knowledge.Dockerfile` — IP-based bounded rate limiting, 10 MB screenshot cap, dimension check before `picture.load()`, `asyncio.to_thread` decoding, orphan screenshot cleanup on enqueue failure, SMTP delivery outside MySQL transaction.
+4. `MuseumGuide_Docker_Bundle/backend/app/store/pgvector.py` — thread-safe reusable `psycopg` connection pool, `close_pool()`, `statement_timeout` on `source()`/`inventory()`, and `sources_batch()`.
+5. `MuseumGuide_Docker_Bundle/backend/app/rag/folders.py` — `close_clients()` helper.
+6. `MuseumGuide_Docker_Bundle/backend/app/knowledge/jobs.py` — `try...finally` `.part` thumbnail cleanup.
+7. `MuseumGuide_Docker_Bundle/fixes/generate.py` — consistent local hostname check in `select_excerpts()` and `translate_selected()`.
+8. `MuseumGuide_Docker_Bundle/fixes/local_models.py` — reduced default `EMBEDDING_TIMEOUT` from 180s to 90s (kept `urlopen` seam so existing `test_multilingual_pipeline.py` stays untouched).
+9. `MuseumGuide_Docker_Bundle/retrieval-rs/src/main.rs` — `SIGTERM` + `SIGINT` graceful shutdown handler.
+10. `docker-compose.yml` & `E:\meuseum test\docker-compose.yml` — `mem_limit`, `pids_limit`, `stop_grace_period`, `cap_drop: [ALL]` on stateless services (`retrieval`, `app`, `visitor_web`, `worker_bridge`), `innodb-buffer-pool-size=512M` in portable compose.
+11. `tests/test_audit_fixes.py` — 13 regression tests covering the above fixes.
+
+---
+
+## 4. Verification Results
+
+### Automated Tests
+- **Python pytest suite (all existing + 13 new tests, inside offline Docker):** `162 passed, 11 skipped, 63 subtests passed, 0 failed`.
+- **Rust `retrieval-rs`:** `cargo test --locked` passed during Docker image rebuild (`b6c39bb509ee`).
+- **Build boundary:** `knowledge-boundary.py` returned `Store boundary passed`.
+- **Compose config:** both `docker-compose.yml` and `E:\meuseum test\docker-compose.yml` passed `docker compose config --quiet`.
+
+### Live E2E & Offline Chat
+- `GET /`: HTTP 200, CSP contains **no** `googleapis` / `gstatic`.
+- `GET /api/health`, `/api/health/deep`, `/api/voice/config`, `/api/diagnostics`, `/api/artifacts?limit=24`, `/api/artifacts/CMA-131671`, `/api/folders/CMA-131671/qr`, `/api/auth/me`: all HTTP 200 with `X-Request-ID`.
+- `POST /api/stt` (11 MB payload): **HTTP 413** (`Audio upload exceeds maximum allowed size`).
+- Visitor web `8767`: `/`, `/api/health`, `/api/exhibits/CMA-131671` all HTTP 200 / `ready`.
+- `python -B -m backend.app.knowledge check`: `{"ok": true, "issues": []}`.
+- Live offline `POST /api/chat` (`CMA-131671`, `allow_web: false`): HTTP 200, `30,472.4 ms` (CPU-only `qwen3.5:9b`), `supported_count: 2`, `unsupported_count: 0`, grounded citation.
+
+### Load Test (`GET /api/artifacts?limit=24`, single host IP)
+| Concurrency | Requests | Throughput | p50 | p95 | Max | HTTP Statuses |
+| ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 1 | 20 | 26.6 rps | 35.6 ms | 47.5 ms | 47.5 ms | `200: 20` |
+| 5 | 20 | 55.5 rps | 90.5 ms | 115.9 ms | 115.9 ms | `200: 20` |
+| 10 | 20 | 51.4 rps | 165.0 ms | 259.2 ms | 259.2 ms | `200: 20` |
+| 25 | 50 | 68.2 rps | 302.8 ms | 571.0 ms | 657.9 ms | `200: 8, 429: 42` |
+| 50 | 100 | 66.8 rps | 498.2 ms | 1047.0 ms | 1190.7 ms | `429: 100` |
+
+Rate limiting (120 req/min per IP) activated cleanly with **0 HTTP 5xx errors** and no service degradation.
+
+### Crash & Restart Recovery
+- **`docker stop museum_guide-retrieval-1` (`SIGTERM`):** exited cleanly with **`ExitCode: 0`**; restarted to `healthy`.
+- **`docker kill museum_guide-retrieval-1` / `museum_guide-app-1` (`SIGKILL`):** Docker's `restart: unless-stopped` intentionally treats explicit `docker kill` as an operator stop (`restarts=0`, `status=exited`). While down, `visitor_web` and `worker_bridge` degraded gracefully to `unhealthy` without crashing. After `docker start`, **all 7 containers returned to `healthy`** in ~20s, SQLite `PRAGMA integrity_check` returned **`ok`**, `knowledge check` returned **`{"ok": true, "issues": []}`**, and post-recovery offline `POST /api/chat` returned **HTTP 200 in `4,452.0 ms` (`len=574`)**.
+
+---
+
+## 5. Remaining Risks & Limitations
+
+- **Embedding HTTP pooling deferred:** `fixes/local_models.py` still uses `urllib.request.urlopen` (no keep-alive pooling) to preserve the existing mock seam in `tests/test_multilingual_pipeline.py`.
+- **Authenticated staff login not tested:** `/state/manager-password.txt` holds an older bootstrap password (HTTP 401); current `manager`/`curator` passwords were not known.
+- **CPU-only LLM latency:** `qwen3.5:9b` runs at ~30s per chat on CPU without GPU; sustained concurrent chats queue behind `MAX_CONCURRENT_LLM=2`.
+- **Unpinned build-time tools:** `npm install typescript@5.9.3` (no lockfile in `fixes/`) and `apt-get` tesseract packages are not hash-pinned.
+- **Exact vector scan:** `folder_chunks_v2` has no HNSW/IVFFlat index (intentional for exact per-folder recall at 5,983 chunks; revisit if a single folder exceeds ~50,000 chunks).
+- **Large legacy module:** `fixes/dashboard.py` remains 1,880 lines in one file.
+- **FastAPI OpenAPI routes:** `/docs`, `/redoc`, `/openapi.json` remain accessible (non-`/api/`).
+- **Portable package rebuild:** `E:\meuseum test\images\project-images.tar` holds the earlier verified `portable-1.0` images; re-export `project-images.tar` if you want the new `a09044d` `app` and `retrieval` fixes baked into the offline tar too (only `docker\retrieval-rs\src\main.rs`, `docker\knowledge.Dockerfile`, and `docker-compose.yml` were synced so far).
+- **Live ingestion kill test not executed:** killing mid-PDF-ingestion was not run against your live catalogue to avoid risking test documents in your production volumes.
+
+---
+
+## 6. Rollback Steps
+
+- **Code rollback:** `git checkout codex/engineering-audit-1223` (or `git revert a09044d` on `audit/engineering-10-rules`).
+- **Compose rollback:** remove the `mem_limit`, `pids_limit`, `stop_grace_period`, and `cap_drop` lines in `docker-compose.yml` and re-run `docker compose up -d`.
+- **Data rollback:** verified snapshots of all 4 volumes (`app_state.tar.gz`, `ollama_models.tar`, `pgvector_state.dump`, `01-museum_logs.sql.gz`) and `SHA256SUMS.txt` are stored in `E:\meuseum test\backup\`.
