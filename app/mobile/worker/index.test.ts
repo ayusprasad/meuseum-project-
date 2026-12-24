@@ -1,10 +1,26 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { URL as NodeURL } from 'node:url';
 import { test } from 'node:test';
 import worker from './index';
 import { liveDescription, offlineFolder, parseAnswer, parseCode, picture } from '../api';
 
 const fakeBearer = 'x'.repeat(48);
 const origin = 'https://meuseum-project.workers.dev';
+
+test('both Wrangler entry points build assets and isolate preview chat limits', () => {
+  const [root, mobile] = ['../../../wrangler.jsonc', '../wrangler.jsonc'].map(path =>
+    JSON.parse(readFileSync(new NodeURL(path, import.meta.url), 'utf8')));
+  assert.deepEqual(root.previews, mobile.previews);
+  for (const config of [root, mobile]) {
+    const [preview] = config.previews.ratelimits;
+    assert.equal(preview.name, 'CHAT_LIMITER');
+    assert.deepEqual(preview.simple, { limit: 15, period: 60 });
+    assert.match(preview.namespace_id, /^\d+$/);
+    assert.notEqual(preview.namespace_id, config.ratelimits[0].namespace_id);
+    assert.match(config.build.command, /scripts\/build-worker-assets\.mjs$/);
+  }
+});
 
 function env(overrides: Record<string, unknown> = {}) {
   return {
