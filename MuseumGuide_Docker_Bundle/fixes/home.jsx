@@ -2,7 +2,7 @@ import {r as React,L as Link} from "./index-EerCaxE5.js"
 import {GalleryGrid, Icon, credit, catalogue, Picture} from "./gallery.js"
 
 function se({onBackendState}){
-  const {video,upload,photo,phase,status,scan,cancel,capture,permission,problem,
+  const {video,photo,phase,status,scan,cancel,capture,permission,problem,
     insecure,touch,offline,torch,toggleTorch,changeCamera,multiple}=useScanner(React,z,Y,B(),onBackendState)
   const dialog=React.useRef(null)
   const [index,select]=React.useState(0)
@@ -31,25 +31,18 @@ function se({onBackendState}){
   function choose(event){
     const file=event.target.files?.[0]
     event.currentTarget.value=''
-    if(file)photo(file,event.target===capture.current?'camera':'upload')
-  }
-  const pick=()=>{upload.current.value='';upload.current.click()}
-  function drop(event){
-    event.preventDefault()
-    const file=event.dataTransfer.files[0]
     if(file)photo(file)
   }
-  return <div className="mg-home" onDragOver={event=>event.preventDefault()} onDrop={drop}>
+  return <div className="mg-home">
     {offline&&phase==='idle'&&<div className="status-banner" role="alert">Guide offline. Reconnecting automatically…</div>}
     <section className="mg-hero" aria-label="Featured artworks">
       {id&&<Picture className="mg-scene" src={work.image_url} data-work={id} key={id} fetchpriority="high"/>}
       <div className="mg-hero-content">
         <div className="mg-copy">
           <h1>Every object<br/><em>has a story.</em></h1>
-          <p>Scan or upload the QR code beside an artwork to explore its history and ask the museum guide.</p>
+          <p>Scan the QR code beside an artwork to explore its history and ask the museum guide.</p>
           <div className="mg-actions">
             <button type="button" className="mg-action mg-scan" onClick={()=>scan()}><Icon name="scan" size={22}/>Scan QR code</button>
-            <button type="button" className="mg-action mg-upload" onClick={pick}><Icon name="upload"/>Upload QR image</button>
           </div>
         </div>
         <div className="mg-hero-foot">
@@ -74,7 +67,6 @@ function se({onBackendState}){
         !catalog?<div className="mg-grid" aria-label="Loading highlights" role="status">{[0,1,2,3].map(i=><div className="mg-thumb" key={i}/>)}</div>:
         cards.length?<GalleryGrid items={cards}/>:<p>There are no featured objects available right now.</p>}
     </section>
-    <input hidden type="file" ref={upload} accept="image/*" onChange={choose} aria-label="Choose QR image"/>
     <input hidden type="file" ref={capture} accept="image/*" capture="environment" onChange={choose} aria-label="Take QR photo"/>
     <dialog className="mg-dialog" ref={dialog} aria-labelledby="scanner-title" onCancel={()=>cancel()}>
       <div className="mg-title-row">
@@ -97,7 +89,6 @@ function se({onBackendState}){
         {['paused','failed'].includes(phase)&&<>
           {insecure&&touch&&<button className="mg-action" onClick={()=>capture.current.click()}>Take QR photo</button>}
           {!insecure&&<button className="mg-action" onClick={()=>scan()}>{phase==='paused'?'Resume scanning':'Try again'}</button>}
-          <button className="mg-action mg-secondary" onClick={pick}><Icon name="upload"/>Upload QR image</button>
           {insecure&&!touch&&<Link className="mg-link" to="/collection">Browse collection</Link>}
         </>}
       </div>

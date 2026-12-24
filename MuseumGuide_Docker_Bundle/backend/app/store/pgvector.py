@@ -6,7 +6,9 @@ import hashlib
 import logging
 import math
 import os
+import queue
 import re
+import threading
 import unicodedata
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
@@ -20,11 +22,14 @@ DIMENSIONS = int(os.getenv("EMBEDDING_DIMENSIONS", "1024"))
 CHUNK_VERSION = 2
 log = logging.getLogger("museum.vectors")
 
+_POOL_MAX = max(2, min(32, int(os.getenv("VECTOR_DB_POOL_SIZE", "8"))))
+_POOL_KEY: tuple | None = None
+_POOL_LOCK = threading.Lock()
+_IDLE: queue.LifoQueue = queue.LifoQueue(maxsize=_POOL_MAX)
 
-def connect():
-    import psycopg
 
-    return psycopg.connect(
+def _pool_params() -> dict[str, Any]:
+    return dict(
         host=os.getenv("VECTOR_DB_HOST", "postgres"),
         port=int(os.getenv("VECTOR_DB_PORT", "5432")),
         dbname=os.getenv("VECTOR_DB_NAME", "museum_vectors"),
@@ -33,6 +38,93 @@ def connect():
         connect_timeout=3,
         application_name="museum-guide-rag",
     )
+
+
+class _PooledConnection:
+    """Context manager reusing healthy psycopg connections while matching psycopg.connect()."""
+
+    def __init__(self, conn: Any, key: tuple):
+        self._conn = conn
+        self._key = key
+
+    def __enter__(self):
+        return self._conn
+
+    def __exit__(self, exc_type, exc, tb):
+        if self._conn is None:
+            return False
+        healthy = False
+        try:
+            if not self._conn.closed and not self._conn.broken:
+                if exc_type is None:
+                    self._conn.commit()
+                else:
+                    self._conn.rollback()
+                healthy = not self._conn.closed and not self._conn.broken
+        except Exception:
+            healthy = False
+        if healthy and _POOL_KEY == self._key:
+            try:
+                _IDLE.put_nowait(self._conn)
+                self._conn = None
+                return False
+            except queue.Full:
+                pass
+        try:
+            self._conn.close()
+        except Exception:
+            pass
+        self._conn = None
+        return False
+
+    def __getattr__(self, name: str):
+        return getattr(self._conn, name)
+
+
+def close_pool() -> None:
+    """Close all idle pooled PostgreSQL connections (safe to call on shutdown or env change)."""
+    with _POOL_LOCK:
+        while True:
+            try:
+                conn = _IDLE.get_nowait()
+            except queue.Empty:
+                break
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+
+def connect():
+    global _POOL_KEY
+    import psycopg
+
+    params = _pool_params()
+    key = (params["host"], params["port"], params["dbname"], params["user"], params["password"])
+    with _POOL_LOCK:
+        if _POOL_KEY != key:
+            while True:
+                try:
+                    stale = _IDLE.get_nowait()
+                except queue.Empty:
+                    break
+                try:
+                    stale.close()
+                except Exception:
+                    pass
+            _POOL_KEY = key
+    while True:
+        try:
+            conn = _IDLE.get_nowait()
+        except queue.Empty:
+            break
+        if not conn.closed and not conn.broken:
+            return _PooledConnection(conn, key)
+        try:
+            conn.close()
+        except Exception:
+            pass
+    return _PooledConnection(psycopg.connect(**params), key)
 
 
 def migrate_legacy(db) -> None:
@@ -350,26 +442,28 @@ def prepare_resume(document: Mapping[str, Any], models: Any) -> int:
     name = document["stored_filename"]
     validate_name(name, doc_id, document["folder_name"])
     model_name = getattr(models.embed, "model_name", os.getenv("EMBEDDING_MODEL", "bge-m3"))
+    epoch = document.get("index_epoch", 0)
     with connect() as db:
         _lock(db, doc_id)
         existing = db.execute(
-            "SELECT folder_id,folder_name,doc_name,sha256,embed_model,index_epoch FROM folder_documents WHERE doc_id=%s",
+            """SELECT folder_id,folder_name,doc_name,sha256,embed_model,chunk_version,index_epoch
+               FROM folder_documents WHERE doc_id=%s""",
             (doc_id,),
         ).fetchone()
         progress = db.execute(
             "SELECT last_page FROM folder_index_progress WHERE doc_id=%s", (doc_id,)
         ).fetchone()
         expected = (document["folder_id"], document["folder_name"], name, document["sha256"], model_name,
-                    document.get("index_epoch", 0))
-        if existing and existing[-1] > expected[-1]:
+                    CHUNK_VERSION, epoch)
+        if existing and existing[-1] > epoch:
             raise RuntimeError("Index generation superseded")
         if not existing or tuple(existing) != expected or not progress:
-            # A changed source/model or a pre-checkpoint index must start cleanly.
+            # Page checkpoints depend on the exact source, embedder and chunk boundaries.
             db.execute("DELETE FROM folder_documents WHERE doc_id=%s", (doc_id,))
             db.execute(
-                """INSERT INTO folder_documents(doc_id,folder_id,folder_name,doc_name,sha256,embed_model,index_epoch,chunk_version)
+                """INSERT INTO folder_documents(doc_id,folder_id,folder_name,doc_name,sha256,embed_model,chunk_version,index_epoch)
                    VALUES(%s,%s,%s,%s,%s,%s,%s,%s)""",
-                (doc_id, *expected, CHUNK_VERSION),
+                (doc_id, *expected),
             )
             db.execute("INSERT INTO folder_index_progress(doc_id,last_page) VALUES(%s,0)", (doc_id,))
             return 1
@@ -385,8 +479,8 @@ def _index_page(document: Mapping[str, Any], page: int, text: str, models: Any) 
         _lock(db, doc_id)
         last = db.execute(
             """SELECT last_page FROM folder_index_progress JOIN folder_documents USING(doc_id)
-               WHERE doc_id=%s AND sha256=%s AND index_epoch=%s""",
-            (doc_id, document["sha256"], document.get("index_epoch", 0))
+               WHERE doc_id=%s AND sha256=%s AND index_epoch=%s AND chunk_version=%s""",
+            (doc_id, document["sha256"], document.get("index_epoch", 0), CHUNK_VERSION)
         ).fetchone()
         if not last:
             raise RuntimeError("Index checkpoint disappeared")
@@ -477,9 +571,10 @@ def _discard_orphans(db, folder_id: str) -> None:
 
 def inventory() -> dict[str, dict]:
     with connect() as db:
+        db.execute("SET LOCAL statement_timeout='10s'")
         rows = db.execute("""
             SELECT d.doc_id,d.folder_id,d.folder_name,d.doc_name,d.sha256,d.embed_model,count(c.chunk_id),
-                   max(i.last_page),max(g.next_chunk),max(c.chunk_index),d.index_epoch
+                   max(i.last_page),max(g.next_chunk),max(c.chunk_index),d.index_epoch,d.chunk_version
               FROM folder_documents d LEFT JOIN folder_chunks_v2 c USING (doc_id)
               LEFT JOIN folder_index_progress i USING (doc_id)
               LEFT JOIN folder_graph_progress g USING (doc_id)
@@ -494,14 +589,16 @@ def inventory() -> dict[str, dict]:
             "embed_model": model,
             "chunk_count": count,
             "last_page": last, "graph_cursor": graph, "last_chunk": last_chunk, "index_epoch": epoch,
+            "chunk_version": chunk_version,
         }
-        for doc, folder, slug, name, sha, model, count, last, graph, last_chunk, epoch in rows
+        for doc, folder, slug, name, sha, model, count, last, graph, last_chunk, epoch, chunk_version in rows
     }
 
 
 def source(folder_id: str, doc_id: str, page: int, sha256: str) -> str:
     """Return the approved page text for a citation, never a same-named document."""
     with connect() as db:
+        db.execute("SET LOCAL statement_timeout='5s'")
         row = db.execute(
             """
             SELECT string_agg(c.text,' ' ORDER BY c.chunk_index)
@@ -511,6 +608,34 @@ def source(folder_id: str, doc_id: str, page: int, sha256: str) -> str:
             (folder_id, doc_id, page, sha256),
         ).fetchone()
     return row[0] or ""
+
+
+def sources_batch(folder_id: str, items: Sequence[tuple[str, int, str]]) -> dict[tuple[str, int], str]:
+    """Fetch approved page texts for multiple (doc_id, page, sha256) tuples in one query."""
+    unique = list(dict.fromkeys(items))
+    if not unique:
+        return {}
+    doc_ids = [d for d, _, _ in unique]
+    pages = [p for _, p, _ in unique]
+    hashes = [h for _, _, h in unique]
+    with connect() as db:
+        db.execute("SET LOCAL statement_timeout='5s'")
+        rows = db.execute(
+            """
+            WITH req AS (
+                SELECT * FROM unnest(%s::text[], %s::integer[], %s::text[]) AS r(doc_id, page, sha256)
+            )
+            SELECT c.doc_id, c.page, string_agg(c.text, ' ' ORDER BY c.chunk_index)
+              FROM req r
+              JOIN folder_chunks_v2 c
+                ON c.folder_id=%s AND c.doc_id=r.doc_id AND c.page=r.page
+              JOIN folder_documents d
+                ON d.doc_id=c.doc_id AND d.folder_id=c.folder_id AND d.sha256=r.sha256
+             GROUP BY c.doc_id, c.page
+            """,
+            (doc_ids, pages, hashes, folder_id),
+        ).fetchall()
+    return {(doc_id, page): text or "" for doc_id, page, text in rows}
 
 
 @dataclass(frozen=True)
@@ -526,6 +651,29 @@ class Evidence:
     language: str = "und"
     section: str | None = None
     parent_index: int = 0
+
+
+def adjacent_chunks(folder_id: str, folder_name: str, approved: Mapping[str, str],
+                    positions: Sequence[tuple[str, int]]) -> list[Evidence]:
+    """Fetch only the requested offsets of currently approved document versions."""
+    keys = sorted({(doc, index, approved[doc]) for doc, index in positions if doc in approved and index >= 0})
+    if not keys:
+        return []
+    docs, indices, hashes = map(list, zip(*keys, strict=True))
+    with connect() as db:
+        db.execute("SET LOCAL statement_timeout='5s'")
+        rows = db.execute("""
+            WITH requested AS (
+                SELECT * FROM unnest(%s::text[], %s::bigint[], %s::text[]) AS r(doc_id,chunk_index,sha256)
+            )
+            SELECT c.folder_id,c.folder_name,c.doc_id,c.doc_name,c.page,c.chunk_index,c.text,d.sha256,
+                   c.language,c.section,c.parent_index
+              FROM folder_chunks_v2 c
+              JOIN folder_documents d USING (folder_id,doc_id)
+              JOIN requested r ON r.doc_id=c.doc_id AND r.chunk_index=c.chunk_index AND r.sha256=d.sha256
+             WHERE c.folder_id=%s AND c.folder_name=%s
+        """, (docs, indices, hashes, folder_id, folder_name)).fetchall()
+    return [Evidence(*row) for row in rows]
 
 
 def search(

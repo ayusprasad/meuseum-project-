@@ -18,9 +18,9 @@ The guide posts `folder_id` and the question to `/api/chat`. Citations identify 
 
 ## Editing and building
 
-The supplied Vite export under `docker-image-source/frontend/dist` is the input to `build-ui.cjs`. The builder compiles the editable JSX, CSS, scanner, voice, and source viewer overlays and checks the TypeScript API client. It writes versioned assets into `fixes/folder-dist`. The Dockerfile copies this directory into the app image. The old `fixes/dist` directory is excluded. Rebuild the application image after updating the frontend.
+The supplied Vite export under `docker-image-source/frontend/dist` is the input to `build-ui.cjs`. The builder compiles the editable JSX, CSS, scanner, voice, and source viewer overlays and checks the TypeScript API client. It writes versioned assets into `fixes/folder-dist`. The Dockerfile copies this directory into the app image. Rebuild the application image after updating the frontend.
 
-Run from the workspace root with Node and the TypeScript installation in `github-source/app/mobile/node_modules`. The three fixture tests use Playwright and Edge without contacting a running server.
+Run from the workspace root with Node and the TypeScript installation in `app/mobile/node_modules`. The three fixture tests use Playwright and Edge without contacting a running server.
 
 ```powershell
 node MuseumGuide_Docker_Bundle/fixes/build-ui.cjs --check

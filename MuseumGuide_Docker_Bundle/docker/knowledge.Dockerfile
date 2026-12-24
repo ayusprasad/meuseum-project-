@@ -34,12 +34,13 @@ COPY docker/knowledge-adapt.py docker/knowledge-boundary.py /tmp/
 RUN python -B /tmp/knowledge-adapt.py
 COPY backend/app/ backend/app/
 COPY docker/knowledge-manifest.json /app/knowledge-manifest.json
-COPY fixes/main.py fixes/dashboard.py fixes/dashboard_semantics.py fixes/access.py backend/app/
+COPY fixes/main.py fixes/dashboard.py fixes/dashboard_semantics.py fixes/access.py fixes/reports.py backend/app/
 COPY fixes/local_models.py fixes/generate.py fixes/structured.py fixes/integrity.py backend/app/rag/
 COPY fixes/util.py backend/app/qr/util.py
 COPY --from=dashboard /src/MuseumGuide_Docker_Bundle/fixes/folder-dist/ frontend/dist/
 COPY --from=original /opt/museum/content/images/CMA-135180.webp frontend/dist/assets/
 COPY docker/health.py /usr/local/bin/museum-health.py
+COPY --chmod=755 docker/knowledge-entrypoint.sh /usr/local/bin/museum-entrypoint
 RUN python -B /tmp/knowledge-boundary.py /app/backend/app
 USER museum
 ENV KNOWLEDGE_DIR=/knowledge HF_HUB_OFFLINE=1 STORAGE_DIR=/state/storage

@@ -1,6 +1,6 @@
 // Embedded by build-ui.cjs. No permission prompt or camera open during mount.
 function useScanner(React, loadDecoder, request, navigate, onBackendState) {
-  const video = React.useRef(null), capture = React.useRef(null), upload = React.useRef(null)
+  const video = React.useRef(null), capture = React.useRef(null)
   const active = React.useRef(null), clicked = React.useRef(0)
   const [phase,setPhase] = React.useState('idle')
   const [status,setStatus] = React.useState('Choose Scan QR code to start.')
@@ -16,24 +16,24 @@ function useScanner(React, loadDecoder, request, navigate, onBackendState) {
   const messages = {
     NotAllowedError:'Camera access was denied. Allow the camera for this site and try again.',
     PermissionDeniedError:'Camera access was denied. Allow the camera for this site and try again.',
-    NotFoundError:'No camera was found. Connect a webcam or upload a QR image.',
-    DevicesNotFoundError:'No camera was found. Connect a webcam or upload a QR image.',
+    NotFoundError:'No camera was found. Connect a webcam.',
+    DevicesNotFoundError:'No camera was found. Connect a webcam.',
     NotReadableError:'Camera unavailable. Close other apps or tabs using the camera, then retry.',
     TrackStartError:'The camera is busy. Close other apps or tabs using it.',
-    OverconstrainedError:'This camera cannot use the requested settings. Try another camera or upload an image.',
+    OverconstrainedError:'This camera cannot use the requested settings. Try another camera.',
     SecurityError:'Browser security settings blocked camera access. Check this site’s permissions.',
-    PolicyError:'Camera blocked by site policy (Permissions-Policy). Contact museum staff or upload a QR image.',
+    PolicyError:'Camera blocked by site policy (Permissions-Policy). Contact museum staff.',
     InsecureContext:'Live video is blocked on this HTTP address. '+(touch
-      ? 'Take a photo of the QR code or upload an image.'
-      : 'Upload a QR image or use a trusted HTTPS connection for live scanning.'),
+      ? 'Take a photo of the QR code.'
+      : 'Use a trusted HTTPS connection for live scanning.'),
     TimeoutError:'The camera timed out. Check the permission prompt and try again.',
     NoCode:'No QR code was detected. Keep the code centered and well lit.',
-    BadImage:'Could not read this image. Choose a clear QR photo.',
-    Cancelled:'No picture was taken. Try again or upload a QR image.',
+    BadImage:'Could not read this image. Take a clearer QR photo.',
+    Cancelled:'No picture was taken. Try again.',
     UnknownQR:"This QR isn't in the museum's collection",
     Offline:'The guide is unavailable. Check the connection and retry.',
     Pending:'This artifact is still being prepared. Please try again shortly.',
-    NoSupport:'This browser has no live camera support. Upload a QR image instead.',
+    NoSupport:'This browser has no live camera support. Browse the collection instead.',
     Interrupted:'Camera disconnected. Reconnect it and try again.'
   }
   function stop() {
@@ -62,7 +62,7 @@ function useScanner(React, loadDecoder, request, navigate, onBackendState) {
     if (active.current !== task) return
     stop()
     setPhase('failed'); setProblem(name)
-    setStatus(messages[name] || 'The camera could not start. Try again or upload a QR image.')
+    setStatus(messages[name] || 'The camera could not start. Try again.')
   }
   function cancel(paused=false) {
     clicked.current=0
@@ -118,31 +118,21 @@ function useScanner(React, loadDecoder, request, navigate, onBackendState) {
       task.worker.postMessage({width,height,data},[data.buffer])
     })
   }
-  async function photo(file,source='upload') {
-    if (!file) return
+  // On HTTP phones, decode a camera capture locally. Only decoded text leaves the device.
+  async function photo(file) {
     const task=begin('reading','Reading QR code…',20000,'BadImage')
     try {
       if (!file.type.startsWith('image/')||file.type==='image/svg+xml') return fail(task,'BadImage')
-      let code
+      const image=await createImageBitmap(file)
       try {
-        const image=await createImageBitmap(file)
-        try {
-          if (active.current!==task) return
-          const canvas=document.createElement('canvas')
-          code=await decode(task,canvas,draw(canvas,image,image.width,image.height,2048))
-        } finally {image.close()}
-      } catch { /* Explicit uploads can use the server image decoder. */ }
-      if (active.current!==task) return
-      if (code) return match(task,code,source)
-      if (source==='camera') return fail(task,'BadImage')
-      const form=new FormData()
-      form.append('file',file)
-      const response=await museumApi.decode(request,form,task.abort.signal)
-      if (!response.ok) return fail(task,response.status>=500?'Offline':'BadImage')
-      const result=await response.json()
-      if (result.payload) return match(task,result.payload,source)
-      fail(task,'BadImage')
-    } catch {fail(task,'Offline')}
+        if (active.current!==task) return
+        const canvas=document.createElement('canvas')
+        const code=await decode(task,canvas,draw(canvas,image,image.width,image.height,2048))
+        if (active.current!==task) return
+        if (code) return match(task,code,'camera')
+        fail(task,'NoCode')
+      } finally {image.close()}
+    } catch {fail(task,'BadImage')}
   }
   async function scan(deviceId) {
     if (active.current?.mode==='starting' || (phase!=='failed' && Date.now()-clicked.current<350)) return
@@ -234,14 +224,9 @@ function useScanner(React, loadDecoder, request, navigate, onBackendState) {
     function cancelled(){if (!active.current) fail(null,'Cancelled')}
     function pause(){if(active.current)cancel(true)}
     function visibility(){if(document.hidden)pause()}
-    function paste(event){
-      const file=Array.from(event.clipboardData?.files||[]).find(f=>f.type.startsWith('image/'))
-      if(file)photo(file,'paste')
-    }
     input.addEventListener('cancel',cancelled)
     document.addEventListener('visibilitychange',visibility)
     window.addEventListener('pagehide',pause)
-    window.addEventListener('paste',paste)
     return ()=>{
       alive=false;controller.abort();clearTimeout(timer)
       result?.removeEventListener?.('change',update)
@@ -249,9 +234,8 @@ function useScanner(React, loadDecoder, request, navigate, onBackendState) {
       input.removeEventListener('cancel',cancelled)
       document.removeEventListener('visibilitychange',visibility)
       window.removeEventListener('pagehide',pause)
-      window.removeEventListener('paste',paste)
     }
   },[])
-  return {video,upload,capture,phase,status,photo,scan,cancel,problem,blocked,insecure,touch,offline,
+  return {video,capture,phase,status,photo,scan,cancel,problem,blocked,insecure,touch,offline,
           permission,torch,toggleTorch,changeCamera,multiple:devices.length>1,known:!!messages[problem]}
 }

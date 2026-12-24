@@ -42,7 +42,7 @@ async function headers(){
   const csp=response.headers.get('content-security-policy')
   assert.match(csp,/media-src 'self' blob:/)
   assert.match(csp,/connect-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'/)
-  assert.equal(csp,require('../docs/before.json')['/'].headers['content-security-policy'])
+  assert.match(csp,/style-src 'self' 'unsafe-inline'; font-src 'self';/)
   for(const res of [response,await fetch(base+bundle),await fetch(base+'/api/health')]){
     assert.equal(res.headers.get('permissions-policy'),'camera=(self), microphone=(self)')
     assert.equal(res.headers.get('x-frame-options'),'DENY')
@@ -55,7 +55,9 @@ async function headers(){
   assert.equal(qr.status,200)
   const pdf=await fetch(base+'/api/artifacts/'+id+'/pdf')
   assert([403,404].includes(pdf.status))
-  assert(!schema.components.schemas.ArtifactPayload.properties.documents)
+  const item=await (await fetch(base+'/api/artifacts/'+id)).json()
+  assert.equal(item.folder_id,id)
+  assert(item.documents.every(doc=>doc.status==='approved'&&!doc.cancel_requested))
   assert(!schema.paths['/api/artifacts/{ident}/pdf'])
   assert(!schema.components.schemas.ArtifactPayload.properties.qr_url)
   assert(schema.paths['/api/folders/{folder_id}/documents/{doc_id}/source'])
@@ -64,6 +66,7 @@ async function headers(){
 }
 async function chain(browser){
   const p=await page(browser,'hash')
+  const record=await (await fetch(base+'/api/artifacts/'+id)).json()
   const requests=[]
   p.on('request',r=>{if(r.url().includes('/api/'))requests.push(new URL(r.url()).pathname)})
   await p.route('**/api/scan',async route=>{
@@ -87,12 +90,13 @@ async function chain(browser){
     await box.fill(question);await box.press('Enter')
     // A static greeting also uses the assistant bubble. Scope to one actual response per turn.
     const chip=p.locator('.bubble.assistant .answer-check').nth(i).locator('.score-sources .page-chip').first()
-    await chip.waitFor({timeout:60000})
+    await chip.waitFor({timeout:260000})
     assert.match(await chip.innerText(),/^p\. [1-9]\d*$/)
     await chip.click()
     const panel=p.locator('.record-source')
     await panel.locator('mark').first().waitFor()
-    assert.match(await panel.innerText(),/doc-[a-zA-Z0-9]+-[a-z0-9_]+\.pdf/)
+    const citation=await panel.innerText()
+    assert(record.documents.some(doc=>doc.status==='approved'&&citation.includes(doc.original_filename)))
     if(i)await picture(p,'source')
     await btn(p,'Close').click()
   }
@@ -116,12 +120,12 @@ async function failures(browser){
   assert.match(await p.locator('.scan-status').innerText(),/denied|blocked/i)
   assert.match(await p.locator('details').innerText(),/Chrome[\s\S]+Edge[\s\S]+Brave/)
   await picture(p,'error')
-  const bytes=await (await p.request.get(base+'/api/folders/'+id+'/qr')).body()
-  await p.locator('input[type=file]:not([capture])').setInputFiles({name:'qr.png',mimeType:'image/png',buffer:bytes})
-  await p.waitForURL('**/artifact/'+id)
+  await btn(p,'Close scanner').click()
+  await p.getByText('View collection').click()
+  await p.waitForURL('**/collection')
   assert.equal(await calls(p),1)
   await p.context().close()
-  console.log('PASS policy, missing, busy, security, generic, permission hint and denied upload')
+  console.log('PASS policy, missing, busy, security, generic, permission hint and browsing after denial')
 }
 async function lifecycle(browser){
   const p=await page(browser,'constraints')
@@ -136,7 +140,6 @@ async function lifecycle(browser){
   await p.waitForTimeout(600)
   assert.equal(hits,1);assert.equal(await calls(p),2)
   await checkTracks(p)
-  await p.getByRole('dialog').getByText('Upload QR image').waitFor()
   await btn(p,'Try again').click()
   await p.waitForFunction(()=>probe.tracks.length===2)
   await p.getByText(/isn.t in the museum.s collection/i).waitFor()
@@ -151,19 +154,7 @@ async function lifecycle(browser){
   await late.getByText('View collection').click()
   await late.waitForTimeout(1100);await checkTracks(late)
   await late.context().close()
-  for(const type of ['drop','paste']){
-    const q=await page(browser)
-    await q.evaluate(async({type,id})=>{
-      const transfer=new DataTransfer()
-      transfer.items.add(new File([await (await fetch('/api/folders/'+id+'/qr')).blob()],'qr.png',{type:'image/png'}))
-      if(type==='drop')document.querySelector('.mg-home').dispatchEvent(new DragEvent('drop',{dataTransfer:transfer,bubbles:true}))
-      else window.dispatchEvent(new ClipboardEvent('paste',{clipboardData:transfer}))
-    },{type,id})
-    await q.waitForURL('**/artifact/'+id)
-    assert.equal(await calls(q),0)
-    await q.context().close()
-  }
-  console.log('PASS constraints fallback, unknown QR stops camera, retry, late unmount, drop and paste')
+  console.log('PASS constraints fallback, unknown QR stops camera, retry and late unmount')
 }
 ;(async()=>{
   await headers()

@@ -57,6 +57,17 @@ def verify_password(stored_hash: str, password: str) -> bool:
 _attempts = defaultdict(deque)
 _recovery_attempts = defaultdict(deque)
 _attempt_lock = threading.Lock()
+_next_attempt_sweep = 0.0
+_MAX_ATTEMPT_KEYS = 4096
+
+
+def _sweep_attempts(buckets, cutoff):
+    for key, events in list(buckets.items()):
+        if not events or events[-1] < cutoff:
+            del buckets[key]
+    while len(buckets) > _MAX_ATTEMPT_KEYS:
+        oldest_key = min(buckets, key=lambda k: buckets[k][-1] if buckets[k] else 0.0)
+        del buckets[oldest_key]
 ROLES = ('AUDIENCE', 'CURATOR', 'MANAGER')
 
 
@@ -164,7 +175,7 @@ def _policy(path, method):
     if path == '/api/health/deep':
         return 'MANAGER'
     if path in ('/api/health', '/api/voice/config', '/api/stt', '/api/feedback',
-                '/api/qr/resolve', '/api/match', '/api/scan', '/api/diagnostics', '/api/artifacts', '/api/decode-qr', '/api/chat'):
+                '/api/qr/resolve', '/api/match', '/api/scan', '/api/diagnostics', '/api/artifacts', '/api/chat'):
         return 'AUDIENCE'
     if re.fullmatch(r'/api/artifacts/[^/]+(?:/warm)?', path):
         return 'AUDIENCE'
@@ -264,7 +275,7 @@ async def me(request: Request):
 
 
 @router.get('/setup')
-async def setup_status(request: Request):
+def setup_status(request: Request):
     if not _localhost_setup(request) or not enabled():
         return {'available': False}
     with mysql_db.rw_connection() as conn:
@@ -279,7 +290,12 @@ def login(body: LoginInput, request: Request):
     username = body.username.strip().casefold()
     key = digest(username)
     now = time.monotonic()
+    global _next_attempt_sweep
     with _attempt_lock:
+        if now >= _next_attempt_sweep:
+            _sweep_attempts(_attempts, now - 900)
+            _sweep_attempts(_recovery_attempts, now - 900)
+            _next_attempt_sweep = now + 60
         attempts = _attempts[key]
         while attempts and attempts[0] < now - 900:
             attempts.popleft()
@@ -337,7 +353,7 @@ def login(body: LoginInput, request: Request):
 
 
 @router.post('/logout')
-async def logout(request: Request):
+def logout(request: Request):
     who = getattr(request.state, 'principal', None)
     token = request.cookies.get(COOKIE)
     if token and enabled():
@@ -351,13 +367,15 @@ async def logout(request: Request):
 
 
 @router.post('/bootstrap')
-async def bootstrap(body: LoginInput, request: Request):
+def bootstrap(body: LoginInput, request: Request):
     if not enabled():
         raise HTTPException(503, 'Sign-in is not configured')
     if not _localhost_setup(request):
         raise HTTPException(403, 'First manager setup is localhost only')
     u = mysql_db.users
-    with mysql_db.rw_connection() as conn:
+    # MySQL advisory locks belong to the connection. Finish the transaction
+    # before the next setup request is allowed to count accounts.
+    with mysql_db.get_rw_engine().connect() as conn:
         is_mysql = conn.dialect.name == 'mysql'
         if is_mysql:
             got = conn.execute(text("SELECT GET_LOCK('museum_first_manager',5)")).scalar()
@@ -383,9 +401,17 @@ async def bootstrap(body: LoginInput, request: Request):
                 )
             )
             user_id = res.lastrowid
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
         finally:
             if is_mysql:
-                conn.execute(text("SELECT RELEASE_LOCK('museum_first_manager')"))
+                try:
+                    conn.execute(text("SELECT RELEASE_LOCK('museum_first_manager')"))
+                except Exception:
+                    conn.invalidate()
+                    raise
     audit('bootstrap_manager', username, principal={'id': user_id, 'role': 'MANAGER'})
     return {'created': True, 'message': 'Manager account created. Sign in to continue.'}
 
@@ -396,7 +422,7 @@ class PasswordChange(BaseModel):
 
 
 @router.post('/password')
-async def change_password(body: PasswordChange, request: Request):
+def change_password(body: PasswordChange, request: Request):
     who = require(request, 'AUDIENCE')
     if who.get('guest'):
         raise HTTPException(401, 'Please sign in')
@@ -405,7 +431,7 @@ async def change_password(body: PasswordChange, request: Request):
     cur_token = request.cookies.get(COOKIE)
     cur_hash = digest(cur_token) if cur_token else None
     with mysql_db.rw_connection() as conn:
-        row = conn.execute(select(u.c.password_hash).where(u.c.id == who['id'])).first()
+        row = conn.execute(select(u.c.password_hash).where(u.c.id == who['id']).with_for_update()).first()
         good = verify_password(row[0], body.current_password) if row else False
         if not good:
             raise HTTPException(401, 'Current password is incorrect')
@@ -454,7 +480,12 @@ async def recover_password(body: PasswordRecovery, request: Request):
     username = body.username.strip().casefold()
     key = digest(username)
     now_monotonic = time.monotonic()
+    global _next_attempt_sweep
     with _attempt_lock:
+        if now_monotonic >= _next_attempt_sweep:
+            _sweep_attempts(_attempts, now_monotonic - 900)
+            _sweep_attempts(_recovery_attempts, now_monotonic - 900)
+            _next_attempt_sweep = now_monotonic + 60
         attempts = _recovery_attempts[key]
         while attempts and attempts[0] < now_monotonic - 900:
             attempts.popleft()

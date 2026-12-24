@@ -4,6 +4,9 @@ Use real temporary files, SQLite and the isolated PDF parser. Only pgvector's
 external commit boundary is simulated here. test_folder_rag exercises real SQL.
 """
 
+import os
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 import unittest
 from unittest.mock import patch
 
@@ -39,6 +42,7 @@ class RecoveryTests(FolderFixture):
                     "sha256": row["sha256"],
                     "embed_model": "bge-m3",
                     "index_epoch": row["index_epoch"],
+                    "chunk_version": jobs.pgvector.CHUNK_VERSION,
                     "last_page": number,
                     "last_chunk": len(extracted)-1,
                     "chunk_count": len(extracted),
@@ -64,6 +68,31 @@ class RecoveryTests(FolderFixture):
         self.assertEqual(storage.snapshot(self.ident)[1], {"a1": job["sha256"]})
         self.assertEqual(engine.check(), [])
         return job
+
+    def test_only_parser_settings_reach_validation_and_extraction(self):
+        private_keys = ("MYSQL_PASSWORD", "VECTOR_DB_PASSWORD", "LLM_API_KEY",
+                        "MUSEUM_RAG_TOKEN", "HTTPS_PROXY", "KNOWLEDGE_PRIVATE_KEY")
+        settings = {
+            "KNOWLEDGE_MAX_PAGES": "35", "KNOWLEDGE_ZIP_RATIO": "100",
+            "KNOWLEDGE_OCR_LANGUAGE": "eng+ben", "KNOWLEDGE_OCR_MARKER": str(self.root / "marker"),
+            "STORAGE_DIR": str(self.root), "KNOWLEDGE_PACE": "0",
+        }
+        with (patch.dict(os.environ, {**dict.fromkeys(private_keys, "sensitive"), **settings}),
+              patch.object(reviews.subprocess, "Popen", wraps=reviews.subprocess.Popen) as launch):
+            doc = self.claim()
+            jobs.process(doc, None)
+        self.assertEqual(self.current(doc["doc_id"])["index_status"], "indexed")
+        self.assertEqual(launch.call_count, 2)
+        validation, extraction = (call.kwargs.get("env") for call in launch.call_args_list)
+        for env in (validation, extraction):
+            self.assertIsNotNone(env)
+            self.assertFalse(set(private_keys).intersection(env))
+            self.assertEqual(env["KNOWLEDGE_ZIP_RATIO"], "100")
+        self.assertNotIn("KNOWLEDGE_OCR_MARKER", validation)
+        self.assertNotIn("STORAGE_DIR", validation)
+        self.assertEqual(extraction["KNOWLEDGE_PACE"], "1")
+        for key in ("KNOWLEDGE_MAX_PAGES", "KNOWLEDGE_OCR_LANGUAGE", "KNOWLEDGE_OCR_MARKER", "STORAGE_DIR"):
+            self.assertEqual(extraction[key], settings[key])
 
     def test_rollback_does_not_reserve_failed_upload(self):
         with (
@@ -106,6 +135,57 @@ class RecoveryTests(FolderFixture):
         self.assertEqual(unrelated.read_bytes(), b"preserve")
         self.assertFalse(self.vectors)
         self.assertIsNone(jobs.claim())
+
+    def test_recovery_preserves_unrelated_files_in_staging(self):
+        self.submit("a1")
+        path = self.root / ".incoming" / "staff-note.txt"
+        path.write_bytes(b"keep")
+        jobs.recover()
+        self.assertEqual(path.read_bytes(), b"keep")
+        self.assertEqual(storage.pdf_path(self.current("a1")).read_bytes(), self.data)
+
+    def test_recovery_quarantines_interrupted_validation_without_overwriting(self):
+        incoming = self.root / ".incoming"
+        incoming.mkdir()
+        for suffix in (".docx", ".pdf", ".png", ".txt"):
+            prefix = "tmp" if suffix in (".pdf", ".txt") else "museum-upload-"
+            with NamedTemporaryFile(dir=incoming, prefix=prefix, suffix=suffix, delete=False) as staged:
+                staged.write(b"unfinished")
+            name = Path(staged.name).name
+            previous = self.root / "recovered" / ".incoming" / name
+            previous.parent.mkdir(exist_ok=True, parents=True)
+            previous.write_bytes(b"previous")
+            with self.assertLogs(jobs.log, level="WARNING"):
+                jobs.recover()
+            jobs.recover()
+            self.assertFalse((incoming / name).exists())
+            self.assertEqual(previous.read_bytes(), b"previous")
+            self.assertCountEqual([p.read_bytes() for p in previous.parent.glob("*" + suffix)],
+                                  [b"previous", b"unfinished"])
+        self.assertIsNone(jobs.claim())
+
+    def test_recovery_and_submission_never_follow_a_staging_link(self):
+        outside = self.root.parent / "unmanaged"
+        outside.mkdir()
+        (outside / "pending.part").write_bytes(b"keep")
+        (self.root / ".incoming").symlink_to(outside, target_is_directory=True)
+        jobs.recover()
+        self.assertEqual((outside / "pending.part").read_bytes(), b"keep")
+        self.denied(503, self.submit, "a1")
+        self.assertIsNone(jobs.claim())
+
+    def test_recovery_refuses_a_linked_destination(self):
+        outside = self.root.parent / "unmanaged"
+        outside.mkdir()
+        (self.root / "recovered").symlink_to(outside, target_is_directory=True)
+        incoming = self.root / ".incoming"
+        incoming.mkdir()
+        source = incoming / "pending.part"
+        source.write_bytes(b"preserve")
+        with self.assertLogs(jobs.log, level="WARNING"):
+            jobs.recover()
+        self.assertEqual(source.read_bytes(), b"preserve")
+        self.assertFalse(list(outside.iterdir()))
 
     def test_uncommitted_label_cleanup_preserves_active_labels(self):
         with self.assertRaisesRegex(OSError, "rolled back"), storage.database(True) as db:
@@ -243,6 +323,16 @@ class RecoveryTests(FolderFixture):
         jobs.reconcile()
         self.assertEqual(jobs.claim()["index_epoch"], 2)
 
+    def test_obsolete_chunking_is_requeued_once_and_keeps_the_source(self):
+        doc = self.publish()
+        self.vectors["a1"]["chunk_version"] -= 1
+        jobs.reconcile()
+        jobs.reconcile()
+        self.assertEqual(storage.snapshot(self.ident)[1], {})
+        self.assertEqual(jobs.claim()["index_epoch"], doc["index_epoch"] + 1)
+        self.assertIsNone(jobs.claim())
+        self.assertEqual(storage.pdf_path(doc).read_bytes(), self.data)
+
     def test_shutdown_preserves_retries_and_graph_defers_to_ingest(self):
         self.publish()
         with storage.database(True) as db:
@@ -329,6 +419,45 @@ class RecoveryTests(FolderFixture):
         jobs.retry_cleanup()
         self.assertFalse(storage.pdf_path(job).exists())
         self.assertEqual(self.vectors, {})
+        self.assertEqual(engine.check(), [])
+
+    def test_one_unavailable_cleanup_does_not_block_startup_or_other_retries(self):
+        for key in ("a1", "a2"):
+            self.submit(key)
+            with patch.object(reviews, "cleanup", side_effect=OSError("fixture")), self.assertLogs(reviews.log):
+                self.denied(503, reviews.decide, MANAGER, self.ident, key, "reject")
+        original = reviews.cleanup
+
+        def cleanup(row):
+            if row["doc_id"] == "a1":
+                raise PermissionError("private path")
+            return original(row)
+
+        with patch.object(reviews, "cleanup", side_effect=cleanup), self.assertLogs(jobs.log) as logs:
+            jobs.recover()
+        self.assertNotIn("private path", str(logs.output))
+        self.assertIn("PermissionError", str(logs.output))
+        self.assertTrue(self.current("a1")["cleanup"])
+        self.assertFalse(self.current("a2")["cleanup"])
+        self.assertFalse(storage.snapshot(self.ident)[1])
+        jobs.retry_cleanup()
+        self.assertFalse(self.current("a1")["cleanup"])
+        self.assertEqual(engine.check(), [])
+
+    def test_startup_uses_cleanup_queue_for_revoked_vectors(self):
+        self.publish()
+        cleanup = self.remove_vectors.side_effect
+        self.remove_vectors.side_effect = ConnectionError("storage unavailable")
+        with self.assertLogs(reviews.log, level="ERROR"):
+            self.denied(503, reviews.decide, MANAGER, self.ident, "a1", "delete")
+        self.remove_vectors.reset_mock()
+        with self.assertLogs(jobs.log, level="WARNING"):
+            jobs.recover()
+        self.remove_vectors.assert_called_once_with("a1")
+        self.assertEqual(storage.snapshot(self.ident)[1], {})
+        self.assertIn("a1", self.vectors)
+        self.remove_vectors.side_effect = cleanup
+        jobs.retry_cleanup()
         self.assertEqual(engine.check(), [])
 
     def test_committed_job_survives_restart_and_unknown_vectors_are_removed(self):

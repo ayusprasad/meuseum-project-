@@ -2,6 +2,7 @@
 // No staff credentials, content edits or chat submissions. Opening records
 // can produce the same anonymous visit analytics as a normal visitor.
 const assert = require('node:assert/strict')
+const {decodeLabel} = require('./qr-frame.cjs')
 const {execFileSync} = require('node:child_process')
 const {readFileSync} = require('node:fs')
 const {isIPv4} = require('node:net')
@@ -15,8 +16,8 @@ const ip = parseEnv(readFileSync(path.join(root, '.env'), 'utf8')).MUSEUM_LAN_IP
 assert(isIPv4(ip) && !ip.startsWith('127.') &&
   Object.values(networkInterfaces()).flat().some(n => !n.internal && n.address === ip),
   'MUSEUM_LAN_IP in .env must be a LAN IPv4 address assigned to this PC')
-const guide = 'http://' + ip
-const visitor = guide + ':8767'
+const guide = 'http://' + ip + ':8000'
+const visitor = 'http://' + ip + ':8767'
 
 // Never follow a QR code or an API redirect to a different server.
 async function request(origin, route, options = {}, expected = 200) {
@@ -31,7 +32,7 @@ const json = async (origin, route, options) => (await request(origin, route, opt
 async function indexedFolder() {
   const {items} = await json(guide, '/api/artifacts?limit=100')
   // The API selects covers only from approved, fully indexed documents.
-  const covered = items.find(item => item.image_url)
+  const covered = items.find(item => item.image_url && item.summary) || items.find(item => item.image_url)
   if (covered) return covered
   // An imageless folder can still be searchable. The public list does not
   // expose document status, so select an ID from the live catalogue read-only.
@@ -63,7 +64,7 @@ async function checkApi() {
   for (const stage of ['decode', 'match', 'artifact', 'retrieval'])
     assert.equal(chain.stages[stage]?.status, 'PASS', 'Diagnostics failed at ' + stage)
   assert.equal(chain.status, 'PASS')
-  const cors = await request(guide, '/api/decode-qr', {
+  const cors = await request(guide, '/api/scan', {
     method:'OPTIONS', headers:{Origin:guide, 'Access-Control-Request-Method':'POST'}
   })
   assert.equal(cors.headers.get('access-control-allow-origin'), guide, 'Unexpected CORS origin')
@@ -78,14 +79,8 @@ async function checkApi() {
   const target = '/artifact/' + folder.id
   const png = await request(guide, '/api/folders/' + folder.id + '/qr')
   assert.equal(png.headers.get('content-type'), 'image/png')
-  const image = await png.blob()
-  const body = new FormData()
-  body.append('file', image, 'folder.png')
-  const {payload} = await json(guide, '/api/decode-qr', {method:'POST', body})
-  const label = new URL(payload)
-  assert.equal(label.origin, guide, 'QR label uses the wrong public origin')
-  assert.match(label.pathname, /^\/f\/[A-Za-z0-9_-]{43}$/)
-  assert.equal(label.href, guide + label.pathname)
+  const image = Buffer.from(await png.arrayBuffer())
+  const label = await decodeLabel(image, guide)
   const lookup = '/api/qr/resolve?code=' + label.pathname.slice(3)
   const resolved = await json(guide, lookup)
   assert.equal(resolved.folder_id, folder.id)
@@ -93,7 +88,7 @@ async function checkApi() {
   const redirect = await request(guide, label.pathname, {}, 302)
   assert.equal(redirect.headers.get('location'), target)
   console.log('PASS guide and visitor health, diagnostics, public folder and QR redirect', folder.id)
-  const qrData = Buffer.from(await image.arrayBuffer()).toString('base64')
+  const qrData = image.toString('base64')
   return {folder, target, label, lookup, qrData}
 }
 
@@ -143,9 +138,10 @@ async function checkBrowser({folder, target, label, lookup, qrData}) {
     const button = name => page.getByRole('button', {name, exact:true})
     await page.goto(guide)
     await page.locator('.mg-card .mg-save').first().click()
+    assert.equal(await page.getByText(/guide server is unreachable/i).count(), 0)
     await button('Scan QR code').click()
     await page.getByText(/Live video is blocked/).waitFor()
-    await page.getByRole('dialog').getByText('Upload QR image').waitFor()
+    await page.getByRole('dialog').getByText('Browse collection').waitFor()
     await checkLinks()
     await button('Close scanner').click()
     await page.locator('.topbar>.mg-nav a[href="/saved"]').click()
@@ -206,7 +202,13 @@ async function checkBrowser({folder, target, label, lookup, qrData}) {
     const [response] = await Promise.all([
       page.waitForResponse(visitor + lookup), button('Open folder').click()
     ])
-    assert.equal((await response.json()).folder_id, folder.id)
+    const resolved = await response.json()
+    assert.equal(resolved.folder_id, folder.id)
+    if (folder.summary) {
+      assert.equal(resolved.description_verified, true)
+      assert.equal(resolved.description, folder.summary)
+      await page.getByText(folder.summary, {exact:true}).waitFor()
+    }
     await page.getByText(folder.name, {exact:true}).first().waitFor()
     await page.getByLabel('Question', {exact:true}).waitFor()
     await checkLinks(visitor)

@@ -1,0 +1,699 @@
+diff --git a/integration/bridge.py b/integration/bridge.py
+--- a/integration/bridge.py
++++ b/integration/bridge.py
+@@ -1,15 +1,19 @@
+ """Optional adapter between the imported visitor app and the running Docker guide."""
+
++import asyncio
+ import hmac
++import io
+ import json
+ import os
+ import re
++from contextlib import asynccontextmanager
+ from pathlib import Path
+
+ import httpx
+ from fastapi import FastAPI, Header, HTTPException, Request
+ from fastapi.responses import FileResponse, JSONResponse, Response
+ from pydantic import BaseModel, Field
++from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+
+ ROOT = Path(__file__).resolve().parent.parent
+@@ -22,6 +26,10 @@
+ FOLDER_ID = re.compile(r"^[A-Za-z0-9_-]+$")
+ DOC_ID = re.compile(r"^[A-Za-z0-9]{1,64}$")
+ UNAVAILABLE = "This information is not available in the documents of this folder."
++CHAT_TIMEOUT = 250.0  # The guide has a 240-second overall inference deadline.
++BODY_TIMEOUT = 15.0
++BODY_LIMITS = {"worker": 8192, "web": 16384}
++GUIDE_SLOTS = asyncio.BoundedSemaphore(32)
+
+ if MODE not in {"worker", "web"}:
+     raise RuntimeError("BRIDGE_MODE must be worker or web")
+@@ -29,6 +37,37 @@
+     raise RuntimeError("MUSEUM_RAG_TOKEN must be at least 40 characters")
+
+ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
++
++
++class ChatBodyLimit:
++    """Bound reads before FastAPI buffers JSON, including chunked uploads."""
++
++    def __init__(self, app: ASGIApp):
++        self.app = app
++
++    async def __call__(self, scope: Scope, receive: Receive, send: Send):
++        if scope["type"] != "http" or scope["method"] != "POST":
++            return await self.app(scope, receive, send)
++        # Web has room for two JSON-escaped Unicode questions and verification.
++        remaining = BODY_LIMITS[MODE]
++        deadline = asyncio.get_running_loop().time() + BODY_TIMEOUT
++
++        async def bounded_receive() -> Message:
++            nonlocal remaining
++            try:
++                async with asyncio.timeout_at(deadline):
++                    message = await receive()
++            except TimeoutError:
++                raise HTTPException(408, "Request timed out") from None
++            remaining -= len(message.get("body", b""))
++            if remaining < 0:
++                raise HTTPException(413, "Request too large")
++            return message
++
++        await self.app(scope, bounded_receive, send)
++
++
++app.add_middleware(ChatBodyLimit)
+
+
+ @app.middleware("http")
+@@ -36,10 +75,12 @@
+     if MODE == "worker":
+         if not hmac.compare_digest(request.headers.get("authorization", ""), "Bearer " + TOKEN):
+             return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+-        if request.url.path == "/chat":
+-            declared = request.headers.get("content-length", "")
+-            if declared.isdigit() and int(declared) > 8192:
+-                return JSONResponse({"detail": "Request too large"}, status_code=413)
++    if request.method == "POST":
++        declared = request.headers.get("content-length", "0")
++        if not declared.isascii() or not declared.isdecimal() or len(declared) > 20:
++            return JSONResponse({"detail": "Invalid content length"}, status_code=400)
++        if int(declared) > BODY_LIMITS[MODE]:
++            return JSONResponse({"detail": "Request too large"}, status_code=413)
+     return await call_next(request)
+
+
+@@ -64,41 +105,81 @@
+     return json.loads(path.read_text(encoding="utf-8"))
+
+
++@asynccontextmanager
++async def guide_client(timeout: float, *, total: float | None = None):
++    # A separate cookie jar per request keeps visitor sessions isolated. Bound
++    # the number of open clients and the entire exchange, including slow streams.
++    if GUIDE_SLOTS.locked():
++        raise HTTPException(503, "Museum guide busy")
++    try:
++        async with GUIDE_SLOTS, asyncio.timeout(total or timeout):
++            async with httpx.AsyncClient(timeout=httpx.Timeout(timeout, connect=8.0)) as client:
++                yield client
++    except (httpx.HTTPError, TimeoutError):
++        raise HTTPException(503, "Museum guide unavailable") from None
++    except (ValueError, RecursionError):
++        raise HTTPException(503, "Invalid museum guide response") from None
++
++
+ async def guide_health() -> bool:
+     try:
+-        async with httpx.AsyncClient(timeout=8) as client:
++        async with guide_client(8) as client:
+             response = await client.get(f"{GUIDE_URL}/api/health")
+-        health = response.json()
++            health = _record(response.json())
+         return (response.status_code == 200 and health.get("status") == "ok"
+-                and health.get("readiness", {}).get("indexes") == "ready"
++                and _record(health.get("readiness")).get("indexes") == "ready"
+                 and health.get("llm_state") == "warm")
+-    except (httpx.HTTPError, ValueError, TypeError):
++    except HTTPException:
+         return False
+
+
++def _record(value) -> dict:
++    return value if isinstance(value, dict) else {}
++
++
+ def translate(events: dict, folder_id: str) -> dict:
+-    done = events.get("done") or {}
+-    pipeline = done.get("pipeline") or {}
+-    scores = events.get("scores") or {}
++    refusal = {"answer": None, "status": "grounding_check_rejected", "sources": []}
++    done = _record(events.get("done"))
++    pipeline = _record(done.get("pipeline"))
++    scores = _record(events.get("scores"))
+     citations = pipeline.get("citations")
+-    answer = "".join(events.get("tokens") or []).strip()
++    tokens = events.get("tokens")
++    if not isinstance(tokens, list) or not all(isinstance(t, str) for t in tokens):
++        return refusal
++    answer = "".join(tokens).strip()
+     accepted = (
+-        not events.get("error") and done.get("error") is not True
++        "error" not in events and done.get("error", False) is False
+         and bool(answer) and isinstance(citations, list) and bool(citations)
+-        and (pipeline.get("integrity") or {}).get("passed") is True
+-        and (done.get("groundedness") or {}).get("ok") is True
++        and all(pipeline.get(k, folder_id) == folder_id for k in ("folder_id", "artifact_id"))
++        and _record(pipeline.get("integrity")).get("passed") is True
++        and _record(done.get("groundedness")).get("ok") is True
+         and scores.get("status") == "ready"
++        and ("refusal" not in scores or _record(scores["refusal"]).get("refused") is False)
+         and scores.get("hallucination_check") == "Passed"
+-        and scores.get("unsupported_count") == 0
++        and type(scores.get("unsupported_count")) is int and scores["unsupported_count"] == 0
+     )
+-    refusal = {"answer": None, "status": "grounding_check_rejected", "sources": []}
+     if not accepted:
+         return refusal
++    # Older guide streams omit result. When supplied, it must agree with the
++    # streamed text and evidence, including every explicit validation decision.
++    if "result" in events:
++        result = _record(events["result"])
++        if (not isinstance(result.get("answer"), str) or result["answer"].strip() != answer
++                or result.get("citations", citations) != citations):
++            return refusal
++        if "validation" in result:
++            validation = _record(result["validation"])
++            checks = validation.get("claim_checks")
++            if (validation.get("hallucination_check") != "Passed"
++                    or not isinstance(checks, list) or not checks
++                    or not all(_record(check).get("supported") is True for check in checks)):
++                return refusal
+     sources = []
+     for ref in citations:
+         if (not isinstance(ref, dict) or ref.get("folder_id") != folder_id
+                 or type(ref.get("page")) is not int or ref["page"] < 1
+-                or any(not isinstance(ref.get(k), str) or not ref[k] for k in ("doc_id", "doc_name"))):
++                or not isinstance(ref.get("text", ""), str)
++                or any(not isinstance(ref.get(k), str) or not ref[k].strip() for k in ("doc_id", "doc_name"))):
+             return refusal
+         sources.append({"doc_id": ref["doc_id"], "doc_name": ref["doc_name"], "page": ref["page"],
+                         "text": (ref.get("text") or "")[:1200]})
+@@ -106,39 +187,46 @@
+
+
+ async def guide_chat(body: ChatRequest) -> dict:
++    if body.artifact_id is not None and body.artifact_id != body.folder_id:
++        raise HTTPException(404, "Unknown folder")
++    payload = {"folder_id": body.folder_id, "question": body.question.strip(), "allow_web": False}
++    if body.artifact_id is not None:
++        payload["artifact_id"] = body.artifact_id
++    if body.previous:
++        payload["history"] = [{"role": "user", "text": body.previous}]
+     events = {"tokens": []}
+-    try:
+-        async with httpx.AsyncClient(timeout=httpx.Timeout(250.0, connect=8.0)) as client:
+-            async with client.stream("POST", f"{GUIDE_URL}/api/chat",
+-                                     json={"folder_id": body.folder_id,
+-                                           "artifact_id": body.artifact_id or body.folder_id,
+-                                           "history": [{"role": "user", "text": body.previous}] if body.previous else [],
+-                                           "question": body.question.strip(), "allow_web": False}) as response:
+-                if response.status_code == 404:
+-                    raise HTTPException(404, "Unknown folder")
+-                if response.status_code != 200:
+-                    raise HTTPException(503, "Museum guide unavailable")
+-                event_name = None
+-                total = 0
+-                async for line in response.aiter_lines():
+-                    total += len(line)
+-                    if total > 500_000:
+-                        raise HTTPException(503, "Museum guide response too large")
+-                    if line.startswith("event: "):
+-                        event_name = line[7:]
+-                    elif line.startswith("data: ") and event_name:
+-                        try:
+-                            data = json.loads(line[6:])
+-                        except json.JSONDecodeError:
+-                            raise HTTPException(503, "Invalid museum guide response") from None
+-                        if event_name == "token" and isinstance(data, str):
+-                            events["tokens"].append(data)
+-                        elif event_name in {"sources", "done", "scores", "error"}:
+-                            events[event_name] = data
+-                    elif not line:
+-                        event_name = None
+-    except httpx.HTTPError:
+-        raise HTTPException(503, "Museum guide unavailable") from None
++    async with guide_client(CHAT_TIMEOUT) as client:
++        async with client.stream("POST", f"{GUIDE_URL}/api/chat", json=payload) as response:
++            if response.status_code == 404:
++                raise HTTPException(404, "Unknown folder")
++            if response.status_code != 200:
++                raise HTTPException(503, "Museum guide unavailable")
++            # The public JSON response must wait for final evidence anyway.
++            # Bound the buffer even if a peer never terminates a line.
++            raw = bytearray()
++            async for chunk in response.aiter_bytes():
++                if len(raw) + len(chunk) > 2_000_000:
++                    raise HTTPException(503, "Museum guide response too large")
++                raw.extend(chunk)
++            text = raw.decode("utf-8")
++            if len(text) > 500_000:
++                raise HTTPException(503, "Museum guide response too large")
++            # SSE recognizes CR/LF, never U+2028 or U+2029 inside JSON text.
++            event_name = None
++            for line in io.StringIO(text, newline=None):
++                line = line.rstrip("\n")
++                if line.startswith("event: "):
++                    event_name = line[7:]
++                elif line.startswith("data: ") and event_name:
++                    data = json.loads(line[6:])
++                    if event_name == "token":
++                        events["tokens"].append(data)
++                    elif event_name in {"sources", "result", "done", "scores", "error"}:
++                        if event_name in events:
++                            raise HTTPException(503, "Invalid museum guide response")
++                        events[event_name] = data
++                elif not line:
++                    event_name = None
+     if "done" not in events or "scores" not in events:
+         raise HTTPException(503, "Incomplete museum guide response")
+     return translate(events, body.folder_id)
+@@ -160,13 +248,14 @@
+ async def resolve(code: str):
+     if not re.fullmatch(r"[A-Za-z0-9_-]{43}", code):
+         raise HTTPException(404, "Unknown folder")
+-    async with httpx.AsyncClient(timeout=30) as client:
+-        folder = (await guide_get(client, f"/api/qr/resolve?code={code}")).json()
++    async with guide_client(30, total=60) as client:
++        folder = _record((await guide_get(client, f"/api/qr/resolve?code={code}")).json())
+         ident = folder.get("folder_id")
+-        if not isinstance(ident, str) or not FOLDER_ID.fullmatch(ident):
++        if (not isinstance(ident, str) or not FOLDER_ID.fullmatch(ident)
++                or any(not isinstance(folder.get(k), str) for k in ("folder_name", "display_name"))):
+             raise HTTPException(503, "Invalid folder response")
+-        item = (await guide_get(client, f"/api/artifacts/{ident}")).json()
+-    if item.get("folder_id") != ident:
++        item = _record((await guide_get(client, f"/api/artifacts/{ident}")).json())
++    if item.get("folder_id") != ident or not isinstance(item.get("summary") or "", str):
+         raise HTTPException(503, "Invalid folder response")
+     image = item.get("image_url")
+     if not isinstance(image, str) or not re.fullmatch(
+@@ -176,7 +265,7 @@
+     return JSONResponse({
+         "folder_id": ident, "folder_name": folder["folder_name"], "display_name": folder["display_name"],
+         "description": item.get("summary") or "", "details": {
+-            key: value for key, value in (item.get("details") or {}).items() if isinstance(value, str)
++            key: value for key, value in _record(item.get("details")).items() if isinstance(value, str)
+         },
+         "image_url": image,
+     }, headers={"Cache-Control": "no-store"})
+@@ -186,7 +275,7 @@
+ async def folder_image(folder_id: str, doc_id: str):
+     if not FOLDER_ID.fullmatch(folder_id) or not DOC_ID.fullmatch(doc_id):
+         raise HTTPException(404, "Unknown folder")
+-    async with httpx.AsyncClient(timeout=30) as client:
++    async with guide_client(30) as client:
+         response = await guide_get(client, f"/api/folders/{folder_id}/documents/{doc_id}/image")
+     if response.headers.get("content-type") != "image/png":
+         raise HTTPException(404, "Image unavailable")
+@@ -231,7 +320,7 @@
+ async def web_exhibit(exhibit_id: str):
+     if MODE != "web":
+         raise HTTPException(404)
+-    return catalogue_record(exhibit_id)
++    return await asyncio.to_thread(catalogue_record, exhibit_id)
+
+
+ @app.post("/api/chat")
+diff --git a/tests/security/test_museum.py b/tests/security/test_museum.py
+--- a/tests/security/test_museum.py
++++ b/tests/security/test_museum.py
+@@ -168,6 +168,215 @@
+     with pytest.raises(HTTPException) as failure:
+         asyncio.run(bridge.guide_chat(bridge.ChatRequest(folder_id='folder_a',question='Colour?')))
+     assert failure.value.status_code == 503
++
++
++def test_rag_followup_contract(monkeypatch):
++    def respond(req):
++        assert json.loads(req.content) == {
++            "question": "And the colour?", "allow_web": False,
++            "folder_id": "folder_a", "artifact_id": "folder_a",
++            "history": [{"role": "user", "text": "What is this?"}],
++        }
++        data = events()
++        data["token"] = data.pop("tokens")[0]
++        stream = "".join(f"event: {k}\ndata: {json.dumps(v)}\n\n" for k, v in data.items())
++        return httpx.Response(200, text=stream)
++
++    factory = httpx.AsyncClient
++    monkeypatch.setattr(bridge.httpx, "AsyncClient", lambda **kw: factory(transport=httpx.MockTransport(respond)))
++    body = bridge.ChatRequest(folder_id="folder_a", artifact_id="folder_a",
++                              question="And the colour?", previous="What is this?")
++    assert asyncio.run(bridge.guide_chat(body))["answer"] == "Blue bowl"
++
++
++def test_rag_unknown_keeps_public_refusal(monkeypatch):
++    rejected = {"answer": None, "status": "grounding_check_rejected", "sources": []}
++    monkeypatch.setattr(bridge, "guide_chat", AsyncMock(return_value=rejected))
++    body = bridge.ChatRequest(folder_id="folder_a", question="Colour?")
++    assert asyncio.run(bridge.web_chat(body, NS(headers={}))) == {
++        "outcome": "unknown", "answer": bridge.UNAVAILABLE, "sources": [],
++    }
++
++
++def test_rag_wrong_artifact_not_forwarded(monkeypatch):
++    monkeypatch.setattr(bridge.httpx, "AsyncClient", Mock(side_effect=AssertionError("Unexpected call")))
++    body = bridge.ChatRequest(folder_id="folder_a", artifact_id="folder_b", question="Colour?")
++    with pytest.raises(HTTPException) as failure:
++        asyncio.run(bridge.guide_chat(body))
++    assert failure.value.status_code == 404
++
++
++@pytest.mark.parametrize("path,value", [
++    ("done", ["wrong type"]),
++    ("done.error", "interrupted"),
++    ("done.pipeline.folder_id", "folder_b"),
++    ("done.pipeline.artifact_id", "folder_b"),
++    ("done.pipeline.integrity", True),
++    ("done.groundedness", 1),
++    ("scores", "ready"),
++    ("scores.refusal", {"refused": True}),
++    ("scores.unsupported_count", False),
++    ("tokens", ["Blue", None]),
++    ("error", None),
++    ("result", {"answer": "Another answer"}),
++    ("result", {"answer": "Blue bowl", "validation": {"hallucination_check": "Failed"}}),
++])
++def test_rag_inconsistent_evidence(path, value):
++    data = events()
++    node = data
++    *parents, key = path.split(".")
++    for parent in parents:
++        node = node[parent]
++    node[key] = value
++    assert bridge.translate(data, "folder_a") == {
++        "answer": None, "status": "grounding_check_rejected", "sources": [],
++    }
++
++
++@pytest.mark.parametrize("page,text", [(True, "Blue"), (1, {"unexpected": True})])
++def test_rag_bad_citation(page, text):
++    data = events()
++    data["done"]["pipeline"]["citations"][0].update(page=page, text=text)
++    assert bridge.translate(data, "folder_a")["answer"] is None
++
++
++def test_rag_complete_guide_result():
++    data = events()
++    data["done"]["pipeline"].update(folder_id="folder_a", artifact_id="folder_a")
++    data["scores"]["refusal"] = {"refused": False}
++    data["result"] = {
++        "answer": "Blue bowl", "citations": data["done"]["pipeline"]["citations"],
++        "validation": {"hallucination_check": "Passed", "claim_checks": [{"supported": True}]},
++    }
++    assert bridge.translate(data, "folder_a")["answer"] == "Blue bowl"
++    data["result"]["validation"]["claim_checks"][0]["supported"] = False
++    assert bridge.translate(data, "folder_a")["answer"] is None
++
++
++@pytest.mark.parametrize("body", [b"not json", b"[]", b'{"status":"ok","readiness":true}'])
++def test_bridge_invalid_health_and_lookup(monkeypatch, body):
++    factory = httpx.AsyncClient
++    transport = httpx.MockTransport(lambda req: httpx.Response(200, content=body))
++    monkeypatch.setattr(bridge.httpx, "AsyncClient", lambda **kw: factory(transport=transport))
++    assert asyncio.run(bridge.guide_health()) is False
++    with pytest.raises(HTTPException) as failure:
++        asyncio.run(bridge.resolve("x" * 43))
++    assert failure.value.status_code == 503
++
++
++def test_bridge_chat_deadline_and_capacity(monkeypatch):
++    async def run():
++        started = asyncio.Event()
++        stopped = asyncio.Event()
++
++        async def slow(req):
++            started.set()
++            try:
++                await asyncio.sleep(3)
++            finally:
++                stopped.set()
++
++        factory = httpx.AsyncClient
++        transport = httpx.MockTransport(slow)
++        monkeypatch.setattr(bridge.httpx, "AsyncClient", lambda **kw: factory(transport=transport))
++        monkeypatch.setattr(bridge, "GUIDE_SLOTS", asyncio.BoundedSemaphore(1))
++        monkeypatch.setattr(bridge, "CHAT_TIMEOUT", 0.15)
++        body = bridge.ChatRequest(folder_id="folder_a", question="Colour?")
++        pending = asyncio.create_task(bridge.guide_chat(body))
++        await asyncio.wait_for(started.wait(), 1)
++        with pytest.raises(HTTPException) as busy:
++            await bridge.guide_chat(body)
++        assert busy.value.status_code == 503 and not pending.done()
++        with pytest.raises(HTTPException) as timeout:
++            await asyncio.wait_for(pending, 1)
++        assert timeout.value.status_code == 503 and stopped.is_set()
++        assert not bridge.GUIDE_SLOTS.locked()
++        pending = asyncio.create_task(bridge.guide_chat(body))
++        await asyncio.sleep(0)
++        pending.cancel()
++        with pytest.raises(asyncio.CancelledError):
++            await pending
++        assert not bridge.GUIDE_SLOTS.locked()
++
++    asyncio.run(run())
++
++
++@pytest.mark.parametrize("mode,path,cap", [("worker", "/chat", 8192), ("web", "/api/chat", 16384)])
++def test_bridge_chat_input_limit(monkeypatch, mode, path, cap):
++    token = "z" * 48
++    monkeypatch.setattr(bridge, "MODE", mode)
++    monkeypatch.setattr(bridge, "TOKEN", token)
++    answer = AsyncMock(return_value=bridge.translate(events(), "folder_a"))
++    monkeypatch.setattr(bridge, "guide_chat", answer)
++    request = json.dumps({"folder_id": "folder_a", "question": "Colour?"}).encode().ljust(cap)
++
++    async def chunks(data):
++        yield data[:42]
++        yield data[42:]
++
++    async def run():
++        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=bridge.app),
++                                     base_url="http://fixture.invalid") as client:
++            headers = {"content-type": "application/json", "authorization": f"Bearer {token}"}
++            assert (await client.post(path, headers=headers, content=chunks(request))).status_code == 200
++            for data in (request + b" ", chunks(request + b" ")):
++                failed = await client.post(path, headers=headers, content=data)
++                assert failed.status_code == 413
++            assert answer.await_count == 1
++
++    asyncio.run(run())
++
++
++def test_bridge_slow_body_timeout(monkeypatch):
++    monkeypatch.setattr(bridge, "BODY_TIMEOUT", 0.05)
++    answer = AsyncMock()
++    monkeypatch.setattr(bridge, "guide_chat", answer)
++
++    async def slow():
++        yield b'{"folder_id":"folder_a",'
++        await asyncio.sleep(1)
++        yield b'"question":"Colour?"}'
++
++    async def run():
++        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=bridge.app),
++                                     base_url="http://fixture.invalid") as client:
++            response = await client.post("/api/chat", headers={"content-type": "application/json"}, content=slow())
++            assert response.status_code == 408
++            answer.assert_not_called()
++
++    asyncio.run(run())
++
++
++@pytest.mark.parametrize("mode", ["unicode", "duplicate", "oversize", "conflict"])
++def test_bridge_fragmented_stream(monkeypatch, mode):
++    answer = "Blue\u2028bowl — नीला"
++    data = events(answer)
++    data["token"] = data.pop("tokens")[0]
++    data["result"] = {"answer": answer if mode != "conflict" else "Another answer"}
++    stream = "".join(f"event: {k}\r\ndata: {json.dumps(v, ensure_ascii=False)}\r\n\r\n" for k, v in data.items())
++    if mode == "duplicate":
++        stream += "event: scores\ndata: {}\n\n"
++
++    class Fragments(httpx.AsyncByteStream):
++        async def __aiter__(self):
++            if mode == "oversize":
++                yield b"x" * 2_000_001
++                raise AssertionError("The bridge read beyond its limit")
++            raw = stream.encode()
++            for i in range(0, len(raw), 5):
++                yield raw[i:i+5]
++
++    factory = httpx.AsyncClient
++    transport = httpx.MockTransport(lambda req: httpx.Response(200, stream=Fragments()))
++    monkeypatch.setattr(bridge.httpx, "AsyncClient", lambda **kw: factory(transport=transport))
++    body = bridge.ChatRequest(folder_id="folder_a", question="Colour?")
++    if mode in {"oversize", "duplicate"}:
++        with pytest.raises(HTTPException) as failure:
++            asyncio.run(bridge.guide_chat(body))
++        assert failure.value.status_code == 503
++    else:
++        result = asyncio.run(bridge.guide_chat(body))
++        assert result["answer"] == (answer if mode == "unicode" else None)
+
+
+ def reference(module, name, **bindings):
+diff --git a/app/mobile/api.ts b/app/mobile/api.ts
+--- a/app/mobile/api.ts
++++ b/app/mobile/api.ts
+@@ -85,13 +85,28 @@
+ }
+
+ export async function askFolder(id: string, question: string, turnstileToken?: string, previous?: string): Promise<Answer> {
+-  const result = await request<Answer>('/api/chat', {
++  const result = await request<unknown>('/api/chat', {
+     method: 'POST',
+     headers: { 'Content-Type': 'application/json' },
+     body: JSON.stringify({ folder_id: id, artifact_id: id, question, previous, turnstile_token: turnstileToken }),
+   });
+-  if (!result || typeof result.answer !== 'string' || !Array.isArray(result.sources)) {
++  return parseAnswer(result, id);
++}
++
++export function parseAnswer(result: unknown, folder: string): Answer {
++  if (!result || typeof result !== 'object') throw new Error('Unexpected answer');
++  const { outcome, answer, sources } = result as Partial<Answer>;
++  if (outcome === 'unknown') {
++    return { outcome, answer: 'This information is not available in the documents of this folder.', sources: [] };
++  }
++  if (outcome !== 'answered' || typeof answer !== 'string' || !answer.trim()
++    || !Array.isArray(sources) || !sources.length || !sources.every(source =>
++      source && typeof source === 'object' && (!('folder_id' in source) || source.folder_id === folder)
++      && typeof source.doc_id === 'string' && source.doc_id.trim()
++      && typeof source.doc_name === 'string' && source.doc_name.trim()
++      && Number.isSafeInteger(source.page) && source.page > 0
++      && (source.text === undefined || typeof source.text === 'string'))) {
+     throw new Error('Unexpected answer');
+   }
+-  return result;
++  return { outcome, answer, sources };
+ }
+diff --git a/app/mobile/worker/index.ts b/app/mobile/worker/index.ts
+--- a/app/mobile/worker/index.ts
++++ b/app/mobile/worker/index.ts
+@@ -114,12 +114,15 @@
+
+ type BackendPath = '/health' | '/chat' | `/api/qr/resolve?code=${string}` | `/api/folders/${string}/documents/${string}/image`;
+
+-async function proxyRag(path: BackendPath, env: Env, body?: unknown): Promise<Response> {
++async function proxyRag(path: BackendPath, env: Env, body?: Record<string, unknown>): Promise<Response> {
+   const backend = validCredentials(env);
+   if (!backend) return json({ error: 'service_unavailable' }, 503);
+   try {
+     const headers = new Headers({ Authorization: `Bearer ${env.MUSEUM_RAG_TOKEN}` });
+-    const init: RequestInit = { method: path === '/chat' ? 'POST' : 'GET', headers, redirect: 'error', signal: AbortSignal.timeout(115000) };
++    // Allow the bridge's 250s deadline plus optional Turnstile (8s) within
++    // the mobile client's 260s budget. Keep the existing non-chat timeout.
++    const timeout = path === '/chat' ? 251_000 : 115_000;
++    const init: RequestInit = { method: path === '/chat' ? 'POST' : 'GET', headers, redirect: 'error', signal: AbortSignal.timeout(timeout) };
+     if (body !== undefined) {
+       headers.set('Content-Type', 'application/json');
+       init.body = JSON.stringify(body);
+@@ -147,7 +150,8 @@
+     }
+     const answer = typeof result.answer === 'string' ? result.answer.trim() : '';
+     const rawSources = Array.isArray(result.sources) ? result.sources : [];
+-    if (result.status !== 'accepted' || !answer || rawSources.length === 0) {
++    if (result.status !== 'accepted' || !answer || rawSources.length === 0
++      || ('folder_id' in result && result.folder_id !== body?.folder_id)) {
+       return json({
+         outcome: 'unknown',
+         answer: unavailable,
+@@ -157,9 +161,12 @@
+     const sources = rawSources.flatMap((source: unknown) => {
+       if (!source || typeof source !== 'object') return [];
+       const item = source as Record<string, unknown>;
+-      const page = Number(item.page);
+-      if (!Number.isSafeInteger(page) || page < 1 || typeof item.doc_id !== 'string' || !item.doc_id
+-        || typeof item.doc_name !== 'string' || !item.doc_name) return [];
++      const page = item.page;
++      if (typeof page !== 'number' || !Number.isSafeInteger(page) || page < 1
++        || ('folder_id' in item && item.folder_id !== body?.folder_id)
++        || typeof item.doc_id !== 'string' || !item.doc_id.trim()
++        || typeof item.doc_name !== 'string' || !item.doc_name.trim()
++        || ('text' in item && typeof item.text !== 'string')) return [];
+       return [{
+         doc_id: item.doc_id, doc_name: item.doc_name, page,
+         text: typeof item.text === 'string' ? item.text.slice(0, 1200) : '',
+@@ -259,7 +266,7 @@
+       if (!await verifyTurnstile(body.turnstile_token, request, env)) return json({ error: 'verification_required' }, 403);
+       if (body.artifact_id !== undefined && body.artifact_id !== folderId) return json({ error: 'unknown_artifact' }, 404);
+       const previous = typeof body.previous === 'string' ? body.previous.slice(0, questionLimit) : undefined;
+-      return proxyRag('/chat', env, { folder_id: folderId, artifact_id: folderId, question, previous });
++      return proxyRag('/chat', env, { folder_id: folderId, artifact_id: body.artifact_id, question, previous });
+     }
+     if (url.pathname.startsWith('/api/')) return json({ error: 'not_found' }, 404);
+     return withSecurityHeaders(await env.ASSETS.fetch(request));
+diff --git a/app/mobile/worker/index.test.ts b/app/mobile/worker/index.test.ts
+--- a/app/mobile/worker/index.test.ts
++++ b/app/mobile/worker/index.test.ts
+@@ -1,7 +1,7 @@
+ import assert from 'node:assert/strict';
+ import { test } from 'node:test';
+ import worker from './index';
+-import { parseCode, picture } from '../api';
++import { parseAnswer, parseCode, picture } from '../api';
+
+ const fakeBearer = 'x'.repeat(48);
+ const origin = 'https://meuseum-project.workers.dev';
+@@ -140,3 +140,65 @@
+     assert.doesNotMatch(result.answer, /unsupported/);
+   }));
+ });
++
++test('preserves an explicit matching artifact and previous question only in the same folder', async () => {
++  const prompt = { folder_id: 'folder_a', artifact_id: 'folder_a', question: 'Colour?', previous: 'What is this?' };
++  const chat = (body: object) => worker.fetch(new Request(origin + '/api/chat', {
++    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
++  }), env());
++  let calls = 0;
++  await withFetch(async (_url, init) => {
++    calls++;
++    assert.deepEqual(JSON.parse(String(init?.body)), prompt);
++    return Response.json({ status: 'grounding_check_rejected', answer: null, sources: [] });
++  }, async () => {
++    assert.equal((await chat({ ...prompt, artifact_id: 'folder_b' })).status, 404);
++    const response = await chat(prompt);
++    assert.equal(response.status, 200);
++    assert.deepEqual(await response.json(), {
++      outcome: 'unknown', answer: 'This information is not available in the documents of this folder.', sources: [],
++    });
++    assert.equal(calls, 1);
++  });
++});
++
++test('the proxy and visitor never expose drafts with malformed or contradictory evidence', async () => {
++  const source = { doc_id: 'a1', doc_name: 'example.pdf', page: 2 };
++  const valid = { outcome: 'answered', answer: 'Blue', sources: [source] };
++  assert.deepEqual(parseAnswer(valid, 'folder_a'), valid);
++  assert.throws(() => parseAnswer(null, 'folder_a'));
++  assert.throws(() => parseAnswer({ ...valid, outcome: 'unchecked' }, 'folder_a'));
++  assert.doesNotMatch(parseAnswer({ ...valid, outcome: 'unknown' }, 'folder_a').answer, /Blue/);
++  for (const sources of [[], [null], [{ ...source, page: true }], [{ ...source, page: 0 }],
++    [{ ...source, doc_id: ' ' }], [source, { ...source, folder_id: 'folder_b' }]]) {
++    assert.throws(() => parseAnswer({ ...valid, sources }, 'folder_a'));
++    await withFetch(async () => Response.json({ status: 'accepted', answer: 'Blue', sources }), async () => {
++      const request = new Request(origin + '/api/chat', {
++        method: 'POST', headers: { 'Content-Type': 'application/json' },
++        body: JSON.stringify({ folder_id: 'folder_a', question: 'Colour?' }),
++      });
++      const response = await worker.fetch(request, env());
++      assert.equal(response.status, 200);
++      assert.deepEqual(await response.json(), {
++        outcome: 'unknown', answer: 'This information is not available in the documents of this folder.', sources: [],
++      });
++    });
++  }
++});
++
++test('the chat proxy waits for the bridge deadline within the mobile request budget', async t => {
++  const deadlines: number[] = [];
++  t.mock.method(AbortSignal, 'timeout', (ms: number) => {
++    deadlines.push(ms);
++    return new AbortController().signal;
++  });
++  await withFetch(async () => new Response(null, { status: 503 }), async () => {
++    const request = new Request(origin + '/api/chat', {
++      method: 'POST', headers: { 'Content-Type': 'application/json' },
++      body: JSON.stringify({ folder_id: 'folder_a', question: 'Colour?' }),
++    });
++    assert.equal((await worker.fetch(request, env())).status, 503);
++  });
++  assert.equal(deadlines.length, 1);
++  assert.ok(deadlines[0] > 250_000 && deadlines[0] < 260_000);
++});

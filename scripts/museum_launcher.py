@@ -5,6 +5,7 @@ import ipaddress
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 import signal
@@ -24,7 +25,7 @@ LOCK = LOGS / 'museum.lock'
 STOP = LOGS / 'stop.request'
 APP_SOURCE_HASH = LOGS / 'folder-image.source.sha256'
 ENV = BUNDLE / '.env.docker'
-COMPOSE = ['docker', 'compose', '--env-file', '.env.docker', '-p', 'museum_guide', '-f', 'compose.yaml']
+DEFAULTS = BUNDLE / '.env.docker.defaults'
 WINDOWS = os.name == 'nt'
 MODEL = 'gemma4:e2b-it-q4_K_M'
 FLAGS = subprocess.CREATE_NO_WINDOW if WINDOWS else 0
@@ -47,7 +48,9 @@ def run(*args, optional=False, capture=False, cwd=BUNDLE):
 
 
 def compose(*args, **kwargs):
-    return run(*COMPOSE, *args, **kwargs)
+    defaults = ['--env-file', DEFAULTS.name] if DEFAULTS.exists() else []
+    return run('docker', 'compose', *defaults, '--env-file', ENV.name,
+               '-p', 'museum_guide', '-f', 'compose.yaml', *args, **kwargs)
 
 
 def lock():
@@ -92,14 +95,20 @@ def settings():
         lines=[]
         for line in (BUNDLE/'.env.docker.example').read_text().splitlines():
             k=line.partition('=')[0]
-            if k.endswith('_PASSWORD') or k=='MYSQL_SESSION_SALT':
+            if k.endswith('_PASSWORD') or k in ('MYSQL_SESSION_SALT', 'MUSEUM_RAG_TOKEN'):
                 line=k+'='+secrets.token_hex(32)
             lines.append(line)
         private_file(ENV, lines)
     lines=ENV.read_text(encoding='utf-8-sig').splitlines()
-    runtime=BUNDLE/'.env.docker.app'
-    if not runtime.exists():
-        private_file(runtime,[s for s in lines if not s.startswith('VECTOR_DB_ADMIN_PASSWORD=')])
+    # Keep pre-token installations and the original credentials intact. The
+    # primary --env-file always wins over supplementary legacy defaults.
+    if not DEFAULTS.exists():
+        keys = {match[1] for line in lines if (match := re.match(r'^\s*(?:export\s+)?(\w+)\s*=\s*[^\s#]', line))}
+        missing = [key for key in ('VECTOR_DB_PASSWORD', 'VECTOR_DB_ADMIN_PASSWORD') if key not in keys]
+        if 'MUSEUM_RAG_TOKEN' not in keys:
+            missing.append('BUNDLE_RAG_TOKEN')
+        if missing:
+            private_file(DEFAULTS, [key+'='+secrets.token_hex(32) for key in missing])
     return dict(s.split('=',1) for s in lines if '=' in s and not s.startswith('#'))
 
 
@@ -142,21 +151,22 @@ def ensure_images():
     if not image('museum-guide-app:local') and not image('museum-guide-folders:local'):
         note('Loading the supplied base image archive...')
         run('docker','load','-i','images.tar')
-    app_hash=source_fingerprint()
-    try:
-        built_app_hash=APP_SOURCE_HASH.read_text(encoding='utf8').strip()
-    except OSError:
-        built_app_hash=''
-    for name,service in [('museum-guide-folders:local','app'),('museum-guide-ollama:local','ollama')]:
-        installed=image(name)
-        if not installed or (service=='app' and built_app_hash != app_hash):
+    for name, service in [('museum-guide-folders:local', 'app'),
+                          ('museum-guide-ollama:local', 'ollama'),
+                          ('museum-guide-retrieval:local', 'retrieval')]:
+        marker = APP_SOURCE_HASH if service == 'app' else LOGS / (service + '-image.source.sha256')
+        fingerprint = source_fingerprint(service)
+        try:
+            previous = marker.read_text(encoding='utf8').strip()
+        except OSError:
+            previous = ''
+        if not image(name) or previous != fingerprint:
             note('Building '+service+' in Docker...')
             compose('build',service)
-            if service=='app':
-                APP_SOURCE_HASH.write_text(app_hash+'\n',encoding='utf8')
+            marker.write_text(fingerprint+'\n',encoding='utf8')
 
 
-def source_fingerprint():
+def source_fingerprint(service='app'):
     digest=hashlib.sha256()
     paths=[
         BUNDLE/'docker/knowledge.Dockerfile',
@@ -174,12 +184,20 @@ def source_fingerprint():
         'generate.py','structured.py','integrity.py','util.py',
     ):
         paths.append(BUNDLE/'fixes'/name)
-    paths.extend((BUNDLE/'fixes/folder-dist').rglob('*'))
+    paths.extend(p for p in (BUNDLE/'fixes').glob('*') if p.suffix in {'.js','.cjs','.jsx','.ts','.css'})
+    paths.extend([BUNDLE/'docker/health.py', BUNDLE/'docker/knowledge-entrypoint.sh', BUNDLE/'.dockerignore'])
+    if service == 'retrieval':
+        rust = BUNDLE / 'retrieval-rs'
+        paths = [rust/name for name in ('Cargo.toml', 'Cargo.lock', 'Dockerfile', '.dockerignore')]
+        paths.extend((rust/'src').rglob('*'))
+    elif service == 'ollama':
+        paths = [BUNDLE/'docker/ollama.Dockerfile', BUNDLE/'docker/ollama-start.sh', BUNDLE/'.dockerignore']
     for path in sorted(set(path for path in paths if path.is_file() and '__pycache__' not in path.parts)):
         digest.update(path.relative_to(BUNDLE).as_posix().encode())
         digest.update(b'\0')
         digest.update(path.read_bytes())
-    digest.update(os.getenv('PADDLE_OCR','auto').encode())
+    if service == 'app':
+        digest.update(os.getenv('PADDLE_OCR','auto').encode())
     return digest.hexdigest()
 
 
@@ -202,7 +220,7 @@ if p.exists():
 
 
 def build_ui():
-    ts=ROOT/'github-source/app/mobile/node_modules/typescript/lib/typescript.js'
+    ts=ROOT/'app/mobile/node_modules/typescript/lib/typescript.js'
     if not ts.exists() and not (BUNDLE/'fixes/node_modules/typescript/lib/typescript.js').exists():
         tool=shutil.which('npm') or shutil.which('pnpm')
         if not tool:

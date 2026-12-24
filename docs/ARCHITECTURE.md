@@ -16,4 +16,4 @@ A token resolves to a folder. `fixes/main.py` streams chat results. In Compose, 
 
 `MuseumShare/Phone` contains the Java Android app. Its WebView uses the same dashboard. Native Camera and ZXing provide QR capture on a private HTTP LAN. The SDK build uses javac, aapt2, D8, zipalign and apksigner. [Phone setup](MOBILE_AND_QR.md) covers signing and scanning.
 
-`github-source` contains a separate Expo visitor app and Worker. Its optional local bridge on port 8767 talks to the museum server. Rebuild and restart that deployment separately when updating it. The [workspace guide](../README_WORKSPACE.md) lists the commands.
+`app/mobile` contains the Expo visitor app and Worker. Its optional local bridge on port 8767 talks to the museum server. Rebuild and restart that deployment separately when updating it. The [workspace guide](../README_WORKSPACE.md) lists the commands.

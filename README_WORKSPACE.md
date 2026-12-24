@@ -9,21 +9,41 @@ Double-click **stop-museum.bat** to stop this installation and keep its containe
 Use these two files together. The older **Start Museum Guide.bat** and the installer
 under `MuseumGuide_Docker_Bundle` have separate port and lifecycle settings.
 
+From PowerShell on this PC, run the following to start all seven services.
+Wait for both ready messages before opening the sites. Docker and the local
+models can take several minutes to start.
+
+```powershell
+Set-Location -LiteralPath 'C:\Users\ayush\OneDrive\Desktop\meuseum docker'
+.\start-museum.bat
+docker compose ps
+```
+
+To stop everything in this project later, run `.\stop-museum.bat` in the same folder.
+
 The root `.env` supplies `MUSEUM_LAN_IP` and existing database and bridge credentials.
 Keep it private and back it up with the volumes. The main guide, dashboard, API,
-printable labels and redirects use `http://<MUSEUM_LAN_IP>`. The separate Expo
+printable labels and redirects use `http://<MUSEUM_LAN_IP>:8000`. The separate Expo
 visitor app uses port 8767 on that address. MySQL, pgvector, Ollama, Rust search
 and the authenticated worker bridge stay on the Docker network. No public tunnel
 is started. Use HTTP only on a trusted LAN. Browsers require trusted HTTPS for
-live camera and microphone access on a LAN address. QR image upload, phone
-photo capture where supported, and the Android scanner remain available.
+live camera and microphone access on a LAN address. Phone photo capture where supported, and the Android scanner remain available.
 
-The start script uses `--no-recreate` so it never replaces existing containers.
-After a change to the IP, first stop the guide, change only `MUSEUM_LAN_IP` in
-`.env`, then run `docker compose up -d --build` from this folder to apply the new
-port bindings and environment. Use that same manual command to deploy image
-or service changes. It can replace affected containers and retains the four
-external volumes. Check the new QR codes and reprint labels after an IP change.
+The daily launcher uses `--no-recreate` to keep existing containers. After code
+or service changes, use the refresh command below to replace affected containers
+and retain the four external volumes. If the PC's address changes, stop the guide
+and update `MUSEUM_LAN_IP` in `.env` before refreshing. Check the new QR codes
+and reprint labels after an IP change.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\museum-docker.ps1 start -Refresh
+```
+
+If the browser reports repeated failed health checks, run `docker info`.
+If Docker itself hangs, cancel the command with Ctrl+C. Once it is safe to
+interrupt any other containers, run `docker desktop restart --timeout 120`,
+then `.\start-museum.bat` and reload the page. If Docker responds normally,
+use the commands below to check for unhealthy services.
 
 The following commands show status and logs from the root directory.
 
@@ -112,16 +132,16 @@ The lowercase folder slug is stable, including after a display-name edit. The or
 
 ## Optional visitor deployment
 
-The separate Expo visitor frontend and local Worker bridge need their own rebuild. Run these commands from the workspace root if this installation uses the visitor service.
+The root stack includes the Expo web app and Worker bridge. To run the same build as Cloudflare Workers Builds from the repository root, use Node.js 24 with npm.
 
-```powershell
-Push-Location .\github-source\app\mobile
-pnpm run build:web
-Pop-Location
-Push-Location .\github-source\integration
-docker compose up -d --force-recreate worker_bridge visitor_web
-Pop-Location
-```
+~~~powershell
+npm install --prefix app/mobile --no-package-lock --no-audit --no-fund
+npm run build:web --prefix app/mobile
+npm run typecheck --prefix app/mobile
+npm run test:worker --prefix app/mobile
+~~~
+
+The Worker entry point, public exhibit catalogue and bridge are tracked alongside the app. Pull requests run the visitor workflow plus a Wrangler dry run. See [guide search and captions](docs/guide-search.md) for retrieval budgets, verification and backfill. Refresh the local stack after editing the app or bridge.
 
 For an old Worker label export, run the first command to inventory the PNGs. The second verifies each backup before removing its corresponding old export.
 
@@ -139,7 +159,7 @@ Open `MuseumGuide.code-workspace` in VS Code. The [dashboard guide](MuseumGuide_
 | Folder | Contents | What runs from it |
 | --- | --- | --- |
 | `MuseumGuide_Docker_Bundle` | Docker Compose files, Windows run scripts, `.env.docker`, checksums and the offline `images.tar` archive | The existing museum app on `http://127.0.0.1:8000`, MySQL, pgvector and Ollama |
-| `github-source` | Git checkout of `ayusprasad/meuseum-project-`: visitor mobile source, exhibit catalogue, Cloudflare Worker and tests | The local visitor frontend and bridge on `http://127.0.0.1:8767` |
+| `github-source` | Legacy standalone checkout, optional for archived tools | The main stack uses app/mobile and integration in this repository |
 | `github-source/integration` | Adapter code, its Compose file and local bearer-token file | Connects the GitHub visitor app to the existing Docker app without changing the bundle |
 | `docker-image-source` | A readable snapshot copied from the running `museum-guide-app:local` image: Python backend, ingestion, database helpers, built frontend, requirements and manifest | Reference copy only; edits here do not change a running container |
 
@@ -160,7 +180,7 @@ The background log is in `github-source/vapt/.local/watch/watch.log`. Checks can
 1. Open Docker Desktop and wait for its Linux engine.
 2. In VS Code, run **Start Museum + Visitor**. On a new PC, use `MuseumGuide_Docker_Bundle/INSTALL_AND_RUN.bat` once to load `images.tar` and initialize the app.
 3. Open the museum app at `http://127.0.0.1:8000/` or the local visitor app at `http://127.0.0.1:8767/`.
-4. Edit the GitHub visitor source under `github-source/app/mobile`, then run **Visitor: Rebuild web after source edits**. Restart the integration containers after changing `github-source/integration/bridge.py`.
+4. Edit the visitor source under `app/mobile`, then refresh the stack. Do the same after changing `integration/bridge.py`.
 5. Use the **Status** and **Stop** tasks from VS Code as needed. Stopping containers preserves the named data volumes.
 
 The original Vite export is available in `docker-image-source/frontend/dist`. The workspace provides editable React overlays and a derived Docker image build. Keep both the original export and the base image available for rebuilds.

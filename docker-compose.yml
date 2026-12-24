@@ -38,7 +38,11 @@ services:
       MYSQL_USER: ${MYSQL_USER:-museum_app}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Restore MYSQL_PASSWORD in .env}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Restore MYSQL_ROOT_PASSWORD in .env}
-    volumes: [mysql_state:/var/lib/mysql]
+    volumes:
+      - mysql_state:/var/lib/mysql
+    mem_limit: ${MYSQL_MEM_LIMIT:-1536m}
+    pids_limit: 256
+    stop_grace_period: 30s
     healthcheck:
       <<: *health
       test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$$MYSQL_USER" "$$MYSQL_DATABASE" -Nse "SELECT 1"']
@@ -55,6 +59,9 @@ services:
     volumes:
       - pgvector_state:/var/lib/postgresql/data
       - ./MuseumGuide_Docker_Bundle/docker/postgres-init.sh:/docker-entrypoint-initdb.d/01-museum-vector.sh:ro
+    mem_limit: ${PG_MEM_LIMIT:-1024m}
+    pids_limit: 256
+    stop_grace_period: 30s
     healthcheck:
       <<: *health
       test: [CMD-SHELL, 'PGPASSWORD="$$VECTOR_DB_PASSWORD" psql -h 127.0.0.1 -U museum_app -d "$$POSTGRES_DB" -Atc "SELECT vector_dims(ARRAY[1,2]::vector)"']
@@ -70,6 +77,9 @@ services:
       OLLAMA_HOST: 0.0.0.0:11434
       OLLAMA_CONTEXT_LENGTH: "${LLM_NUM_CTX:-8192}"
     volumes: [ollama_models:/models]
+    mem_limit: ${OLLAMA_MEM_LIMIT:-13g}
+    pids_limit: 512
+    stop_grace_period: 30s
     healthcheck:
       <<: *health
       start_period: 15m
@@ -78,7 +88,11 @@ services:
     <<: *service
     image: museum-guide-retrieval:local
     build: ./MuseumGuide_Docker_Bundle/retrieval-rs
-    stop_signal: SIGINT
+    cap_drop: [ALL]
+    mem_limit: ${RETRIEVAL_MEM_LIMIT:-256m}
+    pids_limit: 128
+    stop_grace_period: 15s
+    stop_signal: SIGTERM
     environment:
       <<: *search
       RETRIEVAL_BIND: 0.0.0.0:8080
@@ -91,6 +105,10 @@ services:
   app:
     <<: *service
     image: museum-guide-folders:local
+    cap_drop: [ALL]
+    mem_limit: ${APP_MEM_LIMIT:-4g}
+    pids_limit: 512
+    stop_grace_period: 30s
     build:
       context: ./MuseumGuide_Docker_Bundle
       dockerfile: docker/knowledge.Dockerfile
@@ -117,6 +135,8 @@ services:
       LLM_BASE_URL: http://ollama:11434/v1
       LLM_NUM_CTX: "${LLM_NUM_CTX:-8192}"
       FIRST_TOKEN_TIMEOUT_S: "${FIRST_TOKEN_TIMEOUT_S:-90}"
+      GROUNDING_TOKEN_BUDGET: "${GROUNDING_TOKEN_BUDGET:-160000}"
+      GROUNDING_TIME_SECONDS: "${GROUNDING_TIME_SECONDS:-225}"
       ENABLE_LOCAL_MODELS: 'true'
       EMBEDDING_BASE_URL: http://ollama:11434
       RERANK_MODEL: ${RERANK_MODEL:-cross-encoder/mmarco-mMiniLMv2-L12-H384-v1}
@@ -164,6 +184,10 @@ services:
   visitor_web:
     <<: *service
     image: museum-visitor-web:local
+    cap_drop: [ALL]
+    mem_limit: ${VISITOR_MEM_LIMIT:-512m}
+    pids_limit: 128
+    stop_grace_period: 15s
     build: {context: ., dockerfile: Dockerfile.visitor}
     environment:
       BRIDGE_MODE: web
@@ -178,6 +202,10 @@ services:
     <<: *service
     image: museum-visitor-web:local
     pull_policy: never
+    cap_drop: [ALL]
+    mem_limit: ${BRIDGE_MEM_LIMIT:-512m}
+    pids_limit: 128
+    stop_grace_period: 15s
     environment:
       BRIDGE_MODE: worker
       GUIDE_URL: http://app:8000

@@ -64,7 +64,7 @@ The running app serves `/docs` and `/openapi.json`. Staff means curator or manag
 | `GET /api/folders/{folder_id}/qr?download=true` | Public PNG. Omit the query for inline viewing |
 | `POST /api/folders/{folder_id}/qr/regenerate` | Manager revokes the old label |
 | `GET /api/qr/resolve?code=…`, `GET /f/{token}` | Public token or encoded URL lookup and direct browser redirect |
-| `POST /api/scan`, `POST /api/match`, `POST /api/decode-qr` | Public scanner, lookup and image decoding |
+| `POST /api/scan`, `POST /api/match` | Public scanner and lookup |
 | `GET /api/folders/{folder_id}/documents`, `POST /api/folders/{folder_id}/documents` | Staff list or submit one multipart `file` with optional `doc_id` |
 | `GET /api/folders/{folder_id}/documents/{doc_id}/pdf` | Staff PDF preview |
 | `GET /api/folders/{folder_id}/documents/{doc_id}/image`, `GET /api/folders/{folder_id}/documents/{doc_id}/source?page=1` | Public image or cited text for an approved, indexed source |

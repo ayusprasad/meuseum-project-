@@ -22,6 +22,8 @@
 /MuseumShare/*
 !/MuseumShare/Phone/
 MuseumShare/Phone/*.idsig
+MuseumShare/Phone/*.apk
+/MuseumGuide_Docker_Bundle/fixes/dist/
 MuseumShare/Phone/*.p12
 MuseumShare/Phone/*.keystore
 MuseumShare/Phone/password.txt
@@ -61,6 +63,14 @@ MuseumGuide_Docker_Bundle/scan-status/
 !/packaging/arm-wheel-index.json
 !/packaging/test-arm.yml
 !/packaging/context/arm-warmup.py
+!/packaging/portable/
+/packaging/portable/**
+!/packaging/portable/.gitattributes
+!/packaging/portable/README.md
+!/packaging/portable/backup/
+!/packaging/portable/backup/*.sh
+!/packaging/portable/backup/pgvector-init/
+!/packaging/portable/backup/pgvector-init/*.sh
 
 # LAN deployment. Runtime credentials remain untracked.
 !/docker-compose.yml
@@ -76,3 +86,10 @@ MuseumGuide_Docker_Bundle/scan-status/
 !/MuseumGuide_Docker_Bundle/docker/health.py
 !/MuseumGuide_Docker_Bundle/docker/install-paddle.sh
 !/MuseumGuide_Docker_Bundle/docker/paddle*.requirements
+!/app/
+!/integration/
+!/wrangler.jsonc
+!/streamlit_data/
+/streamlit_data/*
+!/streamlit_data/exhibits.json
+!/.github/

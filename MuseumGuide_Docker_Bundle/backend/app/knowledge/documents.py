@@ -246,10 +246,10 @@ def list_documents(folder_id: str, request: Request):
 @router.post(DOCS, status_code=201)
 def upload(folder_id: str, request: Request, file: UploadFile = File(...), doc_id: str | None = Form(None),
            replaces_doc_id: str | None = Form(None)):
-    from ..main import _upload_guard
+    from ..main import admit_upload
 
     actor = staff(request)
-    _upload_guard(request, 1)
+    admit_upload(request)
     ext = extension(file.filename or '')
     mime = (file.content_type or '').partition(';')[0].lower()
     if ext and mime not in ALLOWED_UPLOAD_MIMES[ext]:
@@ -333,7 +333,8 @@ def cancel_document(folder_id: str, doc_id: str, request: Request):
             remove_vectors = True
         s.audit(db, folder_id, doc_id, reviews.name(actor), 'cancel ingestion')
     if remove_vectors:
-        pgvector.delete_document(doc_id)
+        # The SQLite ID is case-insensitive. A retry can already own a newer index.
+        pgvector.delete_document(row['doc_id'], version=row)
     return {'status': 'cancelling' if row['index_status'] == 'processing' else 'cancelled', 'doc_id': doc_id}
 
 

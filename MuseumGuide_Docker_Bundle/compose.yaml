@@ -2,12 +2,11 @@ name: museum-guide
 services:
   db:
     image: mysql:8.4.7
-    env_file: .env.docker.app
     environment:
       MYSQL_DATABASE: ${MYSQL_DB:-museum_logs}
       MYSQL_USER: ${MYSQL_USER:-museum_app}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Run scripts/docker_build.ps1 first}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Run scripts/docker_build.ps1 first}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Restore .env.docker or run INSTALL_AND_RUN.bat}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Restore .env.docker or run INSTALL_AND_RUN.bat}
       MYSQL_ROOT_HOST: '%'
       TZ: ${TZ:-Asia/Kolkata}
     volumes:
@@ -79,10 +78,12 @@ services:
       retries: 30
   retrieval:
     image: museum-guide-retrieval:local
+    stop_signal: SIGINT
     build:
       context: ./retrieval-rs
       dockerfile: Dockerfile
     environment:
+      MUSEUM_RAG_TOKEN: &retrieval_token ${MUSEUM_RAG_TOKEN:-${BUNDLE_RAG_TOKEN:?Start through the bundle launcher first}}
       VECTOR_DB_HOST: postgres
       VECTOR_DB_PORT: '5432'
       VECTOR_DB_NAME: museum_vectors
@@ -114,8 +115,11 @@ services:
         PADDLE_OCR: "${PADDLE_OCR:-auto}"
         GIT_COMMIT: ${GIT_COMMIT:-unknown}
         BUILD_DATE: ${BUILD_DATE:-unknown}
-    env_file: .env.docker.app
     environment:
+      # Do not import the installer environment. In particular neither database
+      # administrator credential belongs in the application or retrieval service.
+      MUSEUM_RAG_TOKEN: *retrieval_token
+      DOCKER_CONTAINER: 'true'
       LLM_BASE_URL: http://ollama:11434/v1
       LLM_API_KEY: ollama
       LLM_MODEL: ${LLM_MODEL:-qwen3.5:9b}
@@ -126,6 +130,14 @@ services:
       EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1024}
       MYSQL_ENABLED: 'true'
       MYSQL_HOST: db
+      MYSQL_DB: ${MYSQL_DB:-museum_logs}
+      MYSQL_USER: ${MYSQL_USER:-museum_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Restore MYSQL_PASSWORD in .env.docker}
+      MYSQL_READONLY_USER: ${MYSQL_READONLY_USER:-museum_readonly}
+      MYSQL_READONLY_PASSWORD: ${MYSQL_READONLY_PASSWORD:?Restore MYSQL_READONLY_PASSWORD in .env.docker}
+      MYSQL_SESSION_SALT: ${MYSQL_SESSION_SALT:?Restore MYSQL_SESSION_SALT in .env.docker}
+      MYSQL_PORT:
+      MYSQL_LOG_RETENTION_DAYS:
       VECTOR_DB_HOST: postgres
       VECTOR_DB_PORT: '5432'
       VECTOR_DB_NAME: museum_vectors
@@ -157,6 +169,79 @@ services:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://127.0.0.1:${HOST_PORT:-8000}}
       MUSEUM_STACK: ${COMPOSE_PROJECT_NAME}
       TZ: ${TZ:-Asia/Kolkata}
+      # Optional settings use the application defaults when unset.
+      MUSEUM_NAME:
+      LAN_MODE:
+      ALLOWED_ORIGINS:
+      CORS_ORIGINS:
+      ADMIN_LOCALHOST_ONLY:
+      AUDIENCE_LOGIN_REQUIRED:
+      AUTH_SESSION_HOURS:
+      AUTH_IDLE_MINUTES:
+      PASSWORD_FORCE_CHANGE:
+      REQUEST_TIMEOUT_S:
+      FIRST_TOKEN_TIMEOUT_S:
+      CHAT_TIMEOUT_SECONDS:
+      MAX_CONCURRENT_LLM:
+      MAX_LLM_QUEUE:
+      MAX_CONCURRENT_UPLOADS:
+      MODEL_CPU_THREADS:
+      EMBEDDING_TIMEOUT:
+      EMBEDDING_COMPARE_ENABLED:
+      EMBEDDING_COMPARE_MODEL:
+      RERANK_MODEL:
+      RERANK_MAX_LENGTH:
+      RERANK_CANDIDATE_LIMIT:
+      RERANK_TOP_N:
+      RAG_FIELD_ALIASES:
+      RAG_SECTION_QUOTES:
+      RAG_SECTION_PRIOR:
+      RAG_SEED_V2:
+      DASHBOARD_ASK_PER_MINUTE:
+      DASHBOARD_INTENT_HIGH:
+      DASHBOARD_INTENT_LOW:
+      DASHBOARD_INTENT_MARGIN:
+      DASHBOARD_LLM_PLAN:
+      ENABLE_ANSWER_CACHE:
+      CONTEXT_BUDGET:
+      BROAD_CONTEXT_BUDGET:
+      T_HIGH:
+      T_LOW:
+      T_VERY_LOW:
+      HALLUC_PASS:
+      HALLUC_REVIEW:
+      UNSUPPORTED_POLICY:
+      DEBUG:
+      DEBUG_TRACE:
+      BACKGROUND_MODEL_STARTUP:
+      DOCS_REHASH_SECONDS:
+      KNOWLEDGE_MANIFEST:
+      KNOWLEDGE_MODE:
+      KNOWLEDGE_MAX_MB:
+      KNOWLEDGE_OCR_MARKER:
+      KNOWLEDGE_PACE:
+      KNOWLEDGE_PADDLE_LANG:
+      KNOWLEDGE_PADDLE_PYTHON:
+      KNOWLEDGE_PADDLE_TIMEOUT:
+      KNOWLEDGE_PADDLE_VL:
+      KNOWLEDGE_PROPOSALS:
+      KNOWLEDGE_TESSDATA:
+      KNOWLEDGE_ZIP_MB:
+      KNOWLEDGE_ZIP_RATIO:
+      UPLOAD_MAX_MB:
+      UPLOAD_MAX_PAGES:
+      UPLOAD_MIN_WORDS:
+      UPLOAD_RELEVANCE_TERMS:
+      DUP_SIM_THRESHOLD:
+      DUP_CHUNK_OVERLAP:
+      WATCH_INTERVAL_S:
+      SMTP_ENABLED:
+      SMTP_HOST:
+      SMTP_PORT:
+      SMTP_USER:
+      SMTP_PASSWORD:
+      SMTP_FROM:
+      MANAGER_NOTIFY_EMAIL:
     ports:
       - '${MUSEUM_BIND:-127.0.0.1}:${HOST_PORT:-8000}:8000'
     volumes:
@@ -182,9 +267,10 @@ services:
   readonly_init:
     image: mysql:8.4.7
     profiles: [init]
-    env_file: .env.docker.app
     environment:
       MYSQL_HOST: db
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Restore MYSQL_ROOT_PASSWORD in .env.docker}
+      MYSQL_READONLY_PASSWORD: ${MYSQL_READONLY_PASSWORD:?Restore MYSQL_READONLY_PASSWORD in .env.docker}
     volumes:
       - ./docker/readonly-init.sh:/readonly-init.sh:ro
     entrypoint: [sh, /readonly-init.sh]

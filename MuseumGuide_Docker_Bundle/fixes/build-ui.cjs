@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, '../../docker-image-source/frontend/dist')
 const out = path.join(__dirname, 'folder-dist')
 const assets = fs.readdirSync(path.join(root, 'assets')).filter(f => f.endsWith('.js'))
 const files = new Map()
-const compiler=path.resolve(__dirname,'../../github-source/app/mobile/node_modules/typescript')
+const compiler=path.resolve(__dirname,'../../app/mobile/node_modules/typescript')
 const ts=require(fs.existsSync(compiler)?compiler:'typescript')
 const program=ts.createProgram([path.join(__dirname,'museum-api.ts')],{
   module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022,types:[],strict:true,skipLibCheck:true
@@ -79,8 +79,10 @@ for (const name of ['index.html', ...assets.map(f => 'assets/' + f)]) {
     // 240-second CPU deadline, including after the initial status event.
     edit('let me=window.setTimeout(()=>ie.abort(),45e3)', 'let me=window.setTimeout(()=>ie.abort(),250e3)')
     edit('me=window.setTimeout(()=>ie.abort(),45e3)}', 'me=window.setTimeout(()=>ie.abort(),250e3)}')
-    edit(';function Ee(s,m,T)', ';const [focusDoc,setFocusDoc]=a.useState("");a.useEffect(()=>setFocusDoc(""),[i]);function Ee(s,m,T)')
-    edit('artifact_id:n.id,question:s,history:H','artifact_id:n.id,folder_id:n.folder_id,document_id:focusDoc||undefined,question:s,history:H')
+    edit('artifact_id:n.id,question:s,history:H','artifact_id:n.id,folder_id:n.folder_id,question:s,history:H')
+    edit('({role:d,text:ne})=>({role:d,text:ne})','({role:d,text:ne,result:r})=>({role:d,text:(r?.blocks?.map(x=>x.text).join(" ")||ne).slice(0,4000)})')
+    replace('s.text?e.jsx("span",{className:"bubble-text"', ',(b=s.pages)!=null&&b.length',
+      's.text?e.jsx(AnswerBody,{message:s}):e.jsx("span",{className:"typing",role:"status",children:"Searching approved documents and checking the answer…"})')
     edit('input_mode:m?"voice":"text"}),signal:ie.signal});if(!d.ok||!d.body)', 'input_mode:m?"voice":"text"},ie.signal);if(!d.ok||!d.body)')
     edit('s.role==="assistant"&&e.jsx(nt,{message:s})',
          's.role==="user"&&interpretation(Q[m+1]?.pipeline?.query,ye),s.role==="assistant"&&e.jsx(nt,{message:s})')
@@ -101,6 +103,8 @@ for (const name of ['index.html', ...assets.map(f => 'assets/' + f)]) {
     cut(',(b=s.pages)!=null&&b.length',',s.role==="assistant"&&e.jsx(nt,{message:s})')
     edit('e.jsx(nt,{message:s})','e.jsx(FolderSources,{message:s,folderId:n.folder_id})')
     text=text.replaceAll('.integrity.passed','.integrity?.passed')
+    edit('if(!t&&r.checking)return"Checking the answer";',
+      'if(!t&&r.checking)return"Checking the answer";if(r.result?.partial&&r.result?.verified)return"Partial answer · See sources";')
     edit('children:"👍"','children:e.jsx(Icon,{name:"like",size:17})')
     edit('children:"👎"','children:e.jsx(Icon,{name:"dislike",size:17})')
     // Keep the verdict and cited pages visible, with technical metrics inside the existing disclosure.
@@ -119,7 +123,7 @@ for (const name of ['index.html', ...assets.map(f => 'assets/' + f)]) {
     replace('e.jsx(Ie,{className:"back",to:"/",onClick:', 'e.jsxs(We,{open:c,onClose:()=>j(!1)',
       'e.jsx(RecordView,{item:n,open:()=>j(!0)},n.id),')
     replace('e.jsxs("div",{className:"chat-intro"', 'e.jsxs("div",{className:"conversation"',
-      'e.jsx(GuideIntro,{item:n,ask:ye,focus:focusDoc,busy:M,change:id=>{setFocusDoc(id);_([])}},n.id),')
+      'e.jsx(GuideIntro,{item:n,ask:ye},n.id),')
     replace('e.jsx("span",{className:"avatar","aria-hidden":"true"', ',e.jsxs("span",{children:[e.jsx("b",{children:"Museum guide"})',
       'e.jsx(Icon,{name:"museum",size:26})')
     cut(',Ee("greeting",', ']}),Q.map((s,m)=>')
@@ -194,6 +198,11 @@ for (const [name,source] of files) {
 }
 if(process.argv.includes('--check')){console.log('Checked',version);process.exit(0)}
 fs.cpSync(root,out,{recursive:true,filter:src=>!src.endsWith('.js')&&!src.endsWith('index.html')})
+// The immutable base still ships the discarded picker hint in its scanner CSS.
+for (const name of fs.readdirSync(path.join(out,'assets')).filter(n=>/^ScanPage-.*\.css$/.test(n))) {
+  const sheet = path.join(out,'assets',name)
+  fs.writeFileSync(sheet,fs.readFileSync(sheet,'utf8').replace(/\.upload-hint\{[^}]*\}/g,''))
+}
 // Match the browser and install icons to the wordmark in the page header.
 for(const maskable of [false,true]){
   const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">\n'+

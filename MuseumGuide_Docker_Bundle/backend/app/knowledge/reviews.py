@@ -24,6 +24,26 @@ PARSER = Path(__file__).with_name('parse.py')
 log = logging.getLogger('museum.documents')
 
 
+def parser_environment(*, extracting: bool = False) -> dict[str, str]:
+    """Give the document process only its runtime and format settings."""
+    allowed = {
+        'PATH', 'SYSTEMROOT', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TMPDIR', 'TEMP', 'TMP',
+        'OMP_NUM_THREADS', 'OMP_THREAD_LIMIT', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS',
+        'KNOWLEDGE_ZIP_MB', 'KNOWLEDGE_ZIP_RATIO',
+    }
+    if extracting:
+        allowed.update({
+            'KNOWLEDGE_MAX_MB', 'KNOWLEDGE_MAX_PAGES', 'KNOWLEDGE_OCR_LANGUAGE',
+            'KNOWLEDGE_OCR_MARKER', 'KNOWLEDGE_TESSDATA', 'STORAGE_DIR',
+            'KNOWLEDGE_PADDLE_PYTHON', 'KNOWLEDGE_PADDLE_LANG',
+            'KNOWLEDGE_PADDLE_VL', 'KNOWLEDGE_PADDLE_TIMEOUT',
+        })
+    env = {key: os.environ[key] for key in allowed if key in os.environ}
+    if extracting:
+        env['KNOWLEDGE_PACE'] = '1'
+    return env
+
+
 def name(actor):
     return actor.get('display_name') or actor['username']
 
@@ -99,15 +119,18 @@ def submit(actor: dict, ident: str, filename: str, stream: BinaryIO, doc_id: str
         raise HTTPException(422, str(exc)) from exc
     location = s.directory(folder['folder_name']) / 'documents' / stored
     incoming = s.ROOT / '.incoming'
-    incoming.mkdir(exist_ok=True)
+    if incoming.is_symlink():
+        raise HTTPException(503, 'Upload staging unavailable.')
+    incoming.mkdir(mode=0o700, exist_ok=True)
     installed = False
     try:
-        with NamedTemporaryFile(dir=incoming, suffix=ext, delete=False) as temp:
+        with NamedTemporaryFile(dir=incoming, prefix='museum-upload-', suffix=ext, delete=False) as temp:
             size, sha = stage(stream, temp, ext)
         # Structural preflight only. Never run extraction on a pending document.
         try:
             result = subprocess.run(
                 [sys.executable, '-I', '-B', str(PARSER), temp.name, '--validate'],
+                env=parser_environment(),
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 timeout=90,
@@ -241,13 +264,13 @@ def decide(actor: dict, ident: str, doc_id: str, action: str, reason: str = '') 
     if previous:
         try:
             cleanup(previous)
-        except Exception:
-            log.exception('Previous revision retired. Storage cleanup will retry.')
+        except Exception as exc:
+            log.error('Previous revision cleanup pending doc=%s cause=%s', previous['doc_id'], type(exc).__name__)
     if action != 'approve':
         try:
             cleanup(item)
         except Exception as exc:
-            log.exception('Cleanup queued for %s', item['doc_id'])
+            log.error('Cleanup queued doc=%s cause=%s', item['doc_id'], type(exc).__name__)
             raise HTTPException(503, 'Access revoked. Storage cleanup will retry automatically.') from exc
     with s.database() as db:
         return {'status': 'deleted'} if action == 'delete' else s.document(db, ident, doc_id)
